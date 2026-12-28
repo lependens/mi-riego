@@ -54,6 +54,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `balance.js` | Necesidad semanal de agua |
 | `sectores.js` | De la necesidad a las horas de cada sector |
 | `cultivos.js` | Consumo y raíz de cada cultivo, y ajuste por copa (FAO-56) |
+| `goteros.js` | Revisión de goteros: caudal real y uniformidad |
 | `cuaderno.js` | Riegos, abonados y notas |
 | `tiempo.js` | Previsión del tiempo y avisos del resumen |
 | `app.js`, `textos.js`, `app.css` | Pantallas y textos |

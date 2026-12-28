@@ -224,3 +224,16 @@ label.boton { cursor: pointer; }
 .agua-t tbody td { font-weight: 700; }
 .agua-t tbody tr { border-top: 1px solid var(--linea); }
 @media (max-width: 22.5rem) { .dias-t li { grid-template-columns: minmax(0, 1fr) 28px 3.4rem 5.7rem; gap: .3rem; } .dias-t .cielo { width: 28px; } }
+.pasos { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: .5rem; }
+.goteros { display: block; width: 100%; height: auto; }
+.goteros path { fill: none; stroke: #8197a0; stroke-width: 4; stroke-linecap: round; }
+.goteros circle { fill: var(--agua); stroke: #fff; stroke-width: 2; }
+.goteros .poco { fill: #a34e00; }
+.goteros text { font-size: 15px; font-weight: 700; text-anchor: middle; fill: var(--tinta); }
+.goteros .linea { fill: var(--suave); }
+.poco-l { display: inline-block; width: 14px; height: 14px; margin-right: .4rem; border-radius: 7px; background: #a34e00; vertical-align: -1px; }
+.linea-g { margin: .5rem 0 0; padding: 0; border: 0; min-width: 0; }
+.linea-g legend { padding: 0 0 .5rem; font-weight: 700; font-size: 1.1rem; }
+.linea-g .campo { font-weight: 500; }
+.linea-g .mide { display: flex; align-items: center; gap: .4rem; }
+.linea-g .mide input { flex: 1; width: 100%; min-width: 0; }
