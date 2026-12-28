@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b5c8a">
+<title>Mi riego: cuántas horas regar, con el error a la vista</title>
+<meta name="description" content="App gratuita que calcula los riegos de cada sector de tu finca. Cómo funciona, de dónde salen los datos y cuánto se equivoca en cada zona. Castellano y catalán.">
+<meta property="og:title" content="Mi riego">
+<meta property="og:description" content="Cuántas horas regar esta semana, y cuánto nos podemos equivocar. Gratis y sin cuenta.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lependens.github.io/mi-riego/info.html">
+<meta property="og:image" content="https://lependens.github.io/mi-riego/icono-512.png">
+<link rel="canonical" href="https://lependens.github.io/mi-riego/info.html">
+<link rel="icon" href="icono-192.png">
+<!-- Pagina informativa. No carga la app ni la cambia. Las cifras de las regiones servidas se leen del indice de Capitulo-2
+     (atributo data-e, region y error); las demas son de estudios cerrados y llevan su enlace. -->
+<style>
+@font-face { font-family: Archivo; src: url(fuentes/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { color-scheme: light; --tinta: #12262b; --suave: #43585e; --linea: #c9d5d9; --agua: #0b5c8a; --hondo: #083f5f; --sol: #e8b13a; --claro: #eef4f6; --verde: #2b6b2f; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
+html[lang=es] [data-l=ca], html[lang=ca] [data-l=es] { display: none !important; }
+body { margin: 0; background: #fff; color: var(--tinta); font: 400 1.06rem/1.55 Archivo, system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+h1, h2 { font-stretch: 84%; font-weight: 780; letter-spacing: -.012em; line-height: 1.04; text-wrap: balance; }
+h1 { font-size: clamp(2.3rem, 5.4vw, 4rem); }
+h2 { font-size: clamp(1.9rem, 4vw, 3rem); }
+h3 { font-size: 1.2rem; line-height: 1.25; font-weight: 720; }
+p { max-width: 62ch; }
+a { color: var(--agua); text-underline-offset: 3px; }
+img { display: block; width: 100%; height: auto; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--sol); outline-offset: 3px; }
+.w { width: min(1160px, 100% - 2.25rem); margin-inline: auto; }
+.banda { padding-block: clamp(3.2rem, 7vw, 6rem); }
+.gris { background: var(--claro); }
+.ent { font-size: 1.15rem; color: var(--suave); margin-top: 1rem; }
+.nota { font-size: .95rem; color: var(--suave); }
+
+.salta { position: absolute; left: -999px; }
+.salta:focus { left: 1rem; top: 1rem; z-index: 9; background: #fff; padding: .8rem 1rem; }
+.cab { position: sticky; top: 0; z-index: 5; background: var(--agua); color: #fff; }
+.cab .w { display: flex; align-items: center; gap: 1.4rem; min-height: 64px; }
+.cab a { color: #fff; }
+.marca { font-weight: 780; font-size: 1.25rem; font-stretch: 88%; text-decoration: none; margin-right: auto; white-space: nowrap; }
+.cab nav { display: flex; gap: 1.4rem; }
+.cab nav a { text-decoration: none; padding: .6rem 0; }
+.cab nav a:hover { text-decoration: underline; }
+.lengua { border: 0; background: none; min-height: 44px; padding: 0 .3rem; font-weight: 600; }
+.b { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: .5rem 1.4rem; border-radius: 12px; font-weight: 720; text-decoration: none; text-align: center; }
+.b-sol { background: var(--sol); color: var(--tinta) !important; }
+.b-sol:hover { background: #f4c559; }
+.b-hueco { border: 2px solid #ffffffa6; color: #fff; }
+.b-hueco:hover { background: #ffffff1f; }
+.cab .b { min-height: 44px; padding: .3rem 1rem; }
+
+.heroe { position: relative; background: var(--agua); color: #fff; overflow: hidden; }
+.campos { position: absolute; inset: 0; width: 100%; height: 100%; }
+.heroe .w { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; padding-block: clamp(2.2rem, 5vw, 4.5rem) 0; }
+.heroe .texto { padding-bottom: clamp(2rem, 5vw, 4.5rem); }
+.heroe .ent { color: #e2eff6; font-size: 1.25rem; max-width: 34ch; }
+.botones { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.8rem; }
+.donde { max-width: 38ch; margin-top: 1.6rem; color: #e2eff6; }
+.movil { justify-self: center; width: min(320px, 78vw); border: 9px solid var(--tinta); border-bottom: 0; border-radius: 40px 40px 0 0; background: var(--tinta); overflow: hidden; height: clamp(430px, 46vw, 566px); }
+.movil img { border-radius: 30px 30px 0 0; }
+
+.cuenta { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(2rem, 6vw, 5rem); margin-top: 2.4rem; align-items: start; }
+.mando { display: block; font-weight: 650; }
+.mando + .mando { margin-top: 1.8rem; }
+.mando output { float: right; font-weight: 780; }
+.mando input { display: block; width: 100%; height: 44px; margin: .2rem 0 0; accent-color: var(--agua); }
+.cuenta dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem 1rem; padding: .85rem 0; border-top: 1px solid var(--linea); }
+.cuenta dt small { display: block; font-size: .95rem; color: var(--suave); }
+.cuenta dd { font-weight: 780; font-stretch: 86%; font-size: 1.5rem; margin-left: auto; white-space: nowrap; }
+.cuenta .fin { border-top: 3px solid var(--tinta); }
+.cuenta .fin dd { font-size: clamp(1.9rem, 5vw, 2.9rem); line-height: 1.1; color: var(--agua); }
+
+.pasos { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.5rem, 3vw, 2.6rem); margin-top: 2.6rem; }
+.pasos figure { border-radius: 18px; overflow: hidden; border: 1px solid var(--linea); background: #fff; aspect-ratio: 61 / 82; margin-bottom: 1.1rem; }
+.pasos .z { background: #eaf1f3; }
+.pasos p { margin-top: .35rem; color: var(--suave); }
+.mas { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(2rem, 6vw, 5rem); margin-top: 3rem; }
+.mas li { border-top: 1px solid var(--linea); padding: 1rem 0; color: var(--suave); }
+.mas b { color: var(--tinta); }
+
+.error { background: var(--hondo); color: #fff; }
+.error .ent, .error .nota { color: #cfe2ed; }
+.error a { color: #fff; }
+.barras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem clamp(2rem, 6vw, 5rem); margin-top: 2.6rem; }
+.barras h3 { font-size: 1.35rem; }
+.fila { margin-top: 1.1rem; }
+.fila div { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.fila b { font-size: 1.35rem; font-stretch: 86%; white-space: nowrap; }
+.fila i { display: block; height: 22px; margin-top: .3rem; border-radius: 3px; background: #7fa9c0; }
+.fila.mia i { background: var(--sol); }
+.fila.mia b { font-size: 2.3rem; line-height: 1; }
+.detalle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem clamp(2rem, 6vw, 5rem); margin-top: 2.6rem; padding-top: 1.6rem; border-top: 1px solid #ffffff4d; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 2.2rem; }
+th, td { text-align: left; vertical-align: top; padding: .9rem 1rem .9rem 0; border-top: 1px solid var(--linea); }
+thead th { border-top: 0; font-weight: 600; color: var(--suave); padding-top: 0; }
+tbody th { font-weight: 720; }
+td small { display: block; color: var(--suave); font-size: .92rem; }
+.si { color: var(--verde); font-weight: 720; }
+.ojo { margin-top: 1.6rem; padding: 1.2rem 1.3rem; background: #fff3d6; border-radius: 12px; }
+.ojo p { max-width: 80ch; }
+
+.preg { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 2rem clamp(2rem, 6vw, 5rem); }
+.resp > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: .2rem 1.5rem; padding: 1rem 0; border-top: 1px solid var(--linea); }
+.resp dt { font-weight: 720; }
+.resp dd { color: var(--suave); }
+.resp dd b { color: var(--tinta); }
+details { border-top: 1px solid var(--linea); }
+details:last-child { border-bottom: 1px solid var(--linea); }
+summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 60px; font-weight: 700; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-size: 1.5rem; font-weight: 500; }
+details[open] summary::after { content: "−"; }
+details p { padding-bottom: 1.2rem; color: var(--suave); }
+
+.cierre { background: var(--agua); color: #fff; }
+.cierre .ent { color: #e2eff6; }
+footer { background: var(--tinta); color: #c8d6da; padding-block: 2.4rem; font-size: .95rem; }
+footer a { color: #fff; }
+footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1.6rem; margin-bottom: 1.2rem; }
+footer li a { display: inline-block; padding: .55rem 0; }
+footer p + p { margin-top: .6rem; }
+footer p { max-width: 90ch; }
+
+@media (max-width: 900px) { .cab nav { display: none; } }
+@media (max-width: 760px) {
+  .heroe .w, .cuenta, .barras, .detalle, .preg, .mas { grid-template-columns: minmax(0, 1fr); }
+  .heroe .w { gap: 0; }
+  .heroe .botones .b { flex: 1 1 100%; }
+  .movil { height: 420px; }
+  .campos { top: auto; bottom: 0; height: 440px; }
+  .cab .w { gap: .7rem; }
+  .pasos { grid-template-columns: minmax(0, 1fr); gap: 2.4rem; }
+  .pasos figure { max-width: 330px; }
+  thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  table, tbody, tr, th, td { display: block; }
+  tr { border-top: 1px solid var(--linea); padding: 1rem 0; }
+  th, td { border: 0; padding: 0; }
+  tbody th { font-size: 1.15rem; margin-bottom: .4rem; }
+  td { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0 .8rem; padding: .22rem 0; }
+  td > span.t { color: var(--suave); }
+}
+@media (min-width: 761px) { td > span.t { display: none; } }
+@media (max-width: 380px) { .cab .b { display: none; } }
+@media (max-width: 460px) { .resp > div { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<a class="salta" href="#contenido"><span data-l="es">Ir al contenido</span><span data-l="ca">Vés al contingut</span></a>
+<header class="cab"><div class="w">
+  <a class="marca" href="#contenido"><span data-l="es">Mi riego</span><span data-l="ca">El meu reg</span></a>
+  <nav><a href="#funciona"><span data-l="es">Cómo funciona</span><span data-l="ca">Com funciona</span></a><a href="#error"><span data-l="es">El error</span><span data-l="ca">L'error</span></a><a href="#datos"><span data-l="es">Los datos</span><span data-l="ca">Les dades</span></a><a href="#preguntas"><span data-l="es">Preguntas</span><span data-l="ca">Preguntes</span></a></nav>
+  <button type="button" class="lengua" id="lengua" lang="ca">Català</button>
+  <a class="b b-sol" data-app href="./"><span data-l="es">Abrir la app</span><span data-l="ca">Obrir l'app</span></a>
+</div></header>
+
+<main id="contenido">
+<section class="heroe">
+  <svg class="campos" viewBox="0 0 1400 700" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <defs>
+      <pattern id="f1" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(24)"><rect width="22" height="22" fill="#0a527c"/><rect width="7" height="22" fill="#1a6c9b"/></pattern>
+      <pattern id="f2" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-58)"><rect width="26" height="26" fill="#0a4e76"/><circle cx="13" cy="13" r="7" fill="#2a78a3"/></pattern>
+      <pattern id="f3" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(80)"><rect width="12" height="12" fill="#09496f"/><rect width="3" height="12" fill="#15618e"/></pattern>
+    </defs>
+    <path d="M780 -20 1010 -20 960 270 700 215Z" fill="url(#f1)"/><path d="M1030 -20 1420 -20 1420 180 980 275Z" fill="url(#f2)"/>
+    <path d="M690 235 957 292 900 560 640 470Z" fill="url(#f3)"/><path d="M977 296 1420 200 1420 500 918 570Z" fill="url(#f1)"/>
+    <path d="M632 490 896 580 860 720 560 720Z" fill="url(#f2)"/><path d="M914 590 1420 520 1420 720 882 720Z" fill="url(#f3)"/>
+  </svg>
+  <div class="w">
+    <div class="texto">
+      <h1><span data-l="es">Cuántas horas regar esta semana, y cuánto nos podemos equivocar</span><span data-l="ca">Quantes hores regar aquesta setmana, i quant ens podem equivocar</span></h1>
+      <p class="ent"><span data-l="es">Mi riego calcula los riegos de cada sector con el tiempo de tu zona y tu instalación. Gratis, sin cuenta y sin anuncios.</span><span data-l="ca">El meu reg calcula els regs de cada sector amb el temps de la teva zona i la teva instal·lació. Gratis, sense compte i sense anuncis.</span></p>
+      <div class="botones"><a class="b b-sol" data-app href="./"><span data-l="es">Abrir la app</span><span data-l="ca">Obrir l'app</span></a><a class="b b-hueco" href="#error"><span data-l="es">Ver el error por zonas</span><span data-l="ca">Veure l'error per zones</span></a></div>
+      <p class="donde"><span data-l="es">Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura.</span><span data-l="ca">Funciona a les Illes Balears i, en proves, a Andalusia i Extremadura.</span></p>
+    </div>
+    <div class="movil">
+      <img data-l="es" src="web/movil-es.webp" width="720" height="1480" alt="Pantalla de la app con una finca de ejemplo: cítricos, 3 riegos de 4 h 45, y el dibujo de la parcela dividida en tres zonas.">
+      <img data-l="ca" src="web/movil-ca.webp" width="720" height="1480" loading="lazy" alt="Pantalla de l'app amb una finca d'exemple: cítrics, 3 regs de 4 h 45, i el dibuix de la parcel·la dividida en tres zones.">
+    </div>
+  </div>
+</section>
+
+<section class="banda"><div class="w">
+  <h2><span data-l="es">La cuenta entera, sin caja negra</span><span data-l="ca">El compte sencer, sense caixa negra</span></h2>
+  <p class="ent"><span data-l="es">Es el ejemplo de la pantalla de arriba: cítricos con ocho goteros por árbol, una semana de junio. Mueve la lluvia o los días y mira qué cambia.</span><span data-l="ca">És l'exemple de la pantalla de dalt: cítrics amb vuit degoters per arbre, una setmana de juny. Mou la pluja o els dies i mira què canvia.</span></p>
+  <div class="cuenta">
+    <div>
+      <label class="mando" for="lluvia"><span data-l="es">Lluvia de la semana</span><span data-l="ca">Pluja de la setmana</span> <output id="o-lluvia" for="lluvia">4,2 mm</output><input type="range" id="lluvia" min="0" max="30" step="0.2" value="4.2"></label>
+      <label class="mando" for="dias"><span data-l="es">Días de riego</span><span data-l="ca">Dies de reg</span> <output id="o-dias" for="dias">3</output><input type="range" id="dias" min="1" max="7" step="1" value="3"></label>
+      <p class="nota" style="margin-top:1.4rem"><span data-l="es">Ejemplo simplificado. La app tiene en cuenta además el suelo, la profundidad de las raíces, la fase del cultivo y lo que ya has regado.</span><span data-l="ca">Exemple simplificat. L'app té en compte a més el sòl, la fondària de les arrels, la fase del cultiu i el que ja has regat.</span></p>
+    </div>
+    <dl aria-live="polite">
+      <div><dt><span data-l="es">El cultivo necesita</span><span data-l="ca">El cultiu necessita</span></dt><dd>24,9 mm</dd></div>
+      <div><dt><span data-l="es">Lo cubre la lluvia</span><span data-l="ca">Ho cobreix la pluja</span></dt><dd id="c-lluvia">−4,2 mm</dd></div>
+      <div><dt><span data-l="es">Hay que aplicar</span><span data-l="ca">Cal aplicar</span><small><span data-l="es">Con goteo se pierde cerca de un 10 %</span><span data-l="ca">Amb degoteig es perd prop d'un 10 %</span></small></dt><dd id="c-bruta">23,0 mm</dd></div>
+      <div><dt><span data-l="es">Cada árbol</span><span data-l="ca">Cada arbre</span><small><span data-l="es">Marco de 5 × 4 metros</span><span data-l="ca">Marc de 5 × 4 metres</span></small></dt><dd id="c-litros">460 litros</dd></div>
+      <div class="fin"><dt><span data-l="es">Tu riego</span><span data-l="ca">El teu reg</span><small><span data-l="es">8 goteros de 4 litros por hora</span><span data-l="ca">8 degoters de 4 litres per hora</span></small></dt><dd id="c-riego"><span data-l="es">3 riegos de 4 h 45</span><span data-l="ca">3 regs de 4 h 45</span></dd></div>
+    </dl>
+  </div>
+</div></section>
+
+<section class="banda gris" id="funciona"><div class="w">
+  <h2><span data-l="es">Cómo funciona</span><span data-l="ca">Com funciona</span></h2>
+  <ol class="pasos">
+    <li><figure class="z"><img data-l="es" src="web/zonas-es.webp" width="656" height="1076" loading="lazy" alt="Dibujo de una parcela con tres zonas de cultivo y lo que toca en cada una."><img data-l="ca" src="web/zonas-ca.webp" width="656" height="1076" loading="lazy" alt="Dibuix d'una parcel·la amb tres zones de cultiu i el que toca a cada una."></figure>
+      <h3><span data-l="es">Sitúas la parcela</span><span data-l="ca">Situes la parcel·la</span></h3><p><span data-l="es">En el mapa o con su código SIGPAC, que trae el contorno y la superficie. Si hay varios cultivos, la divides con el dedo.</span><span data-l="ca">Al mapa o amb el codi SIGPAC, que porta el contorn i la superfície. Si hi ha més d'un cultiu, la divideixes amb el dit.</span></p></li>
+    <li><figure><img data-l="es" src="web/inst-es.webp" width="720" height="1180" loading="lazy" alt="Formulario con el sistema de riego, el marco, los goteros y los días."><img data-l="ca" src="web/inst-ca.webp" width="720" height="1180" loading="lazy" alt="Formulari amb el sistema de reg, el marc, els degoters i els dies."></figure>
+      <h3><span data-l="es">Dices cómo riegas</span><span data-l="ca">Dius com regues</span></h3><p><span data-l="es">Goteo, aspersión o a manta, para 18 cultivos: de cítricos, almendro, olivo y viña a hortalizas, maíz y alfalfa.</span><span data-l="ca">Degoteig, aspersió o a manta, per a 18 cultius: de cítrics, ametler, olivera i vinya a hortalisses, blat de moro i alfals.</span></p></li>
+    <li><figure><img data-l="es" src="web/hoja-es.webp" width="720" height="1180" loading="lazy" alt="Hoja de riego con las horas de cada sector, día a día."><img data-l="ca" src="web/hoja-ca.webp" width="720" height="1180" loading="lazy" alt="Full de reg amb les hores de cada sector, dia a dia."></figure>
+      <h3><span data-l="es">Tienes las horas de cada día</span><span data-l="ca">Tens les hores de cada dia</span></h3><p><span data-l="es">Se actualizan a diario con el tiempo que ha hecho. La hoja de la semana se envía a quien riega o se imprime.</span><span data-l="ca">S'actualitzen cada dia amb el temps que ha fet. El full de la setmana s'envia a qui rega o s'imprimeix.</span></p></li>
+  </ol>
+  <ul class="mas">
+    <li><span data-l="es"><b>Apuntas el riego con un toque</b> y te dice cuánto falta esta semana.</span><span data-l="ca"><b>Apuntes el reg amb un toc</b> i et diu quant falta aquesta setmana.</span></li>
+    <li><span data-l="es"><b>Corriges la lluvia</b> con tu pluviómetro y las horas cambian con ella.</span><span data-l="ca"><b>Corregeixes la pluja</b> amb el teu pluviòmetre i les hores canvien amb ella.</span></li>
+    <li><span data-l="es"><b>Sumas el agua del año</b> y ves cuánta te queda si tienes un límite.</span><span data-l="ca"><b>Sumes l'aigua de l'any</b> i veus quanta te'n queda si tens un límit.</span></li>
+    <li><span data-l="es"><b>Sigues la fase del cultivo</b> y la corriges si va adelantado o atrasado.</span><span data-l="ca"><b>Segueixes la fase del cultiu</b> i la corregeixes si va avançat o endarrerit.</span></li>
+    <li><span data-l="es"><b>La abres sin cobertura</b> con los últimos datos. Si son de otra semana, no da cantidades.</span><span data-l="ca"><b>L'obres sense cobertura</b> amb les darreres dades. Si són d'una altra setmana, no dona quantitats.</span></li>
+    <li><span data-l="es"><b>Descargas el cuaderno</b> para Excel con riegos, abonados y notas.</span><span data-l="ca"><b>Descarregues el quadern</b> per a Excel amb regs, adobats i notes.</span></li>
+  </ul>
+</div></section>
+
+<section class="banda error" id="error"><div class="w">
+  <h2><span data-l="es">Medimos cuánto se equivoca el dato de partida</span><span data-l="ca">Mesuram quant s'equivoca la dada de partida</span></h2>
+  <p class="ent"><span data-l="es">Todo empieza por el agua que pierden el suelo y las plantas en una semana (ET0). La corregimos y la comparamos con estaciones oficiales que el modelo no había visto: 9 en Baleares y 126 en Andalucía y Extremadura.</span><span data-l="ca">Tot comença per l'aigua que perden el sòl i les plantes en una setmana (ET0). La corregim i la comparam amb estacions oficials que el model no havia vist: 9 a les Balears i 126 a Andalusia i Extremadura.</span></p>
+  <div class="barras">
+    <div><h3>Illes Balears</h3>
+      <div class="fila"><div><span><span data-l="es">Dato meteorológico sin corregir</span><span data-l="ca">Dada meteorològica sense corregir</span></span><b>20,3 %</b></div><i style="width:81.2%"></i></div>
+      <div class="fila mia"><div><span><span data-l="es">Dato que usa Mi riego</span><span data-l="ca">Dada que fa servir El meu reg</span></span><b data-e="baleares:et0_2020_2025">…</b></div><i data-b="baleares:et0_2020_2025" style="width:0"></i></div>
+    </div>
+    <div><h3><span data-l="es">Andalucía y Extremadura</span><span data-l="ca">Andalusia i Extremadura</span></h3>
+      <div class="fila"><div><span><span data-l="es">Dato meteorológico sin corregir</span><span data-l="ca">Dada meteorològica sense corregir</span></span><b>14,1 %</b></div><i style="width:56.4%"></i></div>
+      <div class="fila mia"><div><span><span data-l="es">Dato que usa Mi riego</span><span data-l="ca">Dada que fa servir El meu reg</span></span><b data-e="peninsula:et0_2020_2025">…</b></div><i data-b="peninsula:et0_2020_2025" style="width:0"></i></div>
+    </div>
+  </div>
+  <p class="nota" style="margin-top:1.4rem"><span data-l="es">Error medio de la suma de una semana, 2020–2025. Más corto es mejor. En Baleares, en 2026, el error sin corregir fue del 12,0 % y el nuestro, del</span><span data-l="ca">Error mitjà de la suma d'una setmana, 2020–2025. Més curt és millor. A les Balears, el 2026, l'error sense corregir va ser del 12,0 % i el nostre, del</span> <span data-e="baleares:et0_2026">…</span>. <span data-l="es">Estudios</span><span data-l="ca">Estudis</span> <a href="https://github.com/lependens/Capitulo-2/blob/main/studies/05_1_lluvia_kc_dual/README.md">05.1</a> <span data-l="es">y</span><span data-l="ca">i</span> <a href="https://github.com/lependens/Capitulo-2/blob/main/studies/06_1_limpieza_hgb/README.md">06.1</a>.</p>
+  <div class="detalle">
+    <p><span data-l="es"><b>Qué significa.</b> En Baleares, una semana media pierde unos 20 mm. El error medio es de 1,5 mm: litro y medio por metro cuadrado.</span><span data-l="ca"><b>Què vol dir.</b> A les Balears, una setmana mitjana perd uns 20 mm. L'error mitjà és d'1,5 mm: litre i mig per metre quadrat.</span></p>
+    <p><span data-l="es"><b>Qué no significa.</b> No es el error de las horas de riego. El cultivo, la copa y el caudal añaden otro que todavía no hemos medido.</span><span data-l="ca"><b>Què no vol dir.</b> No és l'error de les hores de reg. El cultiu, la capçada i el cabal n'afegeixen un altre que encara no hem mesurat.</span></p>
+  </div>
+</div></section>
+
+<section class="banda"><div class="w">
+  <h2><span data-l="es">Qué sabemos en cada zona</span><span data-l="ca">Què sabem a cada zona</span></h2>
+  <p class="ent"><span data-l="es">Una zona nueva entra en la app cuando se ha comprobado con sus propias estaciones. Donde falta una cifra, lo decimos.</span><span data-l="ca">Una zona nova entra a l'app quan s'ha comprovat amb les seves pròpies estacions. On falta una xifra, ho deim.</span></p>
+  <table>
+    <thead><tr><th scope="col">Zona</th><th scope="col"><span data-l="es">Agua que se pierde (ET0)</span><span data-l="ca">Aigua que es perd (ET0)</span></th><th scope="col"><span data-l="es">Lluvia semanal</span><span data-l="ca">Pluja setmanal</span></th><th scope="col"><span data-l="es">Previsión de la semana</span><span data-l="ca">Previsió de la setmana</span></th><th scope="col"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></th></tr></thead>
+    <tbody>
+    <tr><th scope="row">Illes Balears</th><td><span class="t"><span data-l="es">Agua (ET0)</span><span data-l="ca">Aigua (ET0)</span></span><span><span data-e="baleares:et0_2020_2025">…</span><small><span data-l="es">Por encima de unos 120 m de altitud, sin comprobar</span><span data-l="ca">Per damunt d'uns 120 m d'altitud, sense comprovar</span></small></span></td><td><span class="t"><span data-l="es">Lluvia</span><span data-l="ca">Pluja</span></span><span data-e="baleares:lluvia">…</span></td><td><span class="t"><span data-l="es">Previsión</span><span data-l="ca">Previsió</span></span><span><span data-e="baleares:prevision">…</span><small><span data-l="es">Primera prueba</span><span data-l="ca">Primera prova</span></small></span></td><td><span class="t"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></span><span class="si">Sí</span></td></tr>
+    <tr><th scope="row"><span data-l="es">Andalucía</span><span data-l="ca">Andalusia</span></th><td><span class="t"><span data-l="es">Agua (ET0)</span><span data-l="ca">Aigua (ET0)</span></span><span>9,1 %<small>90 <span data-l="es">estaciones</span><span data-l="ca">estacions</span></small></span></td><td><span class="t"><span data-l="es">Lluvia</span><span data-l="ca">Pluja</span></span><span data-e="peninsula:lluvia"><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">Previsión</span><span data-l="ca">Previsió</span></span><span data-e="peninsula:prevision"><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></span><span><span data-l="es">En pruebas</span><span data-l="ca">En proves</span></span></td></tr>
+    <tr><th scope="row">Extremadura</th><td><span class="t"><span data-l="es">Agua (ET0)</span><span data-l="ca">Aigua (ET0)</span></span><span>8,1 %<small>36 <span data-l="es">estaciones</span><span data-l="ca">estacions</span></small></span></td><td><span class="t"><span data-l="es">Lluvia</span><span data-l="ca">Pluja</span></span><span data-e="peninsula:lluvia"><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">Previsión</span><span data-l="ca">Previsió</span></span><span data-e="peninsula:prevision"><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></span><span><span data-l="es">En pruebas</span><span data-l="ca">En proves</span></span></td></tr>
+    <tr><th scope="row"><span data-l="es">Murcia</span><span data-l="ca">Múrcia</span></th><td><span class="t"><span data-l="es">Agua (ET0)</span><span data-l="ca">Aigua (ET0)</span></span><span>8,2 %<small>29 <span data-l="es">estaciones</span><span data-l="ca">estacions</span></small></span></td><td><span class="t"><span data-l="es">Lluvia</span><span data-l="ca">Pluja</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">Previsión</span><span data-l="ca">Previsió</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></span><span><span data-l="es">Todavía no</span><span data-l="ca">Encara no</span></span></td></tr>
+    <tr><th scope="row"><span data-l="es">Castilla-La Mancha</span><span data-l="ca">Castella-la Manxa</span></th><td><span class="t"><span data-l="es">Agua (ET0)</span><span data-l="ca">Aigua (ET0)</span></span><span>9,0 %<small>40 <span data-l="es">estaciones</span><span data-l="ca">estacions</span></small></span></td><td><span class="t"><span data-l="es">Lluvia</span><span data-l="ca">Pluja</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">Previsión</span><span data-l="ca">Previsió</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></span><span><span data-l="es">Todavía no</span><span data-l="ca">Encara no</span></span></td></tr>
+    <tr><th scope="row">Comunitat Valenciana</th><td><span class="t"><span data-l="es">Agua (ET0)</span><span data-l="ca">Aigua (ET0)</span></span><span><span data-l="es">En estudio</span><span data-l="ca">En estudi</span></span></td><td><span class="t"><span data-l="es">Lluvia</span><span data-l="ca">Pluja</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">Previsión</span><span data-l="ca">Previsió</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></span><span><span data-l="es">Todavía no</span><span data-l="ca">Encara no</span></span></td></tr>
+    <tr><th scope="row"><span data-l="es">Galicia</span><span data-l="ca">Galícia</span></th><td><span class="t"><span data-l="es">Agua (ET0)</span><span data-l="ca">Aigua (ET0)</span></span><span>22 %<small><span data-l="es">4 estaciones. Este modelo no sirve aquí</span><span data-l="ca">4 estacions. Aquest model no hi serveix</span></small></span></td><td><span class="t"><span data-l="es">Lluvia</span><span data-l="ca">Pluja</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">Previsión</span><span data-l="ca">Previsió</span></span><span><span data-l="es">Sin medir</span><span data-l="ca">Sense mesurar</span></span></td><td><span class="t"><span data-l="es">En la app</span><span data-l="ca">A l'app</span></span><span>No</span></td></tr>
+    </tbody>
+  </table>
+  <p class="nota" style="margin-top:1rem"><span data-l="es">Error medio de una semana, 2020–2025. Murcia, Castilla-La Mancha y Galicia:</span><span data-l="ca">Error mitjà d'una setmana, 2020–2025. Múrcia, Castella-la Manxa i Galícia:</span> <a href="https://github.com/lependens/Capitulo-2/blob/main/studies/07_validacion_externa/README.md"><span data-l="es">estudio</span><span data-l="ca">estudi</span> 07</a>. Comunitat Valenciana: <a href="https://github.com/lependens/Capitulo-2/blob/main/studies/10_mas_regiones/README.md"><span data-l="es">estudio</span><span data-l="ca">estudi</span> 10</a>. <span data-l="es">En Andalucía y Extremadura la cifra es la del modelo solo; en las demás, la del modelo combinado con las estaciones cercanas. En Andalucía y Extremadura, por altitud, va del 8,5 % por debajo de 200 m al 9,3 % entre 400 y 800 m.</span><span data-l="ca">A Andalusia i Extremadura la xifra és la del model tot sol; a les altres, la del model combinat amb les estacions properes. A Andalusia i Extremadura, per altitud, va del 8,5 % per davall de 200 m al 9,3 % entre 400 i 800 m.</span></p>
+  <div class="ojo"><p><span data-l="es"><b>Lo que falta por comprobar.</b> Nada se ha validado todavía en una finca regada con la app, y en Baleares no tenemos una cifra semanal isla por isla: en Menorca solo hay una estación en el estudio. Es una orientación: sigue el consejo técnico de tu finca.</span><span data-l="ca"><b>El que falta per comprovar.</b> Encara no s'ha validat res en una finca regada amb l'app, i a les Balears no tenim una xifra setmanal illa per illa: a Menorca només hi ha una estació a l'estudi. És una orientació: segueix el consell tècnic de la teva finca.</span></p></div>
+</div></section>
+
+<section class="banda gris" id="datos"><div class="w preg">
+  <div><h2><span data-l="es">De dónde salen los datos</span><span data-l="ca">D'on surten les dades</span></h2><p class="ent"><span data-l="es">Son fuentes públicas. La corrección y sus estudios están publicados en</span><span data-l="ca">Són fonts públiques. La correcció i els seus estudis estan publicats a</span> <a href="https://github.com/lependens/Capitulo-2">Capitulo-2</a>, <span data-l="es">y el código de la app, en</span><span data-l="ca">i el codi de l'app, a</span> <a href="https://github.com/lependens/mi-riego">GitHub</a>.</p></div>
+  <dl class="resp">
+    <div><dt><span data-l="es">Agua que se pierde</span><span data-l="ca">Aigua que es perd</span></dt><dd><span data-l="es">Datos de Open-Meteo, corregidos con años de medidas de las estaciones SiAR, y las propias estaciones de cada día.</span><span data-l="ca">Dades d'Open-Meteo, corregides amb anys de mesures de les estacions SiAR, i les mateixes estacions de cada dia.</span></dd></div>
+    <div><dt><span data-l="es">Lluvia caída</span><span data-l="ca">Pluja caiguda</span></dt><dd><span data-l="es">En Baleares, pluviómetros de SiAR y AEMET. En Andalucía y Extremadura, estimación de Open-Meteo sin corregir.</span><span data-l="ca">A les Balears, pluviòmetres de SiAR i AEMET. A Andalusia i Extremadura, estimació d'Open-Meteo sense corregir.</span></dd></div>
+    <div><dt><span data-l="es">Consumo del cultivo</span><span data-l="ca">Consum del cultiu</span></dt><dd><span data-l="es">Coeficientes de la FAO-56, la guía de riego de Naciones Unidas.</span><span data-l="ca">Coeficients de la FAO-56, la guia de reg de Nacions Unides.</span></dd></div>
+    <div><dt><span data-l="es">Contorno y superficie</span><span data-l="ca">Contorn i superfície</span></dt><dd>SIGPAC (FEGA).</dd></div>
+    <div><dt><span data-l="es">Fotos y mapas</span><span data-l="ca">Fotos i mapes</span></dt><dd><span data-l="es">PNOA, del Instituto Geográfico Nacional, y OpenStreetMap.</span><span data-l="ca">PNOA, de l'Instituto Geográfico Nacional, i OpenStreetMap.</span></dd></div>
+    <div><dt><span data-l="es">El tiempo de tu finca</span><span data-l="ca">El temps de la teva finca</span></dt><dd><span data-l="es">Previsión de Open-Meteo, solo si la activas. Informa, pero no cambia las horas de riego.</span><span data-l="ca">Previsió d'Open-Meteo, només si l'actives. Informa, però no canvia les hores de reg.</span></dd></div>
+  </dl>
+</div></section>
+
+<section class="banda"><div class="w preg">
+  <div><h2><span data-l="es">Qué preguntar antes de elegir una app de riego</span><span data-l="ca">Què demanar abans de triar una app de reg</span></h2><p class="ent"><span data-l="es">Vale para cualquiera, también para esta. Así responde Mi riego, con lo bueno y lo que le falta.</span><span data-l="ca">Val per a qualsevol, també per a aquesta. Així respon El meu reg, amb el que té de bo i el que li falta.</span></p></div>
+  <dl class="resp">
+    <div><dt><span data-l="es">¿Publica cuánto se equivoca?</span><span data-l="ca">Publica quant s'equivoca?</span></dt><dd><span data-l="es"><b>Sí</b>, por zonas y con el estudio de cada cifra.</span><span data-l="ca"><b>Sí</b>, per zones i amb l'estudi de cada xifra.</span></dd></div>
+    <div><dt><span data-l="es">¿Cuánto cuesta?</span><span data-l="ca">Quant costa?</span></dt><dd><span data-l="es"><b>Nada.</b> Sin anuncios ni versión de pago.</span><span data-l="ca"><b>Res.</b> Sense anuncis ni versió de pagament.</span></dd></div>
+    <div><dt><span data-l="es">¿Dónde quedan mis datos?</span><span data-l="ca">On queden les meves dades?</span></dt><dd><span data-l="es"><b>En tu móvil.</b> No hay cuenta y tus parcelas no nos llegan.</span><span data-l="ca"><b>Al teu mòbil.</b> No hi ha compte i les teves parcel·les no ens arriben.</span></dd></div>
+    <div><dt><span data-l="es">¿Se puede revisar el cálculo?</span><span data-l="ca">Es pot revisar el càlcul?</span></dt><dd><span data-l="es"><b>Sí.</b> El código es abierto, con licencia AGPLv3.</span><span data-l="ca"><b>Sí.</b> El codi és obert, amb llicència AGPLv3.</span></dd></div>
+    <div><dt><span data-l="es">¿Funciona sin cobertura?</span><span data-l="ca">Funciona sense cobertura?</span></dt><dd><span data-l="es"><b>Sí</b>, con los últimos datos descargados.</span><span data-l="ca"><b>Sí</b>, amb les darreres dades descarregades.</span></dd></div>
+    <div><dt><span data-l="es">¿Usa satélite o sondas?</span><span data-l="ca">Fa servir satèl·lit o sondes?</span></dt><dd><span data-l="es"><b>No.</b> Si tienes sondas, compáralas con lo que dice la app.</span><span data-l="ca"><b>No.</b> Si tens sondes, compara-les amb el que diu l'app.</span></dd></div>
+    <div><dt><span data-l="es">¿Lleva el cuaderno oficial?</span><span data-l="ca">Porta el quadern oficial?</span></dt><dd><span data-l="es"><b>No.</b> Tiene un registro personal, sin fitosanitarios.</span><span data-l="ca"><b>No.</b> Té un registre personal, sense fitosanitaris.</span></dd></div>
+    <div><dt><span data-l="es">¿Está probada en campo?</span><span data-l="ca">Està provada al camp?</span></dt><dd><span data-l="es"><b>Todavía no.</b> Está medido el dato meteorológico, no el riego.</span><span data-l="ca"><b>Encara no.</b> Està mesurada la dada meteorològica, no el reg.</span></dd></div>
+  </dl>
+</div></section>
+
+<section class="banda gris"><div class="w preg">
+  <div><h2><span data-l="es">Hacia dónde puede crecer</span><span data-l="ca">Cap a on pot créixer</span></h2><p class="ent"><span data-l="es">Son líneas abiertas, sin fecha. Entran cuando están comprobadas.</span><span data-l="ca">Són línies obertes, sense data. Hi entren quan estan comprovades.</span></p></div>
+  <dl class="resp">
+    <div><dt><span data-l="es">Más zonas</span><span data-l="ca">Més zones</span></dt><dd><span data-l="es">La Comunitat Valenciana está en estudio. Murcia y Castilla-La Mancha ya tienen medido el error de la ET0.</span><span data-l="ca">La Comunitat Valenciana està en estudi. Múrcia i Castella-la Manxa ja tenen mesurat l'error de l'ET0.</span></dd></div>
+    <div><dt><span data-l="es">Lluvia y previsión</span><span data-l="ca">Pluja i previsió</span></dt><dd><span data-l="es">Medir su error en Andalucía y Extremadura, donde hoy no se conoce.</span><span data-l="ca">Mesurar-ne l'error a Andalusia i Extremadura, on avui no es coneix.</span></dd></div>
+    <div><dt><span data-l="es">Un margen en las horas</span><span data-l="ca">Un marge a les hores</span></dt><dd><span data-l="es">Decir «entre 4 y 6 horas» en vez de un solo número. Necesita su propio estudio.</span><span data-l="ca">Dir «entre 4 i 6 hores» en lloc d'un sol número. Necessita el seu propi estudi.</span></dd></div>
+    <div><dt><span data-l="es">Revisión de goteros</span><span data-l="ca">Revisió de degoters</span></dt><dd><span data-l="es">Comprobar el caudal real y si el agua se reparte igual.</span><span data-l="ca">Comprovar el cabal real i si l'aigua es reparteix igual.</span></dd></div>
+    <div><dt><span data-l="es">Agua regenerada y sales</span><span data-l="ca">Aigua regenerada i sals</span></dt><dd><span data-l="es">Con la ayuda de un agrónomo.</span><span data-l="ca">Amb l'ajuda d'un agrònom.</span></dd></div>
+  </dl>
+</div></section>
+
+<section class="banda" id="preguntas"><div class="w preg">
+  <h2><span data-l="es">Preguntas frecuentes</span><span data-l="ca">Preguntes freqüents</span></h2>
+  <div>
+    <details><summary><span data-l="es">¿Tengo que instalar algo en la finca?</span><span data-l="ca">He d'instal·lar res a la finca?</span></summary><p><span data-l="es">No. Basta con saber tu marco, los goteros o aspersores y su caudal. Un pluviómetro ayuda, pero no es obligatorio.</span><span data-l="ca">No. Basta saber el teu marc, els degoters o aspersors i el seu cabal. Un pluviòmetre ajuda, però no és obligatori.</span></p></details>
+    <details><summary><span data-l="es">¿Abre el riego sola?</span><span data-l="ca">Obre el reg tota sola?</span></summary><p><span data-l="es">No. Te dice las horas; tú decides y riegas.</span><span data-l="ca">No. Et diu les hores; tu decideixes i regues.</span></p></details>
+    <details><summary><span data-l="es">¿Cómo se instala en el móvil?</span><span data-l="ca">Com s'instal·la al mòbil?</span></summary><p><span data-l="es">Se abre en el navegador, sin tienda de aplicaciones. Dentro de la app, en «Más», están los pasos para ponerla en la pantalla de inicio.</span><span data-l="ca">S'obre al navegador, sense botiga d'aplicacions. Dins l'app, a «Més», hi ha els passos per posar-la a la pantalla d'inici.</span></p></details>
+    <details><summary><span data-l="es">¿Y si pierdo el móvil?</span><span data-l="ca">I si perd el mòbil?</span></summary><p><span data-l="es">Tus parcelas solo están en él. Guarda de vez en cuando una copia desde «Más»: con ella las recuperas en otro.</span><span data-l="ca">Les teves parcel·les només hi són allà. Guarda de tant en tant una còpia des de «Més»: amb ella les recuperes en un altre.</span></p></details>
+    <details><summary><span data-l="es">¿Quién la hace?</span><span data-l="ca">Qui la fa?</span></summary><p><span data-l="es">Es un proyecto personal sin ánimo de lucro. No hay una empresa detrás ni un servicio de atención.</span><span data-l="ca">És un projecte personal sense ànim de lucre. No hi ha una empresa al darrere ni un servei d'atenció.</span></p></details>
+  </div>
+</div></section>
+
+<section class="banda cierre"><div class="w">
+  <h2><span data-l="es">Pruébala con una de tus parcelas</span><span data-l="ca">Prova-la amb una de les teves parcel·les</span></h2>
+  <p class="ent"><span data-l="es">Si eres regante, técnico o de una cooperativa, cuéntanos qué falla o qué falta. Es una página pública: no pongas nombres ni la ubicación de una finca.</span><span data-l="ca">Si ets regant, tècnic o d'una cooperativa, conta'ns què falla o què hi falta. És una pàgina pública: no hi posis noms ni la ubicació d'una finca.</span></p>
+  <div class="botones"><a class="b b-sol" data-app href="./"><span data-l="es">Abrir la app</span><span data-l="ca">Obrir l'app</span></a><a class="b b-hueco" href="https://github.com/lependens/mi-riego/issues"><span data-l="es">Decir qué falta</span><span data-l="ca">Dir què hi falta</span></a></div>
+</div></section>
+</main>
+
+<footer><div class="w">
+  <ul><li><a data-app href="./"><span data-l="es">Abrir la app</span><span data-l="ca">Obrir l'app</span></a></li><li><a id="priv" href="privacidad.html"><span data-l="es">Privacidad</span><span data-l="ca">Privadesa</span></a></li><li><a href="https://github.com/lependens/mi-riego"><span data-l="es">Código</span><span data-l="ca">Codi</span></a></li><li><a href="https://github.com/lependens/Capitulo-2"><span data-l="es">Estudios</span><span data-l="ca">Estudis</span></a></li></ul>
+  <p><span data-l="es">Datos: SiAR (MAPA), © AEMET y Open-Meteo.com (CC BY 4.0). Parcelas: SIGPAC (FEGA). Cultivos: FAO-56. Mapas: © OpenStreetMap contributors y PNOA (© Instituto Geográfico Nacional, CC BY 4.0).</span><span data-l="ca">Dades: SiAR (MAPA), © AEMET i Open-Meteo.com (CC BY 4.0). Parcel·les: SIGPAC (FEGA). Cultius: FAO-56. Mapes: © OpenStreetMap contributors i PNOA (© Instituto Geográfico Nacional, CC BY 4.0).</span></p>
+  <p><span data-l="es">Las capturas son de la app con una finca y un tiempo de ejemplo. Esta página no usa cookies ni analítica.</span><span data-l="ca">Les captures són de l'app amb una finca i un temps d'exemple. Aquesta pàgina no fa servir galetes ni analítica.</span></p>
+</div></footer>
+
+<script>
+(function () {
+  "use strict";
+  var DATOS = "https://lependens.github.io/Capitulo-2/data/v1/indice.json", ESCALA = 25;      // 25 % = barra entera
+  var lang = "es", indice = null;
+  function $(id) { return document.getElementById(id); }
+  function num(x, d) { return x.toFixed(d).replace(".", ","); }
+  function cada(q, f) { Array.prototype.forEach.call(document.querySelectorAll(q), f); }
+
+  // Errores de las regiones servidas: siempre del indice, sin copia aqui
+  function error(clave) {
+    var k = clave.split(":"), r = indice && indice.regiones.filter(function (x) { return x.id === k[0]; })[0];
+    return r ? r.errores.filter(function (x) { return x.id === k[1]; })[0] : null;
+  }
+  function errores() {
+    cada("[data-e]", function (n) {
+      var e = error(n.getAttribute("data-e")), T = lang === "ca";
+      if (!indice) { n.textContent = "…"; return; }
+      if (!e) n.textContent = T ? "no disponible ara" : "no disponible ahora";
+      else if (typeof e.valor !== "number") n.textContent = T ? "Sense mesurar" : "Sin medir";
+      else n.textContent = String(e.valor).replace(".", ",") + (e.unidad === "%" ? " %" : " mm");
+    });
+    cada("[data-b]", function (n) { var e = error(n.getAttribute("data-b")); n.style.width = e && e.valor > 0 ? Math.min(100, e.valor / ESCALA * 100) + "%" : "0"; });
+  }
+
+  // El ejemplo: las mismas cuentas que hace la app para esa pantalla
+  function cuenta() {
+    var ll = +$("lluvia").value, n = +$("dias").value, neta = Math.max(0, 24.895 - ll), bruta = neta / 0.9, litros = bruta * 20, T = lang === "ca";
+    var min = Math.round(litros / 32 * 60 / n / 5) * 5, h = Math.floor(min / 60), m = min % 60;
+    var dura = h ? h + " h" + (m ? " " + (m < 10 ? "0" : "") + m : "") : m + " min";
+    $("o-lluvia").textContent = num(ll, 1) + " mm"; $("o-dias").textContent = n;
+    $("c-lluvia").textContent = "−" + num(Math.min(ll, 24.9), 1) + " mm";
+    $("c-bruta").textContent = num(neta < 1 ? 0 : bruta, 1) + " mm"; $("c-litros").textContent = Math.round(neta < 1 ? 0 : litros) + (T ? " litres" : " litros");
+    $("c-riego").textContent = neta < 1 ? (T ? "No cal regar" : "No hace falta regar") : n + (T ? (n > 1 ? " regs de " : " reg de ") : (n > 1 ? " riegos de " : " riego de ")) + dura;
+  }
+
+  function idioma(l) {
+    lang = l; document.documentElement.lang = l;
+    document.title = l === "ca" ? "El meu reg: quantes hores regar, amb l'error a la vista" : "Mi riego: cuántas horas regar, con el error a la vista";
+    $("lengua").textContent = l === "ca" ? "Castellano" : "Català"; $("lengua").lang = l === "ca" ? "es" : "ca";
+    cada("[data-app]", function (a) { a.href = "./?lang=" + l; });
+    $("priv").href = "privacidad.html?lang=" + l;
+    errores(); cuenta();
+  }
+  $("lengua").addEventListener("click", function () { idioma(lang === "es" ? "ca" : "es"); });
+  $("lluvia").addEventListener("input", cuenta); $("dias").addEventListener("input", cuenta);
+  idioma(/[?&]lang=ca(&|$)/.test(location.search) ? "ca" : "es");
+  fetch(DATOS, { credentials: "omit" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); })
+    .then(function (x) { indice = x && x.contrato === 1 && Array.isArray(x.regiones) ? x : { regiones: [] }; }, function () { indice = { regiones: [] }; }).then(errores);
+})();
+</script>
+</body>
+</html>

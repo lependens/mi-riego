@@ -2,7 +2,7 @@
 
 App web gratuita que te dice **cuántos riegos dar esta semana y de cuántas horas** en cada sector de tu finca, con el error medido a la vista. Sin cuentas, sin anuncios. En castellano y catalán.
 
-**Abrir la app:** https://lependens.github.io/mi-riego/ · [Versió en català](#en-català)
+**Abrir la app:** https://lependens.github.io/mi-riego/ · [Cómo funciona y cuánto se equivoca](https://lependens.github.io/mi-riego/info.html) · [Versió en català](#en-català)
 
 Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una orientación: sigue el consejo técnico de tu finca.
 
@@ -58,6 +58,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `tiempo.js` | Previsión del tiempo y avisos del resumen |
 | `app.js`, `textos.js`, `app.css` | Pantallas y textos |
 | `sw.js` | Apertura sin cobertura |
+| `info.html`, `web/` | Página informativa y sus capturas, con datos de ejemplo |
 
 El cálculo es de este repo y es independiente de Capitulo-2. De allí solo se leen los datos semanales, y son los únicos que entran en el cálculo, según su [contrato v1](https://github.com/lependens/Capitulo-2/blob/main/prototipo_web/CONTRATO_DATOS.md): las regiones, sus límites, los errores, los avisos y la atribución salen de `indice.json`, no del código. Una región nueva aparece sola. Un test comprueba cada día lo publicado.
 
@@ -71,7 +72,7 @@ El tiempo del resumen se pide a [Open-Meteo](https://open-meteo.com/en/terms) de
 
 ## En català
 
-App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quantes hores** a cada sector de la teva finca, amb l'error mesurat a la vista. Sense comptes ni anuncis. Funciona a les Illes Balears i, en proves, a Andalusia i Extremadura.
+App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quantes hores** a cada sector de la teva finca, amb l'error mesurat a la vista. Sense comptes ni anuncis. Funciona a les Illes Balears i, en proves, a Andalusia i Extremadura. [Com funciona i quant s'equivoca](https://lependens.github.io/mi-riego/info.html?lang=ca).
 
 **Errors mesurats:** es veuen a l'app, a «Com ho calculam?». Surten d'estudis publicats a [Capitulo-2](https://github.com/lependens/Capitulo-2) i es llegeixen del seu [índex de dades](https://lependens.github.io/Capitulo-2/data/v1/indice.json). Són errors de l'ET0 i de la pluja, no de les hores de reg.
 
