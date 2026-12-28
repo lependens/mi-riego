@@ -51,6 +51,12 @@
     var mes = inicio ? +inicio.slice(5, 7) : 0, f = (EPOCAS[clave] || []).filter(function (x) { return x[0].indexOf(mes) >= 0; })[0];
     return f ? Object.assign({}, cultivo, { fases_dias: f[1] }) : cultivo;
   }
+  /* «Ya cubre el suelo» en la fecha `pleno`: el pleno desarrollo empieza ese dia y lo anterior se estira o se encoge en proporcion.
+   * Las fases media y final conservan su duracion, asi que el final se mueve lo mismo */
+  function conPleno(cultivo, inicio, pleno) {
+    var f = cultivo.fases_dias, n = Math.round((Date.parse(pleno) - Date.parse(inicio)) / DIA), a = Math.round(n * f[0] / (f[0] + f[1]));
+    return n < 2 ? cultivo : Object.assign({}, cultivo, { fases_dias: [a, n - a, f[2], f[3]] });
+  }
   /* Copa. ref = suelo cubierto al que se refiere el Kc de la tabla; h = altura (T12).
    * Citricos: T12 da Kc y T22 raices (extremo inferior) para 20, 50 y 70 % de copa, y se interpola. El resto: factor de la ec. 98 de FAO-56 relativo al de ref,
    * con Kc minimo 0,15. La ec. 98 es para Kcb; usarla con el Kc unico es una simplificacion de esta app, sin validar en campo. */
@@ -112,5 +118,5 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { DECLARADO: DECLARADO, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
+  return { DECLARADO: DECLARADO, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });

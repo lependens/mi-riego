@@ -278,6 +278,40 @@ class Calculo(unittest.TestCase):
         l = self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{sigue:'2027-06-01',fin:'x'})]}]})[0].sectores[0]")
         self.assertEqual((l["sigue"], "fin" in l), ("2027-06-01", False))
 
+    def test_linea_del_cultivo(self):
+        # tomate del 20 de abril: fases 30 + 40 + 45 + 30
+        def linea(hoy, mas="{}"):
+            return self.js(f"S.linea(Object.assign(S.sectorNuevo('tomate_verano'),{{inicio:'2027-04-20'}},{mas}),'{hoy}')")
+        l = linea("2027-06-23")
+        self.assertEqual((l["dia"], l["fase"], l["total"]), (65, 1, 145))
+        self.assertEqual(l["desde"], ["2027-04-20", "2027-05-20", "2027-06-29", "2027-08-13", "2027-09-12"])
+        self.assertEqual([linea(f)["fase"] for f in ("2027-04-20", "2027-05-19", "2027-05-20", "2027-06-29", "2027-08-13", "2027-09-11", "2027-09-12")], [0, 0, 1, 2, 3, 3, 4])
+        # cubre el suelo el 14 de junio, 15 dias antes: el final se adelanta lo mismo, y ese dia el Kc ya es el de pleno desarrollo
+        l = linea("2027-06-23", "{pleno:'2027-06-14'}")
+        self.assertEqual((l["fase"], l["desde"][2], l["desde"][4], sum(l["fases"][:2])), (2, "2027-06-14", "2027-08-28", 55))
+        etc = lambda mas: self.js(f"S.plan(d,R,p,Object.assign(S.sectorNuevo('tomate_verano'),{{inicio:'2027-04-20'}},{mas})).etc")     # noqa: E731
+        self.assertAlmostEqual(etc("{pleno:'2027-06-14'}"), 1.15 * 42)
+        self.assertLess(etc("{}"), 1.15 * 42)
+        # la cosecha solo se apunta, y lo marcado en otra siembra no cuenta
+        self.assertEqual(etc("{cosecha:'2027-06-14'}"), etc("{}"))
+        self.assertEqual(linea("2027-06-23", "{pleno:'2026-06-14',cosecha:'2026-07-01'}"), linea("2027-06-23"))
+        # sin fecha: el tomate, desde el 15 de abril; los demas, ninguna
+        self.assertEqual(self.js("S.linea(S.sectorNuevo('tomate_verano'),'2027-04-16').dia"), 2)
+        self.assertEqual(self.js("[S.linea(S.sectorNuevo('tomate_verano'),'2027-01-16'),S.linea(S.sectorNuevo('lechuga'),'2027-04-16'),S.linea(S.sectorNuevo('olivo'),'2027-04-16')]"), [None] * 3)
+        self.assertIsNone(linea("2027-06-23", "{fase:'media'}"))
+
+    def test_nueva_siembra(self):
+        v = "{cultivo:'lechuga',inicio:'2027-02-01',fin:'2027-06-10',cosecha:'2027-06-01',q:2}"
+        n = self.js(f"S.resembrar({v},{{cultivo:'melon',inicio:'2027-06-14',cosecha:'2027-06-01',q:2}})")
+        self.assertEqual(n, {"cultivo": "melon", "inicio": "2027-06-14", "q": 2, "antes": [{"cultivo": "lechuga", "inicio": "2027-02-01", "fin": "2027-06-10"}]})
+        self.assertIn("antes", self.js(f"S.resembrar({v},{{cultivo:'lechuga',inicio:'2027-06-10'}})"))
+        self.assertIn("antes", self.js(f"S.resembrar({v},{{cultivo:'lechuga',inicio:''}},true)"))
+        # corregir la fecha o cambiar el caudal no es otra siembra, y sin terminar no hay nada que guardar
+        for x in (f"S.resembrar({v},Object.assign({v},{{q:4}}))", f"S.resembrar({v},{{cultivo:'lechuga',inicio:'2027-02-10'}})", "S.resembrar({cultivo:'lechuga',inicio:''},{cultivo:'melon',inicio:''})", "S.resembrar(undefined,{cultivo:'melon'})"):
+            self.assertNotIn("antes", self.js(x), x)
+        l = self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{antes:[{cultivo:'melon',inicio:'',fin:'2027-01-01'},{cultivo:'x',fin:'2027-01-01'},null]})]}]})[0].sectores[0].antes")
+        self.assertEqual(l, [{"cultivo": "melon", "inicio": "", "fin": "2027-01-01"}])
+
     def test_raices_de_los_anuales(self):
         # patata: fases 25 + 30; raiz de 0,15 m el dia 25, a medio camino el 40 y adulta (0,4 m) desde el 55
         r = self.js("C.raices(C.EXTRA.patata,['2027-03-01','2027-03-25','2027-04-09','2027-04-24','2027-06-01'],'2027-03-01','calendario')")

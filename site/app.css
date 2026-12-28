@@ -186,4 +186,14 @@ a.op, .plano-p a.op { display: flex; align-items: center; justify-content: cente
 .oculto { position: absolute; width: 1px; height: 1px; opacity: 0; }
 label.boton:focus-within { outline: 3px solid var(--sol); outline-offset: 2px; }
 label.boton { cursor: pointer; }
+.ciclo { position: relative; display: flex; gap: 2px; margin: .8rem 0 .7rem; }
+.ciclo i { height: 22px; }
+.ciclo i:first-child { border-radius: 7px 0 0 7px; }
+.ciclo i:last-of-type { border-radius: 0 7px 7px 0; }
+.ciclo b { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--tinta); }
+.f0 { background: #b9d3bf; } .f1 { background: #7fae88; } .f2 { background: var(--verde); } .f3 { background: var(--sol); }
+.hitos { list-style: none; margin: .5rem 0 .8rem; padding: 0; }
+.hitos li { display: flex; justify-content: space-between; align-items: center; gap: .3rem .8rem; min-height: 44px; padding: .4rem 0; border-top: 1px solid var(--linea); }
+.hitos li > span + span { text-align: right; }
+.hitos button { min-height: 44px; margin-left: .5rem; padding: 0 .2rem; border: 0; background: none; color: var(--agua); font-weight: 700; }
 @media print { #barra, .no-papel, .volver, footer { display: none !important; } body { background: #fff; padding: 0; } main { max-width: none; } .apuntes li { break-inside: avoid; } }
