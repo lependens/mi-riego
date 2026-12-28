@@ -5,7 +5,7 @@
   else root.Cuaderno = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  var TIPOS = { riego: 1, abono: 1, nota: 1 };
+  var TIPOS = { riego: 1, abono: 1, nota: 1, lluvia: 1 };
   function fechaOk(f) { return typeof f === "string" && /^\d{4}-\d\d-\d\d$/.test(f) && !isNaN(Date.parse(f)) && new Date(f).toISOString().slice(0, 10) === f; }
   function pos(x) { x = +x; return isFinite(x) && x > 0 ? x : 0; }
   function txt(x, n) { return String(x === undefined || x === null ? "" : x).slice(0, n); }
@@ -30,6 +30,13 @@
     });
   }
 
+  // Lluvia medida por el usuario en una parcela: { fecha: mm }. Un 0 tambien vale: alli no llovio
+  function lluvias(apuntes, p) {
+    var m = {};
+    ordenar(apuntes).reverse().forEach(function (a) { if (a.tipo === "lluvia" && a.p === p) m[a.fecha] = a.mm; });
+    return m;
+  }
+
   /* Agua regada en un anio natural, por sector: [{ s, mm, m3 }]. `area(s)` da los m2 regados del sector, o 0 si no se saben: entonces m3 es null.
    * Se usa la superficie de ahora, tambien para lo ya apuntado: si se corrige el dibujo, se corrige la cuenta */
   function anual(apuntes, p, anio, area) {
@@ -52,10 +59,10 @@
   function csv(apuntes, cab, nombres) {
     var f = [cab].concat(ordenar(apuntes).reverse().map(function (a) {
       var r = a.tipo === "riego";
-      return [a.fecha, nombres.tipos[a.tipo], a.parcela, a.sigpac, nombres.cultivos[a.cultivo] || "", r ? a.min : "", r ? Math.round(a.mm * 10) / 10 : "",
+      return [a.fecha, nombres.tipos[a.tipo], a.parcela, a.sigpac, nombres.cultivos[a.cultivo] || "", r ? a.min : "", r || a.tipo === "lluvia" ? Math.round(a.mm * 10) / 10 : "",
         r ? Math.round(a.mm * 10) : "", a.producto, a.kgha || "", a.texto];
     }));
     return "\ufeff" + f.map(function (l) { return l.map(celda).join(";"); }).join("\r\n") + "\r\n";
   }
-  return { mm: mm, limpiar: limpiar, semana: semana, anual: anual, ultimo: ultimo, ordenar: ordenar, csv: csv, fechaOk: fechaOk };
+  return { mm: mm, limpiar: limpiar, semana: semana, lluvias: lluvias, anual: anual, ultimo: ultimo, ordenar: ordenar, csv: csv, fechaOk: fechaOk };
 });

@@ -31,6 +31,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Parcela visual, siguientes pasos: zonas propuestas con el cultivo declarado en SIGPAC y agrupar parcelas en una finca.
 - [x] «He regado» desde el inicio con un toque, repitiendo el último riego y con opción de deshacer (28-12, PR #10).
 - [x] Contador de agua del año por parcela y cultivo, con límite opcional en m³ (28-12, PR #11).
+- [x] Corregir la lluvia de cada día con el pluviómetro propio: cambia la dosis (28-12, PR #12).
 - [ ] El contador va de enero a diciembre: valorar el año hidrológico (de octubre a septiembre) si alguien lo pide.
 - [ ] Revisión de goteros: caudal real y uniformidad.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.

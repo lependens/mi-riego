@@ -8,6 +8,7 @@
  *    que alcanza. balance.js no pone ese tope a la de esta semana; en los demas cultivos se sigue igual.
  *  - Riego ya apuntado esta semana: se descuenta (en mm brutos) y lo que falta se reparte en los dias que quedan.
  *    Lo regado la semana pasada no entra: se supone que cubrio lo que tocaba, como en la pagina de datos.
+ *  - Lluvia medida por el usuario: sustituye a la de los datos en ese dia, tambien la de hoy.
  *  - Horas de cada riego = litros / caudal / numero de riegos de la semana, redondeadas a 5 minutos
  *    (a 1 minuto si son menos de 30: en riegos cortos, 5 minutos de mas pueden ser el doble de agua).
  */
@@ -123,13 +124,26 @@
     return datos.puntos.some(function (p) { return (p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []).some(function (c) { return c === "A" || c === "E"; }); });
   }
 
+  // Lluvia de cada dia: la medida por el usuario ({ fecha: mm }) manda sobre la de los datos
+  function lluviaDe(dias, serie, mia) { return dias.map(function (d, i) { return mia && propia(mia, d) ? mia[d] : serie ? serie[i] : null; }); }
+  function siarDe(datos, p) { return datos.estaciones[p.id] && p.siar_pasada && p.siar_pasada.completa ? p.siar_pasada : null; }
+  // La que dan los datos para la parcela, sin corregir: { fecha: mm o null }, solo de los dias ya pasados
+  function lluviaDatos(datos, region, parcela) {
+    var p = puntoDe(datos, region, parcela.lat, parcela.lon), siar = p && siarDe(datos, p), m = {};
+    if (!p) return m;
+    lluviaDe(datos.dias_pasada, siar ? siar.lluvia : p.lluvia_pasada).forEach(function (v, i) { m[datos.dias_pasada[i]] = v; });
+    lluviaDe(datos.dias_semana, p.lluvia_semana).forEach(function (v, i) { m[datos.dias_semana[i]] = (p.semana_hoy_tipo || [])[i] === "est" ? v : null; });
+    return m;
+  }
+
   /* estado: fuera | sin_fecha | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
-   * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana } o nada */
+   * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon);
     if (!p) return { estado: "fuera" };
     var out = { punto: p, conError: (region.dominios_con_error || []).indexOf(p.dominio) >= 0, estado: "incompleto", n: (s.dias || []).filter(Boolean).length };
-    var siar = datos.estaciones[p.id] && p.siar_pasada && p.siar_pasada.completa ? p.siar_pasada : null;
+    var siar = siarDe(datos, p), mia = hecho && hecho.lluvia;
+    out.lluviaPropia = !!mia && datos.dias_pasada.concat(datos.dias_semana).some(function (d) { return propia(mia, d); });
     var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(s);
     if (!cu) return out;
     if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && (!s.fase || s.fase === "calendario")) { out.estado = "sin_fecha"; return out; }
@@ -139,19 +153,20 @@
       .some(function (c) { return c === "S" || c === "O"; });
     if (!kn.some(function (k) { return k !== null; })) { out.estado = "sin_cultivo"; return out; }
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
-    var suelo = datos.suelos[s.suelo || "franco_arenoso"], pasados = tipos.map(function (x) { return x === "est"; });
+    var suelo = datos.suelos[s.suelo || "franco_arenoso"], pasados = datos.dias_semana.map(function (d, i) { return tipos[i] === "est" || (!!mia && propia(mia, d)); });   // si la ha medido, esa lluvia ya ha caido
+    var lluvia = lluviaDe(datos.dias_semana, p.lluvia_semana, mia);
     var raws = propia(Cultivos.ANUALES, s.cultivo) && Cultivos.raices(cu, datos.dias_semana, s.inicio, s.fase).map(function (z) {
       return Balance.raw(Object.assign({}, cu, { Zr_m: z }), suelo);
     });
     var r = Balance.semanaEnCurso({
-      et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: siar ? siar.lluvia : p.lluvia_pasada, kcPasada: kcs(s, cu, datos.dias_pasada),
+      et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: lluviaDe(datos.dias_pasada, siar ? siar.lluvia : p.lluvia_pasada, mia), kcPasada: kcs(s, cu, datos.dias_pasada),
       raw: raws ? raws[0] : Balance.raw(cu, suelo),
-      et0Semana: p.semana_hoy, kcSemana: kn, lluviaSemana: p.lluvia_semana,
+      et0Semana: p.semana_hoy, kcSemana: kn, lluviaSemana: lluvia,
       pasados: pasados, eficiencia: ef, superficieM2: inst.m2
     });
     if (r.neta === null) { out.estado = r.lluviaDesconocida ? "sin_lluvia" : "incompleto"; return out; }
     if (raws) {
-      r.neta = faltaConTope(r.sobrante, kn, p.semana_hoy, p.lluvia_semana, pasados, raws);
+      r.neta = faltaConTope(r.sobrante, kn, p.semana_hoy, lluvia, pasados, raws);
       r.bruta = r.neta / ef;
     }
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
@@ -341,6 +356,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

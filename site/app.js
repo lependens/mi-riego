@@ -72,7 +72,7 @@
   }
   function hechoDe(p, s) {
     var d = datos[regionDe(p).id];
-    return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0] };
+    return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0], lluvia: Q.lluvias(apuntes, p.id) };
   }
   // Color y texto de un sector hoy
   function situacion(p, s) {
@@ -129,6 +129,7 @@
     if (!p) return { v: "casa" };
     if (m[2] === "zonas" && contornoDe(p)) return { v: "zonas", p: p };
     if (m[2] === "mapa" && contornoDe(p)) return { v: "mapa", p: p };
+    if (m[2] === "lluvia") return { v: "lluvia", p: p };
     if (m[2] === "editar") return { v: "parcela", p: p };
     if (m[2] === "regado" && p.sectores[+m[3] || 0]) return { v: "formApunte", tipo: "riego", p: p, i: +m[3] || 0 };
     if (m[2] === "sector") return { v: "sector", p: p, i: m[3] === "nuevo" ? p.sectores.length : +m[3] || 0 };
@@ -148,7 +149,7 @@
     if (cambia) { aviso = ""; recien = null; }
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
-    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
+    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
     pintarPie(r); pintarBarra(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
     if (cambia && rutaAnt !== null) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
@@ -257,6 +258,23 @@
       "<a " + k + ' href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + n + "</a>";
   }
 
+  // ------------------------------------------------------------ lluvia medida en la parcela
+  // Un campo por dia, de ayer hacia atras y con hoy primero. Vacio = vale la de los datos
+  function formLluvia(r) {
+    var p = r.p, h = [volver("#/p/" + p.id, p.nombre) + "<h1>" + t("llu_t") + "</h1>"];
+    var no = sinDatos(p), reg = regionDe(p), hay = no ? {} : S.lluviaDatos(datos[reg.id], reg, p);
+    if (!Object.keys(hay).length) { app.innerHTML = h.join("") + "<p>" + (no === "cargando" ? t(no) : t((no || "fuera") + "_det")) + "</p>"; return; }
+    var mia = Q.lluvias(apuntes, p.id), hoy = hoyMadrid();
+    h.push("<p>" + t("llu_ayuda") + '</p><p class="aviso peq">' + t("llu_dosis") + '</p><div class="dias-ll">');
+    Object.keys(hay).filter(function (f) { return f <= hoy; }).sort().reverse().forEach(function (f) {
+      var dia = t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7];
+      h.push('<label class="fila-ll" for="ll_' + f + '"><span><strong>' + (f === hoy ? t("llu_hoy") : dia + " " + fecha(f)) + '</strong><span class="suave peq">' + (typeof hay[f] === "number" ? t("llu_app", { mm: fmt(hay[f], 1) }) : t("llu_sin")) +
+        '</span></span><span class="mide"><input id="ll_' + f + '" data-ll="' + f + '" inputmode="decimal" autocomplete="off" value="' + (f in mia ? String(Math.round(mia[f] * 10) / 10).replace(".", ",") : "") + '"> mm</span></label>');
+    });
+    h.push('</div><p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-a="lluvia_ok">' + t("guardar") + "</button>");
+    app.innerHTML = h.join("");
+  }
+
   // ------------------------------------------------------------ agua del anio
   // m2 que se riegan de verdad en un sector: los que pone el usuario (a manta), los de sus zonas o, si es el unico, los de la parcela
   function m2Regados(p, id) {
@@ -312,15 +330,16 @@
     if (x.etc !== undefined) {
       var barra = function (et, v, c) { return '<div><div class="barra"><span>' + t(et) + "</span><strong>" + fmt(v, 1) + ' mm</strong></div><div style="background:' + c + ";width:" + (x.etc > 0 ? Math.max(0, Math.min(100, v / x.etc * 100)) : 0).toFixed(1) + '%"></div></div>'; };
       h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra("llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") +
-        (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
+        (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
     }
+    if (ok && x.punto) h.push('<a class="boton" href="#/p/' + p.id + '/lluvia">' + t(x.lluviaPropia ? "llu_ver" : "llu_ir") + "</a>");
     h.push(aguaHTML(p));
     if (x.punto) {
       var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
         '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + (tipo === "exp" ? errores(reg, "et0_prevista") : t(tipo, { a: fmt(x.punto.alt, 0) })) + "</p></div>");
       h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errores(reg, "et0_estimada"), errores(reg, "et0_prevista"), errores(reg, "lluvia")].map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
-        (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (S.PARTIDA[s.cultivo] && C.EXTRA[s.cultivo] ? "<p>" + t("como_extra") + "</p>" : "") + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
+        (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (S.PARTIDA[s.cultivo] && C.EXTRA[s.cultivo] ? "<p>" + t("como_extra") + "</p>" : "") + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
         '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
     h.push('<a class="boton" href="#/p/' + p.id + "/sector/" + i + '">' + t("cambiar") + '</a><a class="boton plano" href="#/p/' + p.id + '/sector/nuevo">' + t("otro") + '</a><a class="boton plano" href="#/p/' + p.id + '/editar">' + t("editar") + "</a>");
@@ -622,7 +641,7 @@
     l.forEach(function (a) {
       var m = new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(a.fecha + "T12:00:00Z"));
       if (m !== mes) { h.push((mes ? "</ul>" : "") + "<h2 class=\"mes\">" + m + '</h2><ul class="apuntes">'); mes = m; }
-      var q = a.tipo === "riego" ? horas(Math.round(a.min)) + " · " + fmt(a.mm * 10, 0) + " m³/ha" : a.tipo === "abono" ? a.producto + (a.kgha ? " · " + fmt(a.kgha, a.kgha % 1 ? 1 : 0) + " kg/ha" : "") : a.texto;
+      var q = a.tipo === "riego" ? horas(Math.round(a.min)) + " · " + fmt(a.mm * 10, 0) + " m³/ha" : a.tipo === "lluvia" ? fmt(a.mm, 1) + " mm" : a.tipo === "abono" ? a.producto + (a.kgha ? " · " + fmt(a.kgha, a.kgha % 1 ? 1 : 0) + " kg/ha" : "") : a.texto;
       h.push("<li><div><span class=\"suave peq\">" + fecha(a.fecha, true) + " · " + t("t_" + a.tipo) + "</span><strong>" + esc(q) + '</strong><span class="peq">' + esc(a.parcela) + (a.cultivo ? " · " + (T[lang].cultivos[a.cultivo] || "") : "") + (a.sigpac ? " · SIGPAC " + a.sigpac : "") + "</span>" + (a.tipo === "abono" && a.texto ? '<span class="peq">' + esc(a.texto) + "</span>" : "") +
         '</div><button type="button" class="no-papel" data-a="borrar_apunte" data-i="' + a.id + '" data-k="x' + a.id + '" aria-label="' + t("borrar_a") + ": " + esc(q) + '">' + t(armado === "x" + a.id ? "seguro" : "borrar_a") + "</button></li>");
     });
@@ -813,6 +832,20 @@
       aviso = guardarApuntes() ? t("apuntado_hoy", { c: nombreSector(p, i), p: p.nombre, h: horas(a.min) }) : t("no_guarda");
       pintar(); window.scrollTo(0, 0);
     },
+    lluvia_ok: function () {
+      var p = ruta().p, mia = Q.lluvias(apuntes, p.id), mal = false, quita = {}, pon = [];
+      app.querySelectorAll("[data-ll]").forEach(function (e) {
+        var f = e.getAttribute("data-ll"), x = e.value.trim().replace(",", "."), v = +x;
+        if (x !== "" && !(v >= 0 && v <= 500)) { if (!mal) e.focus(); mal = true; return; }
+        if (x === "" ? !(f in mia) : f in mia && Math.round(mia[f] * 10) / 10 === v) return;       // sin cambios
+        quita[f] = 1;
+        if (x !== "") pon.push({ id: nuevoId() + pon.length, tipo: "lluvia", fecha: f, p: p.id, parcela: p.nombre, sigpac: p.sigpac ? p.sigpac.ref : "", mm: v });
+      });
+      if (mal) { $("falta").textContent = t("llu_mal"); return; }
+      apuntes = apuntes.filter(function (a) { return !(a.tipo === "lluvia" && a.p === p.id && quita[a.fecha]); }).concat(Q.limpiar({ apuntes: pon }));
+      var ok = guardarApuntes();
+      ir("#/p/" + p.id, true); aviso = t(ok ? "llu_ok" : "no_guarda"); pintar();
+    },
     // «5.000» son cinco mil: fuera los puntos, y sin decimales
     limite: function () {
       var p = ruta().p, v = +$("limite").value.split(",")[0].replace(/\D/g, "");
@@ -847,7 +880,7 @@
     },
     csv: function () {
       var l = apuntes.filter(function (a) { return !filtro || a.parcela === filtro; });
-      bajar("cuaderno-riego-" + hoyMadrid() + ".csv", Q.csv(l, T[lang].cab, { tipos: { riego: t("t_riego"), abono: t("t_abono"), nota: t("t_nota") }, cultivos: T[lang].cultivos }), "text/csv;charset=utf-8");
+      bajar("cuaderno-riego-" + hoyMadrid() + ".csv", Q.csv(l, T[lang].cab, { tipos: { riego: t("t_riego"), abono: t("t_abono"), nota: t("t_nota"), lluvia: t("t_lluvia") }, cultivos: T[lang].cultivos }), "text/csv;charset=utf-8");
     },
     imprimir: function () { window.print(); },
     copia: function () { bajar("mis-parcelas-" + hoyMadrid() + ".json", JSON.stringify({ v: 1, parcelas: parcelas, apuntes: apuntes }), "application/json"); },
@@ -876,7 +909,7 @@
     function pedir(f) {
       return fetch(S.DATOS + f, { credentials: "omit", cache: "no-cache" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); });
     }
-    function listo() { var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas") pintar(); else if (v === "sector") previo(); }
+    function listo() { var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector") previo(); }
     pedir("indice.json").then(function (x) { indice = S.indice(x) || "error"; }, function () { indice = indice || "error"; }).then(function () {
       listo();
       (regiones() || []).forEach(function (r) {
@@ -895,7 +928,7 @@
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
   window.addEventListener("hashchange", pintar);
-  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO) && !borrador && ruta().v !== "formApunte") { cargarParcelas(); cargarApuntes(); pintar(); } });
+  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO) && !borrador && ruta().v !== "formApunte" && ruta().v !== "lluvia") { cargarParcelas(); cargarApuntes(); pintar(); } });
   pintar();
   cargarDatos();
 })();
