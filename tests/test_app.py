@@ -237,6 +237,33 @@ class Calculo(unittest.TestCase):
         for e in ("cargando", "error", "caducado", "espera", "sin_region", "fuera", "incompleto", "sin_lluvia"):
             self.assertEqual(self.js(f"S.situacion({{estado:'{e}'}},s,null)"), {"k": "sin"}, e)
 
+    def test_inicio(self):
+        def ini(hoy, *zonas, datos=""):                                             # zonas: (sector, mm ya apuntados)
+            l = ",".join(f"['{i}',{z},{m}]" for i, (z, m) in enumerate(zonas))
+            return self.js(f"(()=>{{{datos}return S.inicio([{l}].map(([id,z,mm])=>{{const h={{hoy:{hoy},mm}};return {{id,s:z,hecho:h,r:S.plan(d,R,p,z,h)}}}}))}})()")
+        nada, sin_q, mx = "r(0)", "Object.assign({},s,{q:0})", "Object.assign(S.sectorNuevo('maiz'),{inicio:''})"
+        x = ini(0, ("s", nada), ("s", "[4,0,0,0,0,0,0]"), (mx, nada), (sin_q, nada))
+        self.assertEqual(x["estado"], "toca")
+        self.assertEqual([(y["id"], y["hecho"]) for y in x["hoy"]], [("0", False), ("1", True)])
+        self.assertEqual((x["prox"]["dia"], [y["id"] for y in x["prox"]["l"]]), (1, ["1"]))
+        self.assertEqual(x["avisos"], [{"id": "2", "k": "sin_fecha"}, {"id": "3", "k": "sin_caudal"}])
+        self.assertEqual(ini(0, ("s", "[4,0,0,0,0,0,0]"))["estado"], "hecho")
+        x = ini(2, ("s", nada), ("s", nada))                                        # miercoles no toca; el jueves, las dos
+        self.assertEqual((x["estado"], x["hoy"], x["prox"]["dia"], len(x["prox"]["l"])), ("no", [], 3, 2))
+        # ultimo dia y falta agua: no cuenta como zona de hoy, se avisa
+        x = ini(5, ("Object.assign({},s,{dias:[true,true,false,true,true,false,false]})", "[4,0,0,0,0,0,0]"))
+        self.assertEqual((x["estado"], x["hoy"], x["avisos"]), ("sin_dias", [], [{"id": "0", "k": "sin_dias"}]))
+        # con un caudal imposible no se manda regar
+        x = ini(0, ("Object.assign({},s,{q:.1})", nada))
+        self.assertEqual((x["estado"], x["hoy"], x["avisos"][0]["k"]), ("falta", [], "imposible"))
+        self.assertEqual(ini(0, ("s", nada), datos="d.puntos[0].semana_hoy=r(1);")["estado"], "nada")
+        self.assertEqual(ini(3, ("s", "[10,10,0,0,0,0,0]"))["estado"], "semana")
+        self.assertEqual(ini(0, (mx, nada))["estado"], "falta")
+        # sin datos no se dice nunca que no hace falta regar
+        self.assertEqual(self.js("S.inicio([{id:'a',s,hecho:null,r:{estado:'espera'}}])"), {"hoy": [], "prox": None, "avisos": [], "sin": 1, "estado": "sin"})
+        x = self.js("(()=>{d.puntos[0].semana_hoy=r(1);const h={hoy:0,mm:r(0)};return S.inicio([{id:'a',s,hecho:h,r:S.plan(d,R,p,s,h)},{id:'b',s,hecho:null,r:{estado:'error'}}])})()")
+        self.assertEqual((x["estado"], x["sin"]), ("ya", 1))
+
     def test_zonas_guardadas(self):
         def zonas(z, contorno="R"):
             return self.geo(f"S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sigpac:{{ref:'7:1',ha:.5,contorno:{contorno}}},sectores:[Object.assign({{id:'s7'}},s)],zonas:{z}}}]}})[0].zonas.map(x=>[x.s,n(x.c)])")

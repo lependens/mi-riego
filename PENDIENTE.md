@@ -39,6 +39,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Gráfico del agua del suelo día a día: gasto, lluvia, riego y lo que queda (28-12, PR #13).
 - [x] Línea del cultivo: día, fase y fechas estimadas, con botones para corregirla y la historia de cada sector (PR #17).
 - [x] Resumen de cada finca: riego de hoy, ET0, lluvia caída y, si se activa, previsión de Open-Meteo con avisos de helada, lluvia y viento (28-12).
+- [x] Inicio más simple: arriba, solo lo que toca hoy, con «He regado» y corrección de las horas; debajo, avisos y parcelas en filas cortas (28-12).
 - [ ] Umbrales de los avisos del tiempo (2 °C, 15 km/h, 5 mm): revisarlos con un técnico.
 - [ ] El contador va de enero a diciembre: valorar el año hidrológico (de octubre a septiembre) si alguien lo pide.
 - [x] Revisión de goteros: caudal real y uniformidad con 16 goteros (IFAPA, según Merriam y Keller). (28-12, PR #23).
