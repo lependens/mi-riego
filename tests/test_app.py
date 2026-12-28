@@ -615,6 +615,47 @@ class Calculo(unittest.TestCase):
         csv = self.js(f"Q.csv([{a}],['Fecha'],{{tipos:{{riego:'Riego'}},cultivos:{{citricos:'Cítricos'}}}})")
         self.assertIn("2027-06-14;Riego;\"'=X;1\";7:1;Cítricos;150;4;40;", csv)     # 4 mm = 40 m3/ha
 
+    def test_tareas_y_cosechas(self):
+        t = "{id:'t',tipo:'tarea',fecha:'2027-06-20',texto:'Podar',hecha:true}"
+        c = "{id:'c',tipo:'cosecha',fecha:'2027-06-14',p:'p1',s:'s0',parcela:'X',cultivo:'patata',kg:12.5}"
+        r = "{id:'r',tipo:'riego',fecha:'2027-06-14',p:'p1',s:'s0',min:60,mm:2}"
+        l = self.js(f"Q.limpiar({{apuntes:[{t},{c},{r},{{id:'v',tipo:'tarea',fecha:'2027-06-20',texto:' '}}]}})")
+        self.assertEqual([x["id"] for x in l], ["t", "c", "r"])      # una tarea sin texto no vale
+        self.assertEqual((l[0]["hecha"], l[1]["kg"]), (True, 12.5))
+        # lo de siempre sigue en su clave; lo nuevo, en otra: una version antigua en cache no lo borra
+        self.assertEqual(self.js(f"Q.repartir([{t},{c},{r}]).map(x=>x.map(a=>a.id))"), [["r"], ["t", "c"]])
+        # no cuentan como agua
+        self.assertEqual(self.js(f"[Q.semana([{t},{c}],'p1','s0',d.dias_semana),Q.anual([{t},{c}],'p1','2027',()=>1)]"), [[0] * 7, []])
+        csv = self.js(f"Q.csv(Q.limpiar({{apuntes:[{t},{c}]}}),['Fecha'],{{tipos:{{hecha:'Tarea hecha',cosecha:'Cosecha'}},cultivos:{{}}}})").split("\r\n")
+        self.assertTrue(csv[1].startswith("2027-06-14;Cosecha;X;") and csv[1].endswith(";12,5"))
+        self.assertTrue(csv[2].startswith("2027-06-20;Tarea hecha;") and csv[2].endswith(";Podar;"))
+
+    def test_tareas_pendientes(self):
+        l = "[{id:'a',tipo:'tarea',fecha:'2027-06-20'},{id:'b',tipo:'tarea',fecha:'2027-06-10'},{id:'c',tipo:'tarea',fecha:'2027-06-01',hecha:true},{id:'n',tipo:'nota',fecha:'2027-06-02'}]"
+        self.assertEqual(self.js(f"[Q.pendientes({l}),Q.pendientes({l},{{c:1}})].map(x=>x.map(a=>a.id))"), [["b", "a"], ["c", "b", "a"]])
+
+    def test_mes_y_numeros(self):
+        a, b, c = self.js("['2026-06','2026-02','2028-02'].map(x=>{const m=Q.mes(x);return [m.hueco,m.dias.length,m.dias[0]]})")
+        self.assertEqual((a, b, c), ([0, 30, "2026-06-01"], [6, 28, "2026-02-01"], [1, 29, "2028-02-01"]))      # lunes, domingo, martes
+        self.assertEqual(self.js("[Q.otroMes('2026-12',1),Q.otroMes('2026-01',-1)]"), ["2027-01", "2025-12"])
+        self.assertEqual(self.js("['12,5','12.5','1.200','1.200,5','40',' 7 ','x','-3','3 kg'].map(Q.numero)"), [12.5, 12.5, 1200, 1200.5, 40, 7, None, None, None])
+
+    def test_tarea_al_calendario(self):
+        x = self.js("Q.ics({id:'t1',fecha:'2026-12-31',texto:'Podar; mirar, bien\\n'+'ñ'.repeat(80)},'Camp · Patata',new Date('2026-12-28T10:00:00Z'))")
+        self.assertIn("DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n", x)
+        self.assertIn("DTSTAMP:20261228T100000Z", x)
+        self.assertTrue(all(len(l.encode()) <= 75 for l in x.split("\r\n")))
+        self.assertIn("SUMMARY:Podar\\; mirar\\, bien\\n" + "ñ" * 80, x.replace("\r\n ", ""))
+
+    def test_fechas_de_la_zona_en_el_cuaderno(self):
+        s = "{id:'s0',cultivo:'patata',inicio:'2026-02-17',fase:'calendario',antes:[{cultivo:'lechuga',inicio:'2025-10-01',fin:'2026-01-10'}]}"
+        h = lambda x, hoy="2026-06-17": [(a["tipo"], a["fecha"], a["cultivo"]) for a in self.js(f"S.hitos({{id:'p',nombre:'X',sectores:[Object.assign({s},{x})]}},'{hoy}')")]
+        antes = [("siembra", "2025-10-01", "lechuga"), ("acaba", "2026-01-10", "lechuga"), ("siembra", "2026-02-17", "patata")]
+        self.assertEqual(h("{}"), antes + [("fin", "2026-06-27", "patata")])
+        self.assertEqual(h("{}", "2026-07-20"), antes)      # pasada la fecha de tabla ya no se ensena
+        self.assertEqual(h("{cosecha:'2026-06-10',fin:'2026-06-15'}"), antes + [("empieza", "2026-06-10", "patata"), ("acaba", "2026-06-15", "patata")])
+        self.assertEqual(h("{cultivo:'olivo',antes:[]}"), [])
+
 
 class Pagina(unittest.TestCase):
     def setUp(self):
@@ -700,7 +741,7 @@ class Pagina(unittest.TestCase):
 
     def test_mismas_claves_que_la_app_antigua(self):
         # si cambian, quien ya tenia parcelas en este navegador deja de verlas
-        for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "et0_idioma"):
+        for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "mi_riego_tareas_v1", "et0_idioma"):
             self.assertIn(f'"{k}"', self.ui)
 
     def test_no_quedan_rutas_a_la_carpeta_de_arriba(self):

@@ -15,6 +15,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.
 - Apuntas lo que riegas, con un toque desde el inicio, corriges las horas si han sido otras, y te dice lo que falta. También suma el agua del año y, si tienes un límite, la que te queda. El cuaderno se descarga para Excel; no es el cuaderno oficial.
+- El cuaderno se ve por meses: riegos, siembras, cosechas y las tareas que te pongas, con las atrasadas a la vista. Una tarea se puede pasar al calendario del móvil, que es quien avisa.
 - Agrupas las parcelas por finca y sacas una hoja con lo que toca cada día, para enviarla a quien riega o imprimirla.
 - Cada finca tiene un resumen con el riego de hoy, la ET0 y la lluvia caída. Si activas el tiempo, añade la previsión por horas y a 7 días, con avisos de helada, lluvia y viento. Es solo informativa: no cambia el riego.
 - Se instala en el móvil y abre sin cobertura con los últimos datos. Si no son de esta semana, no da ninguna cantidad. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
@@ -56,7 +57,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `sectores.js` | De la necesidad a las horas de cada sector |
 | `cultivos.js` | Consumo y raíz de cada cultivo, y ajuste por copa (FAO-56) |
 | `goteros.js` | Revisión de goteros: caudal real y uniformidad |
-| `cuaderno.js` | Riegos, abonados y notas |
+| `cuaderno.js` | Riegos, abonados, cosechas, tareas y notas |
 | `tiempo.js` | Previsión del tiempo y avisos del resumen |
 | `app.js`, `textos.js`, `app.css` | Pantallas y textos |
 | `sw.js` | Apertura sin cobertura |
