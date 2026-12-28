@@ -307,6 +307,15 @@
     return l.every(function (z) { return z.c; }) ? l : [];
   }
 
+  /* Zonas propuestas con lo declarado en SIGPAC (GeoJSON de cultivo_declarado, un poligono por cultivo): [{ c, cultivo }], cultivo = "" si la app no lo tiene.
+   * Las entradas sin producto repiten el sitio de otra y se quitan. De cada poligono solo se usa el borde de fuera */
+  function declaradas(g) {
+    return (g && Array.isArray(g.features) ? g.features : []).filter(function (f) { return f && f.geometry && f.properties && f.properties.parc_producto > 0; }).reduce(function (l, f) {
+      var k = f.properties.parc_producto, q = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
+      return l.concat(q.map(function (a) { return { c: contorno((a[0] || []).map(function (v) { return [v[1], v[0]]; })), cultivo: propia(Cultivos.DECLARADO, k) ? Cultivos.DECLARADO[k] : "" }; }));
+    }, []).filter(function (z) { return z.c && area(z.c) >= MIN_ZONA; }).slice(0, MAX_ZONAS);
+  }
+
   /* Sectores que no tienen sitio en una parcela dividida. `con`: el sector dibujado del mismo cultivo, si hay uno y solo uno
    * (casi siempre es el mismo cultivo apuntado dos veces); si no, null */
   function sobrantes(p) {
@@ -360,6 +369,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

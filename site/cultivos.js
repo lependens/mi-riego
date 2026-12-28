@@ -92,5 +92,12 @@
       return v !== null ? v : fuera !== null ? fuera : total >= 365 ? cu.Kc_end : null;
     });
   }
-  return { ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, kcSerie: kcSerie, raices: raices };
+  /* Codigo de producto de SIGPAC -> cultivo de la app (codigossigpac/cod_producto.json del FEGA, leido el 28-12-2026).
+   * Solo los que son claramente el mismo cultivo; las mezclas y lo demas quedan sin proponer */
+  var DECLARADO = {};
+  [["citricos", 204, 205, 206, 207, 208, 209, 210, 356, 911, 915, 1005, 1011], ["almendro", 104], ["olivo", 101], ["vina", 102, 103, 221], ["tomate_verano", 197, 198],
+    ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
+    ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
+  ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
+  return { DECLARADO: DECLARADO, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, kcSerie: kcSerie, raices: raices };
 });

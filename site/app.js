@@ -544,7 +544,7 @@
     }
     app.innerHTML = volver("#/p/" + p.id, p.nombre) + "<h1>" + t("z_dividir") + "</h1><p>" + t("z_ayuda") + '</p><div class="dos" role="group" aria-label="' + t("z_modo") + '">' + ["cortar", "mover"].map(function (k) {
       return '<button type="button" class="op" data-a="z_modo" data-c="' + k + '" aria-pressed="' + (k === borrador.modo) + '">' + t("z_" + k) + "</button>";
-    }).join("") + '</div><div id="mapa" class="alto" role="application" aria-label="' + t("z_dividir") + '"></div><p id="z_aviso" class="ojo-t" role="status"></p><div id="z_lista"></div>';
+    }).join("") + "</div>" + (p.sigpac ? '<button type="button" class="boton" data-a="z_sigpac">' + t("z_sigpac") + "</button>" : "") + '<div id="mapa" class="alto" role="application" aria-label="' + t("z_dividir") + '"></div><p id="z_aviso" class="ojo-t" role="status"></p><div id="z_lista"></div>';
     listaZonas();
     var caja = $("mapa");
     cargarLeaflet().then(function () { if (caja.isConnected && !mapa) mapaZonas(caja, c); })
@@ -834,6 +834,25 @@
       if (mapa) modoZonas();
     },
     z_deshacer: function () { borrador.zonas = borrador.atras.pop(); pintarZonas(); listaZonas(); },
+    // Lo declarado en SIGPAC, solo si se pulsa: se envia el codigo del recinto. Es una propuesta: nada cambia hasta guardar, y se puede deshacer
+    z_sigpac: function () {
+      var b = borrador, p = b.para, r = p.sigpac.ref.split(":"), dice = function (k, v) { if (borrador === b && $("z_aviso")) $("z_aviso").textContent = t(k, v); };
+      dice("sig_buscando");
+      fetch(SIG + "ogcapi/collections/cultivo_declarado/items?f=json&limit=100&properties=parc_producto&" + ["provincia", "municipio", "agregado", "zona", "poligono", "parcela", "recinto"].map(function (k, i) { return k + "=" + r[i]; }).join("&"), { credentials: "omit", referrerPolicy: "no-referrer" })
+        .then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); })
+        .then(function (g) {
+          if (borrador !== b || !$("z_aviso")) return;
+          var l = S.declaradas(g), libres = l.filter(function (z) { return !z.cultivo; }).length;
+          if (!l.length) return dice("z_sig_nada");
+          if (l.length < 2) return l[0].cultivo ? dice("z_sig_uno", { c: T[lang].cultivos[l[0].cultivo] }) : dice("z_sig_otro");
+          b.atras.push(b.zonas);
+          b.zonas = l.map(function (z) {
+            var s = p.sectores.filter(function (x) { return x.cultivo === z.cultivo; })[0];
+            return { c: z.c, v: !z.cultivo ? "" : s ? "s:" + s.id : "n:" + z.cultivo };
+          });
+          pintarZonas(); listaZonas(); $("z_aviso").textContent = t("z_sig_ok", { n: l.length }) + (libres ? " " + t("z_sig_libres") : "");
+        }).catch(function () { dice("sig_error_c"); });
+    },
     z_quitar: function () { var b = borrador; b.atras.push(b.zonas); b.zonas = [{ c: contornoDe(b.para), v: "s:" + b.para.sectores[0].id }]; pintarZonas(); listaZonas(); },
     z_ok: function () {
       var b = borrador, p = b.para, nuevos = 0, hechos = {};
