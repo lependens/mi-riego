@@ -50,9 +50,17 @@
 
   // ------------------------------------------------------------ indice de Capitulo-2: regiones, errores, avisos y atribucion
   function regiones() { return indice && indice !== "error" ? indice.regiones : null; }
-  function regionDe(p) { return regiones() && S.regionDe(regiones(), p.lat, p.lon); }
+  var regionesDe = {};      // region de cada sitio: con cajas que se pisan hay que recorrer los puntos. Se vacia al llegar datos
+  function regionDe(p) {
+    if (!regiones()) return null;
+    var k = p.lat + "," + p.lon;
+    if (!(k in regionesDe)) regionesDe[k] = S.regionDe(regiones(), p.lat, p.lon, datos);
+    return regionesDe[k];
+  }
   function delIndice(x) { return x ? esc(x[lang] || x.es || "").replace(/ %/g, "\u00a0%") : ""; }
   function errores(reg, magnitud) { return (reg.errores || []).filter(function (e) { return e.magnitud === magnitud; }).map(function (e) { return delIndice(e.texto); }).join(" "); }
+  // Los de una magnitud que esta version no conoce: se ensenan igual, cada uno en su parrafo
+  function otrosErrores(reg) { return (reg.errores || []).filter(function (e) { return ["et0_estimada", "et0_prevista", "lluvia"].indexOf(e.magnitud) < 0; }).map(function (e) { return delIndice(e.texto); }); }
   function zonas() {
     var l = regiones(); if (!l) return "";
     return [["zonas", true], ["zonas_prueba", false]].map(function (x) {
@@ -530,7 +538,7 @@
       var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
         '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + (tipo === "exp" ? errores(reg, "et0_prevista") : t(tipo, { a: fmt(x.punto.alt, 0) })) + "</p></div>");
-      h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errores(reg, "et0_estimada"), errores(reg, "et0_prevista"), errores(reg, "lluvia")].map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
+      h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errores(reg, "et0_estimada"), errores(reg, "et0_prevista"), errores(reg, "lluvia")].concat(otrosErrores(reg)).map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
         (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (S.PARTIDA[s.cultivo] && C.EXTRA[s.cultivo] ? "<p>" + t("como_extra") + "</p>" : "") + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
         '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
@@ -1220,7 +1228,7 @@
     function pedir(f) {
       return fetch(S.DATOS + f, { credentials: "omit", cache: "no-cache" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); });
     }
-    function listo() { var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || v === "resumen" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector") previo(); }
+    function listo() { regionesDe = {}; var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || v === "resumen" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector") previo(); }
     pedir("indice.json").then(function (x) { indice = S.indice(x) || "error"; }, function () { indice = indice || "error"; }).then(function () {
       listo();
       (regiones() || []).forEach(function (r) {
