@@ -4,7 +4,7 @@
  * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, M = window.Tiempo, T = window.TEXTOS_PARCELAS;
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, T = window.TEXTOS_PARCELAS;
   var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   // Provincias de SIGPAC por codigo (1 a 50). Estan todas: donde hay datos lo dice el indice, no esta lista
@@ -180,19 +180,19 @@
   function dibujo(p, an, al, sel) {
     var c = contornoDe(p); if (!c) return "";
     var f = S.encaja(c, an - 8, al - 8), con = sel !== undefined;
-    function pol(z, k) { return '<polygon class="' + k + '" points="' + f(z).map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ") + '"/>'; }
+    function pol(z, k) { return '<path class="' + k + '" d="' + Z.anillos(z).map(function (a) { return "M" + f(a).map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ") + "Z"; }).join("") + '"/>'; }
     var nombres = "", marco = "";                            // encima de todas las zonas: si no, la vecina los tapa
     // con un solo sector y sin dividir, la parcela entera es suya; con varios sin dividir, no se sabe donde esta cada uno
     var zs = zonasDe(p).length ? zonasDe(p) : [{ c: c, s: p.sectores.length === 1 ? p.sectores[0].id : null }];
     var l = zs.map(function (z) {
-      var i = indiceDe(p, z.s), x0 = i < 0 ? null : situacion(p, p.sectores[i]), g = pol(z.c, i < 0 ? "libre" : "e-" + x0.k);
+      var i = indiceDe(p, z.s), x0 = i < 0 ? null : situacion(p, p.sectores[i]), g = pol(z, i < 0 ? "libre" : "e-" + x0.k);
       if (!con || z.s === null) return g;
-      if (i === sel && zs.length > 1) marco += pol(z.c, "elegida");
-      var n = i < 0 ? t("z_libre") : nombreSector(p, i), e = i < 0 ? "" : t("e_" + x0.k), ancho = Math.max(n.length * 8, e.length * 7.5) + 6, m = f([S.interior(z.c)])[0], x = f(z.c).map(function (q) { return q[0]; });
+      if (i === sel && zs.length > 1) marco += pol(z, "elegida");
+      var n = i < 0 ? t("z_libre") : nombreSector(p, i), e = i < 0 ? "" : t("e_" + x0.k), ancho = Math.max(n.length * 8, e.length * 7.5) + 6, m = f([S.interior(z.c, z.h)])[0], x = f(z.c).map(function (q) { return q[0]; });
       if (Math.max.apply(null, x) - Math.min.apply(null, x) > ancho) nombres += '<text class="' + (e ? "t-" + x0.k : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + (e ? -2 : 5)).toFixed(1) + '">' + n + (e ? '<tspan x="' + m[0].toFixed(1) + '" dy="16">' + e + "</tspan>" : "") + "</text>";
       return i < 0 ? g : '<a href="#/p/' + p.id + "/" + i + '" aria-label="' + n + ". " + x0.txt + '">' + g + "</a>";
     });
-    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + l.join("") + pol(c, "borde") + marco + nombres + "</svg>";
+    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + l.join("") + pol({ c: c }, "borde") + marco + nombres + "</svg>";
   }
   function indiceDe(p, id) { return id ? p.sectores.map(function (s) { return s.id; }).indexOf(id) : -1; }
   function nombreSector(p, i) {
@@ -216,7 +216,7 @@
     }).join("") + "</ul>";
   }
   function m2(v) { return v >= 1e4 ? fmt(v / 1e4, 2) + "\u00a0ha" : fmt(v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v), 0) + "\u00a0m²"; }
-  function m2Sector(p, id) { return zonasDe(p).reduce(function (n, z) { return n + (z.s === id ? S.area(z.c) : 0); }, 0); }
+  function m2Sector(p, id) { return zonasDe(p).reduce(function (n, z) { return n + (z.s === id ? Z.m2(z) : 0); }, 0); }
   function superficie(p) {
     var ha = p.sigpac ? p.sigpac.ha : 0;
     return !ha ? "" : ha < 0.1 ? fmt(ha * 1e4, 0) + "\u00a0m²" : fmt(ha, 2) + "\u00a0ha";
@@ -675,9 +675,9 @@
     var L = window.L, g = L.featureGroup();
     zonasDe(p).forEach(function (z) {
       var i = indiceDe(p, z.s), k = nombres && i >= 0 ? situacion(p, p.sectores[i]).k : "";      // editando no hay colores: el dia no importa
-      L.polygon(z.c, { className: k && "e-" + k, color: "#fff", weight: 2.5, fillColor: i < 0 ? "#43585e" : "#0b5c8a", fillOpacity: k ? .5 : .3, interactive: false }).addTo(g);
-      if (nombres) L.marker(S.interior(z.c), { interactive: false, keyboard: false, zIndexOffset: i < 0 ? -1000 : 0, icon: L.divIcon({ className: "nom-z", iconSize: [0, 0],
-        html: "<span>" + (i < 0 ? t("z_libre") : nombreSector(p, i)) + "<br>" + m2(S.area(z.c)) + (k ? "<br>" + t("e_" + k) : "") + "</span>" }) }).addTo(g);
+      L.polygon(Z.anillos(z), { className: k && "e-" + k, color: "#fff", weight: 2.5, fillColor: i < 0 ? "#43585e" : "#0b5c8a", fillOpacity: k ? .5 : .3, interactive: false }).addTo(g);
+      if (nombres) L.marker(S.interior(z.c, z.h), { interactive: false, keyboard: false, zIndexOffset: i < 0 ? -1000 : 0, icon: L.divIcon({ className: "nom-z", iconSize: [0, 0],
+        html: "<span>" + (i < 0 ? t("z_libre") : nombreSector(p, i)) + "<br>" + m2(Z.m2(z)) + (k ? "<br>" + t("e_" + k) : "") + "</span>" }) }).addTo(g);
     });
     return g;
   }
@@ -696,56 +696,104 @@
     }).catch(function () { if (caja.isConnected) { caja.hidden = true; $("z_aviso").textContent = t("z_sin_foto"); } });
   }
 
-  /* borrador.zonas = [{ c: contorno, v: valor }], con v = "" (sin cultivo), "s:" + sector que ya existe, "n:" + cultivo nuevo (uno para todas sus zonas)
+  /* borrador.zonas = [{ c: contorno, h: huecos, v: valor }], con v = "" (sin cultivo), "s:" + sector que ya existe, "n:" + cultivo nuevo (uno para todas sus zonas)
    * u "o:" + cultivo que ya esta pero se riega aparte (uno por zona).
    * Nada cambia en la parcela hasta «Guardar». */
-  var capaZ = null;
+  var capaZ = null, capaP = null;
   function formZonas(r) {
     var p = r.p, c = contornoDe(p);
     if (!borrador || !borrador.zonas || borrador.para !== p) {
       var z = zonasDe(p);
-      borrador = { para: p, atras: [], modo: "cortar", zonas: z.length ? z.map(function (x) { return { c: x.c, v: x.s ? "s:" + x.s : "" }; }) : [{ c: c, v: "s:" + p.sectores[0].id }] };
+      borrador = { para: p, atras: [], zonas: z.length ? z.map(function (x) { return { c: x.c, h: x.h, v: x.s ? "s:" + x.s : "" }; }) : [{ c: c, v: "s:" + p.sectores[0].id }] };
     }
-    app.innerHTML = volver("#/p/" + p.id, p.nombre) + "<h1>" + t("z_dividir") + "</h1><p>" + t("z_ayuda") + '</p><div class="dos" role="group" aria-label="' + t("z_modo") + '">' + ["cortar", "mover"].map(function (k) {
-      return '<button type="button" class="op" data-a="z_modo" data-c="' + k + '" aria-pressed="' + (k === borrador.modo) + '">' + t("z_" + k) + "</button>";
-    }).join("") + "</div>" + (p.sigpac ? '<button type="button" class="boton" data-a="z_sigpac">' + t("z_sigpac") + "</button>" : "") + '<div id="mapa" class="alto" role="application" aria-label="' + t("z_dividir") + '"></div><p id="z_aviso" class="ojo-t" role="status"></p><div id="z_lista"></div>';
-    listaZonas();
+    app.innerHTML = volver("#/p/" + p.id, p.nombre) + "<h1>" + t("z_dividir") + "</h1>" + '<div id="z_util"></div><div id="mapa" class="alto" role="application" aria-label="' + t("z_dividir") + '"></div><p id="z_aviso" class="ojo-t" role="status"></p>' +
+      (p.sigpac ? '<button type="button" class="boton" data-a="z_sigpac">' + t("z_sigpac") + "</button>" : "") + '<div id="z_lista"></div>';
+    capaZ = capaP = null; modoZonas("mover"); listaZonas();
     var caja = $("mapa");
     cargarLeaflet().then(function () { if (caja.isConnected && !mapa) mapaZonas(caja, c); })
-      .catch(function () { if (caja.isConnected) { caja.hidden = true; $("z_aviso").textContent = t("z_sin_mapa"); } });
+      .catch(function () { if (caja.isConnected) { caja.hidden = $("z_util").hidden = true; $("z_aviso").textContent = t("z_sin_mapa"); } });
   }
   function listaZonas() {
-    var b = borrador, p = b.para, l = b.zonas, tiene = {};
-    p.sectores.forEach(function (s) { tiene[s.cultivo] = 1; });      // los que ya hay no salen como nuevos: asi no se duplican sin querer
+    var b = borrador, p = b.para, l = b.zonas, tiene = {}, otro = {}, pares = b.pares = vecinas(l);
+    p.sectores.forEach(function (s) { tiene[s.cultivo] = otro[s.cultivo] = 1; });      // los que ya hay no salen como nuevos: asi no se duplican sin querer
+    l.forEach(function (z) { if (/^[no]:/.test(z.v)) otro[z.v.slice(2)] = 1; });
     $("z_lista").innerHTML = "<section><h2>" + t(l.length > 1 ? "z_que" : "z_una") + "</h2>" + (l.length < 2 ? "" : l.map(function (z, i) {
       function op(v, n) { return '<option value="' + v + '"' + (v === z.v ? " selected" : "") + ">" + n + "</option>"; }
-      return '<label class="campo" for="z_' + i + '">' + t("z_n", { n: i + 1 }) + " · " + m2(S.area(z.c)) + '<select id="z_' + i + '" data-z="' + i + '">' + op("", t("z_libre")) + '<optgroup label="' + t("z_tuyos") + '">' + p.sectores.map(function (s, j) { return op("s:" + s.id, nombreSector(p, j)); }).join("") +
+      return '<label class="campo" for="z_' + i + '">' + t("z_n", { n: i + 1 }) + " · " + m2(Z.m2(z)) + '<select id="z_' + i + '" data-z="' + i + '">' + op("", t("z_libre")) + '<optgroup label="' + t("z_tuyos") + '">' + p.sectores.map(function (s, j) { return op("s:" + s.id, nombreSector(p, j)); }).join("") +
         '</optgroup><optgroup label="' + t("z_nuevo") + '">' + Object.keys(S.PARTIDA).filter(function (c) { return !tiene[c]; }).map(function (c) { return op("n:" + c, T[lang].cultivos[c]); }).join("") +
-        '</optgroup><optgroup label="' + t("z_aparte") + '">' + Object.keys(tiene).map(function (c) { return op("o:" + c, t("z_otro", { c: T[lang].cultivos[c] })); }).join("") + "</optgroup></select></label>";
+        '</optgroup><optgroup label="' + t("z_aparte") + '">' + Object.keys(otro).map(function (c) { return op("o:" + c, t("z_otro", { c: T[lang].cultivos[c] })); }).join("") + "</optgroup></select></label>" + pares.map(function (x, k) { return x.j === i ? parHTML(x, k, l) : ""; }).join("");
     }).join("") + '<p class="suave peq">' + t("z_nota") + "</p>") + "</section>" +
       '<button type="button" class="boton lleno" data-a="z_ok">' + t("guardar") + "</button>" +
       (b.atras.length ? '<button type="button" class="boton plano" data-a="z_deshacer">' + t("z_deshacer") + "</button>" : "") +
       (l.length > 1 ? '<button type="button" class="boton plano rojo" data-a="z_quitar">' + t("z_quitar") + "</button>" : "");
   }
+  // Dos zonas vecinas con lo mismo: se riegan juntas aunque el dibujo las separe. Se pueden unir o hacer de una otro sector
+  function parHTML(x, k, l) {
+    var v = l[x.i].v, n = { a: x.i + 1, b: x.j + 1 }, une = l.length > 2 || v.charAt(0) === "s";      // la parcela entera no puede quedar sin cultivo ni con uno sin guardar
+    if (!une && !v) return "";
+    return '<div class="aviso peq junta"><p>' + t(v ? "z_juntas" : "z_juntas_no", n) + "</p>" + (une ? '<button type="button" class="boton" data-a="z_unir" data-i="' + k + '">' + t("z_unir", n) + "</button>" : "") +
+      (v ? '<button type="button" class="boton plano" data-a="z_aparte" data-i="' + k + '">' + t("z_separar", { n: menor(x, l) + 1 }) + "</button>" : "") + "</div>";
+  }
+  function menor(x, l) { return Z.m2(l[x.i]) < Z.m2(l[x.j]) ? x.i : x.j; }
   function pintarZonas() {
     if (!mapa || !capaZ) return;
     var L = window.L; capaZ.clearLayers();
     borrador.zonas.forEach(function (z, i) {
-      L.polygon(z.c, { color: "#fff", weight: 2.5, fillColor: z.v ? "#0b5c8a" : "#43585e", fillOpacity: .35, interactive: false }).addTo(capaZ);
-      if (borrador.zonas.length > 1) L.marker(S.interior(z.c), { interactive: false, keyboard: false, icon: L.divIcon({ className: "num-z", html: String(i + 1), iconSize: [28, 28] }) }).addTo(capaZ);
+      L.polygon(Z.anillos(z), { color: "#fff", weight: 2.5, fillColor: z.v ? "#0b5c8a" : "#43585e", fillOpacity: .35, interactive: false }).addTo(capaZ);
+      if (borrador.zonas.length > 1) L.marker(S.interior(z.c, z.h), { interactive: false, keyboard: false, icon: L.divIcon({ className: "num-z", html: String(i + 1), iconSize: [28, 28] }) }).addTo(capaZ);
     });
   }
-  function modoZonas() {
-    var corta = borrador.modo === "cortar";
-    ["dragging", "touchZoom", "doubleClickZoom", "scrollWheelZoom", "boxZoom"].forEach(function (k) { if (mapa[k]) mapa[k][corta ? "disable" : "enable"](); });
+  // Por defecto los dedos mueven el mapa. Cortar y marcar puntos se eligen, y al acabar se vuelve a mover
+  function modoZonas(m) {
+    var b = borrador, corta = m === "cortar", libre = m === "mover";
+    b.modo = m; b.puntos = [];
+    function boton(k, clase, no) { return '<button type="button" class="op' + clase + '" data-a="' + k + '"' + (no ? " disabled" : "") + ">" + t(k) + "</button>"; }
+    $("z_util").innerHTML = "<p>" + t("z_ay_" + m) + '</p><div class="dos">' + (libre ? boton("z_cortar", "") + boton("z_puntos", "") :
+      (corta ? "" : boton("z_cerrar", " lleno", true) + boton("z_punto_menos", "", true)) + boton("z_cancelar", "")) + "</div>";
+    $("z_aviso").textContent = "";
+    if (!mapa || !capaZ) return;
+    ["dragging", "touchZoom", "scrollWheelZoom", "boxZoom"].forEach(function (k) { if (mapa[k]) mapa[k][corta ? "disable" : "enable"](); });
+    mapa.doubleClickZoom[libre ? "enable" : "disable"]();
     mapa.getContainer().style.touchAction = "none";
-    mapa.getContainer().style.cursor = corta ? "crosshair" : "";
+    mapa.getContainer().style.cursor = libre ? "" : "crosshair";
+    pintarPuntos();
   }
+  function pintarPuntos() {
+    var L = window.L, l = borrador.puntos, est = { color: "#ffd34d", weight: 4, dashArray: "8 7", interactive: false };
+    app.querySelectorAll("[data-a=z_cerrar], [data-a=z_punto_menos]").forEach(function (e) { e.disabled = l.length < (e.getAttribute("data-a") === "z_cerrar" ? 3 : 1); });
+    if (!mapa || !capaP) return;
+    capaP.clearLayers();
+    (l.length > 2 ? L.polygon(l, Object.assign({ fillColor: "#ffd34d", fillOpacity: .25 }, est)) : L.polyline(l, est)).addTo(capaP);
+    l.forEach(function (q) { L.circleMarker(q, { radius: 7, color: "#10252c", weight: 2, fillColor: "#ffd34d", fillOpacity: 1, interactive: false }).addTo(capaP); });
+  }
+  function ponerPunto(e) {
+    var b = borrador;
+    if (!b || !b.zonas || b.modo !== "puntos") return;
+    var x = mapa.latLngToContainerPoint(e.latlng), una = b.puntos[0];
+    $("z_aviso").textContent = "";
+    if (b.puntos.length > 2 && mapa.latLngToContainerPoint(una).distanceTo(x) < 18) return cerrarRecinto();      // tocar el primer punto cierra
+    b.puntos.push(Z.pegar(b.zonas, [e.latlng.lat, e.latlng.lng], mapa.distance(e.latlng, mapa.containerPointToLatLng([x.x + 12, x.y]))));
+    pintarPuntos();
+  }
+  function cerrarRecinto() {
+    var b = borrador, x = Z.recinto(contornoDe(b.para), b.zonas, b.puntos), k = !x ? "z_rec_mal" : x.zonas.length >= S.MAX_ZONAS ? "z_max" : "";
+    if (k) { $("z_aviso").textContent = t(k); return; }
+    b.atras.push(b.zonas);
+    b.zonas = x.zonas.concat([Object.assign(x.nueva, { v: valorNuevo(b, x.zonas) })]);
+    hecho(b.zonas.length);
+  }
+  // Lo que se pone de entrada en una zona nueva: un sector que aun no este en el dibujo o, si no hay, nada
+  function valorNuevo(b, l) {
+    var s = b.para.sectores.filter(function (y) { return !l.some(function (z) { return z.v === "s:" + y.id; }); })[0];
+    return s ? "s:" + s.id : "";
+  }
+  function hecho(n) { modoZonas("mover"); pintarZonas(); listaZonas(); $("z_aviso").textContent = t("z_hecha", { n: n }); }
   function mapaZonas(caja, c) {
     var L = window.L, de = null, raya = null;
     mapa = L.map(caja, { zoomSnap: .25, maxZoom: 21 }); mapa.fitBounds(L.latLngBounds(c), { padding: [18, 18], animate: false });
-    capas("foto"); capaZ = L.layerGroup().addTo(mapa);
-    pintarZonas(); modoZonas();
+    capas("foto"); capaZ = L.layerGroup().addTo(mapa); capaP = L.layerGroup().addTo(mapa);
+    pintarZonas(); modoZonas(borrador.modo);
+    mapa.on("click", ponerPunto);
     function fin() { if (raya) raya.remove(); raya = null; de = null; }
     caja.addEventListener("pointerdown", function (e) {
       if (!borrador || borrador.modo !== "cortar" || e.target.closest(".leaflet-control")) return;
@@ -764,15 +812,22 @@
   }
   function cortarZona(a, h) {
     var b = borrador, mejor = null, k = -1;
-    b.zonas.forEach(function (z, i) { var x = S.cortar(z.c, a, h); if (x && (!mejor || x.largo > mejor.largo)) { mejor = x; k = i; } });
+    b.zonas.forEach(function (z, i) { var x = Z.cortar(z, a, h); if (x && (!mejor || x.largo > mejor.largo)) { mejor = x; k = i; } });
     if (!mejor) { $("z_aviso").textContent = t("z_mal"); return; }
-    if (b.zonas.length >= S.MAX_ZONAS) { $("z_aviso").textContent = t("z_max"); return; }
-    var usados = b.zonas.map(function (z) { return z.v; });
-    var libre = b.para.sectores.filter(function (s) { return usados.indexOf("s:" + s.id) < 0; })[0];
-    var l = mejor.partes.sort(function (x, y) { return S.area(y) - S.area(x); });   // la mayor sigue con lo que habia
+    if (b.zonas.length + mejor.partes.length - 1 > S.MAX_ZONAS) { $("z_aviso").textContent = t("z_max"); return; }
+    var l = mejor.partes.sort(function (x, y) { return Z.m2(y) - Z.m2(x); }), v = valorNuevo(b, b.zonas);      // la mayor sigue con lo que habia
     b.atras.push(b.zonas);
-    b.zonas = b.zonas.slice(0, k).concat([{ c: l[0], v: b.zonas[k].v }, { c: l[1], v: libre ? "s:" + libre.id : "" }], b.zonas.slice(k + 1));
-    pintarZonas(); listaZonas();
+    b.zonas = b.zonas.slice(0, k).concat(l.map(function (z, i) { return Object.assign(z, { v: i ? i === 1 ? v : "" : b.zonas[k].v }); }), b.zonas.slice(k + 1));
+    hecho(k + 2);
+  }
+  // Zonas que se tocan y llevan lo mismo: { i, j, z: las dos en una }
+  function vecinas(l) {
+    var r = [];
+    l.forEach(function (a, i) {
+      if (a.v.charAt(0) === "o") return;                      // «otro sector»: cada zona es uno distinto
+      for (var j = i + 1; j < l.length; j++) { var z = l[j].v === a.v && Z.unir(a, l[j]); if (z) r.push({ i: i, j: j, z: Object.assign(z, { v: a.v }) }); }
+    });
+    return r;
   }
 
   // ------------------------------------------------------------ instalacion
@@ -1011,12 +1066,23 @@
       ir("#/p/" + p.id + "/" + indiceDe(p, b.id), true);
       aviso = t(ok ? "unido" : "no_guarda"); pintar();
     },
-    z_modo: function (e) {
-      borrador.modo = e.getAttribute("data-c");
-      app.querySelectorAll("[data-a=z_modo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === e)); });
-      if (mapa) modoZonas();
+    z_cortar: function () { modoZonas("cortar"); },
+    z_puntos: function () { modoZonas("puntos"); },
+    z_cancelar: function () { modoZonas("mover"); },
+    z_punto_menos: function () { borrador.puntos.pop(); $("z_aviso").textContent = ""; pintarPuntos(); },
+    z_cerrar: cerrarRecinto,
+    z_unir: function (e) {
+      var b = borrador, x = b.pares[+e.getAttribute("data-i")];
+      b.atras.push(b.zonas); b.zonas = b.zonas.map(function (z, i) { return i === x.i ? x.z : z; }).filter(function (z, i) { return i !== x.j; });
+      pintarZonas(); listaZonas(); $("z_aviso").textContent = t("z_unidas");
     },
-    z_deshacer: function () { borrador.zonas = borrador.atras.pop(); pintarZonas(); listaZonas(); },
+    z_aparte: function (e) {
+      var b = borrador, n = menor(b.pares[+e.getAttribute("data-i")], b.zonas), v = b.zonas[n].v;
+      var c = v.charAt(0) === "s" ? b.para.sectores[indiceDe(b.para, v.slice(2))].cultivo : v.slice(2);
+      b.atras.push(b.zonas); b.zonas = b.zonas.map(function (z, i) { return i === n ? Object.assign({}, z, { v: "o:" + c }) : z; });
+      pintarZonas(); listaZonas(); $("z_" + n).focus();
+    },
+    z_deshacer: function () { $("z_aviso").textContent = ""; borrador.zonas = borrador.atras.pop(); pintarZonas(); listaZonas(); },
     // Lo declarado en SIGPAC, solo si se pulsa: se envia el codigo del recinto. Es una propuesta: nada cambia hasta guardar, y se puede deshacer
     z_sigpac: function () {
       var b = borrador, p = b.para, r = p.sigpac.ref.split(":"), dice = function (k, v) { if (borrador === b && $("z_aviso")) $("z_aviso").textContent = t(k, v); };
@@ -1039,14 +1105,16 @@
     z_quitar: function () { var b = borrador; b.atras.push(b.zonas); b.zonas = [{ c: contornoDe(b.para), v: "s:" + b.para.sectores[0].id }]; pintarZonas(); listaZonas(); },
     z_ok: function () {
       var b = borrador, p = b.para, nuevos = 0, hechos = {};
+      if (b.puntos.length) { $("z_aviso").textContent = t("z_abierto"); $("z_util").scrollIntoView(); return; }
+      function pon(z, id) { var x = { c: z.c, s: id }; if (z.h) x.h = z.h; return x; }
       p.zonas = b.zonas.length < 2 ? [] : b.zonas.map(function (z) {
-        if (!/^[no]:/.test(z.v)) return { c: z.c, s: z.v.slice(2) };
-        if (hechos[z.v]) return { c: z.c, s: hechos[z.v] };
+        if (!/^[no]:/.test(z.v)) return pon(z, z.v.slice(2));
+        if (hechos[z.v]) return pon(z, hechos[z.v]);
         // sector nuevo sin caudal: hasta que se diga como se riega, la app no da horas
         var id; do { id = nuevoId(); } while (indiceDe(p, id) >= 0);
-        p.sectores.push(Object.assign(S.sectorNuevo(z.v.slice(2)), { id: id, q: 0, sup: Math.round(S.area(z.c)) })); nuevos++;
+        p.sectores.push(Object.assign(S.sectorNuevo(z.v.slice(2)), { id: id, q: 0, sup: Math.round(Z.m2(z)) })); nuevos++;
         if (z.v.charAt(0) === "n") hechos[z.v] = id;
-        return { c: z.c, s: id };
+        return pon(z, id);
       });
       var ok = guardar(), i = nuevos ? p.sectores.length - nuevos : 0;
       borrador = null; ir("#/p/" + p.id + "/" + i, true);
@@ -1144,7 +1212,7 @@
     else if (e.id === "s_prov") municipios(e.value);
     else if (e.id === "filtro") { filtro = e.value; pintar(); }
     else if (e.id === "restaura") { if (e.files[0]) restaurar(e.files[0]); }
-    else if (e.getAttribute("data-z")) { borrador.zonas = borrador.zonas.map(function (z, i) { return i === +e.getAttribute("data-z") ? { c: z.c, v: e.value } : z; }); pintarZonas(); }
+    else if (e.getAttribute("data-z")) { borrador.zonas = borrador.zonas.map(function (z, i) { return i === +e.getAttribute("data-z") ? Object.assign({}, z, { v: e.value }) : z; }); pintarZonas(); listaZonas(); $(e.id).focus(); }
     else if (e.getAttribute("data-f")) leerCampo(e);
   });
 
