@@ -114,9 +114,20 @@ var TEXTOS_PARCELAS = {
     largo: "Son muchas horas seguidas. Repártelo en más días.", imposible: "Con este caudal no da tiempo a regar tanto. Revisa los datos.",
     opciones: "Suelo y fase del cultivo", suelo: "Tipo de suelo", franco_arenoso: "Franco arenoso", franco_arcilloso: "Franco arcillo-limoso", fase: "Fase del cultivo",
     fases: { calendario: "Según la fecha", inicial: "Inicial", desarrollo: "Desarrollo", media: "Pleno desarrollo", final: "Final", fuera: "En reposo" },
+    re_t: "Resumen de la finca", re_que: "Riego de hoy, agua y tiempo", re_riego: "Riego de hoy", re_agua: "El agua de estas semanas", re_agua_ay: "Lo que pierden el suelo y las plantas por el tiempo (ET0) y lo que ha llovido.",
+    re_pasada: "Semana pasada", re_esta: "Esta semana", re_et0: "Se pierde", re_llovido: "Ha llovido", re_sin: "Sin dato aún", re_agua_nota: "Lo que se pierde esta semana incluye la previsión de los días que faltan. La lluvia es solo la ya caída.", re_agua_de: "Datos de {p}.",
+    ti_t: "El tiempo", ti_invita: "Temperatura, viento, lluvia prevista y aviso de helada en tu finca, por horas y para 7 días.", ti_ver: "Ver el tiempo", ti_priv: "Para pedirlo, el móvil envía a Open-Meteo un punto aproximado, redondeado a 1 km. No enviamos tu nombre ni tus parcelas. Puedes dejar de usarlo cuando quieras.",
+    ti_pidiendo: "Pidiendo el tiempo…", ti_no: "No se ha podido cargar el tiempo.", ti_no_nueva: "No se ha podido actualizar.", ti_otra: "Probar otra vez", ti_dejar: "Dejar de pedir el tiempo",
+    ti_ahora: "Tiempo previsto ahora", ti_ya: "Ahora", ti_max_min: "Máx. {a}, mín. {b}", ti_hoy_mm: "Máxima y mínima de hoy", ti_viento_et: "Viento", ti_rachas: "Rachas", ti_humedad: "Humedad del aire", ti_ll_hoy: "Lluvia de hoy",
+    ti_horas: "Próximas 24 horas", ti_dias: "Próximos días", ti_mas: "Sol y luna", ti_sale: "Sale el sol", ti_pone: "Se pone el sol", ti_luna: "Luna",
+    ti_hoy_h: "hoy a las {h} h", ti_dia_h: "el {d} a las {h} h", ti_c_helada: "Riesgo de helada", ti_c_lluvia: "Puede llover", ti_c_viento: "Viento para la aspersión",
+    ti_helada: "Se esperan {t} {c}. A ras de suelo suele hacer más frío.", ti_lluvia: "Se esperan unos {mm} mm en 48 horas. No los descontamos del riego hasta que caen.", ti_viento: "Llegará a {v} km/h y el agua se repartirá peor. La hora más tranquila será {c}, con {m} km/h.",
+    ti_nota: "Previsión de Open-Meteo.com (CC BY 4.0), pedida el {h}. No hemos medido cuánto acierta y no cambia el riego que te damos.",
+    cielos: { sol: "Despejado", noche: "Despejado", claros: "Nubes y claros", nubes: "Nublado", niebla: "Niebla", llovizna: "Llovizna", lluvia: "Lluvia", nieve: "Nieve", tormenta: "Tormenta" }, rumbos: ["N", "NE", "E", "SE", "S", "SO", "O", "NO"],
+    lunas: ["Nueva", "Creciente", "Cuarto creciente", "Gibosa creciente", "Llena", "Gibosa menguante", "Cuarto menguante", "Menguante"],
     pie_boletin: "Recibir el riego por correo los lunes", pie_datos: "Página con el mapa y todos los datos", pie_acierto: "¿Cómo acertamos?", pie_priv: "Privacidad",
     pie_fuentes: "Parcelas: SIGPAC (FEGA). Cultivos: FAO-56. Mapas: © OpenStreetMap contributors y PNOA (© Instituto Geográfico Nacional, CC BY 4.0).",
-    pie_priv_txt: "Sin cookies, anuncios ni analítica. El mapa se descarga de OpenStreetMap y del IGN. Si buscas en SIGPAC, el punto o el código de la parcela se envía al FEGA."
+    pie_priv_txt: "Sin cookies, anuncios ni analítica. El mapa se descarga de OpenStreetMap y del IGN. Si buscas en SIGPAC, el punto o el código de la parcela se envía al FEGA. Si activas el tiempo, un punto redondeado a 1 km se envía a Open-Meteo."
   },
   ca: {
     menu: "Seccions de l'app", b_riego: "El meu reg", b_cuaderno: "Quadern", b_mas: "Més",
@@ -232,9 +243,20 @@ var TEXTOS_PARCELAS = {
     largo: "Són moltes hores seguides. Reparteix-ho en més dies.", imposible: "Amb aquest cabal no hi ha temps per regar tant. Revisa les dades.",
     opciones: "Sòl i fase del cultiu", suelo: "Tipus de sòl", franco_arenoso: "Franc arenós", franco_arcilloso: "Franc argil·lollimós", fase: "Fase del cultiu",
     fases: { calendario: "Segons la data", inicial: "Inicial", desarrollo: "Desenvolupament", media: "Ple desenvolupament", final: "Final", fuera: "En repòs" },
+    re_t: "Resum de la finca", re_que: "Reg d'avui, aigua i temps", re_riego: "Reg d'avui", re_agua: "L'aigua d'aquestes setmanes", re_agua_ay: "El que perden el sòl i les plantes pel temps (ET0) i el que ha plogut.",
+    re_pasada: "Setmana passada", re_esta: "Aquesta setmana", re_et0: "Es perd", re_llovido: "Ha plogut", re_sin: "Encara sense dada", re_agua_nota: "El que es perd aquesta setmana inclou la previsió dels dies que falten. La pluja és només la que ja ha caigut.", re_agua_de: "Dades de {p}.",
+    ti_t: "El temps", ti_invita: "Temperatura, vent, pluja prevista i avís de gelada a la teva finca, per hores i per a 7 dies.", ti_ver: "Veure el temps", ti_priv: "Per demanar-lo, el mòbil envia a Open-Meteo un punt aproximat, arrodonit a 1 km. No enviam el teu nom ni les teves parcel·les. Pots deixar de fer-lo servir quan vulguis.",
+    ti_pidiendo: "Demanant el temps…", ti_no: "No s'ha pogut carregar el temps.", ti_no_nueva: "No s'ha pogut actualitzar.", ti_otra: "Tornar-ho a provar", ti_dejar: "Deixar de demanar el temps",
+    ti_ahora: "Temps previst ara", ti_ya: "Ara", ti_max_min: "Màx. {a}, mín. {b}", ti_hoy_mm: "Màxima i mínima d'avui", ti_viento_et: "Vent", ti_rachas: "Ratxes", ti_humedad: "Humitat de l'aire", ti_ll_hoy: "Pluja d'avui",
+    ti_horas: "Pròximes 24 hores", ti_dias: "Pròxims dies", ti_mas: "Sol i lluna", ti_sale: "Surt el sol", ti_pone: "Es pon el sol", ti_luna: "Lluna",
+    ti_hoy_h: "avui a les {h} h", ti_dia_h: "{d} a les {h} h", ti_c_helada: "Risc de gelada", ti_c_lluvia: "Pot ploure", ti_c_viento: "Vent per a l'aspersió",
+    ti_helada: "S'esperen {t} {c}. Arran de terra sol fer més fred.", ti_lluvia: "S'esperen uns {mm} mm en 48 hores. No els descomptam del reg fins que cauen.", ti_viento: "Arribarà a {v} km/h i l'aigua es repartirà pitjor. L'hora més tranquil·la serà {c}, amb {m} km/h.",
+    ti_nota: "Previsió d'Open-Meteo.com (CC BY 4.0), demanada el {h}. No hem mesurat quant encerta i no canvia el reg que et donam.",
+    cielos: { sol: "Serè", noche: "Serè", claros: "Núvols i clarianes", nubes: "Ennuvolat", niebla: "Boira", llovizna: "Plugim", lluvia: "Pluja", nieve: "Neu", tormenta: "Tempesta" }, rumbos: ["N", "NE", "E", "SE", "S", "SO", "O", "NO"],
+    lunas: ["Nova", "Creixent", "Quart creixent", "Gibosa creixent", "Plena", "Gibosa minvant", "Quart minvant", "Minvant"],
     pie_boletin: "Rebre el reg per correu els dilluns (en castellà)", pie_datos: "Pàgina amb el mapa i totes les dades", pie_acierto: "Com encertam?", pie_priv: "Privadesa",
     pie_fuentes: "Parcel·les: SIGPAC (FEGA). Cultius: FAO-56. Mapes: © OpenStreetMap contributors i PNOA (© Instituto Geográfico Nacional, CC BY 4.0).",
-    pie_priv_txt: "Sense galetes, anuncis ni analítica. El mapa es descarrega d'OpenStreetMap i de l'IGN. Si cerques al SIGPAC, el punt o el codi de la parcel·la s'envia al FEGA."
+    pie_priv_txt: "Sense galetes, anuncis ni analítica. El mapa es descarrega d'OpenStreetMap i de l'IGN. Si cerques al SIGPAC, el punt o el codi de la parcel·la s'envia al FEGA. Si actives el temps, un punt arrodonit a 1 km s'envia a Open-Meteo."
   }
 };
 if (typeof module === "object" && module.exports) module.exports = TEXTOS_PARCELAS;

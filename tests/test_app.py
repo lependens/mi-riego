@@ -12,7 +12,7 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), Z=require('./zonas.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
@@ -420,6 +420,55 @@ class Calculo(unittest.TestCase):
         P = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[],finca:%s}]})[0].finca||0"
         self.assertEqual([self.js(P % v) for v in ("' Son X '", "'  '", "7", "undefined")], ["Son X", 0, 0, 0])
 
+    def test_tiempo_punto_aproximado_y_apagado(self):
+        u = self.js("M.url({lat:39.56789,lon:2.94321})")
+        self.assertIn("latitude=39.57&longitude=2.94&", u)
+        self.assertNotIn("39.567", u)
+        self.assertEqual(self.js("[null,{},{si:1},{si:'true'},{si:true}].map(x=>M.limpiar(x).si)"), [False, False, False, False, True])
+
+    # 7 dias de prevision inventada: 10 grados, sin lluvia y viento de 5 km/h
+    PREV = """const pj=()=>{const ds=dias('2027-06-14'),hs=ds.flatMap(f=>[...Array(24).keys()].map(h=>f+'T'+String(h).padStart(2,'0')+':00')),n=(k,v)=>Array(k).fill(v);
+      return {hourly:{time:hs,temperature_2m:n(168,10),relative_humidity_2m:n(168,80),precipitation_probability:n(168,0),precipitation:n(168,0),weather_code:n(168,0),wind_speed_10m:n(168,5),wind_gusts_10m:n(168,9),wind_direction_10m:n(168,270),is_day:n(168,1)},
+      daily:{time:ds,weather_code:n(7,3),temperature_2m_max:n(7,17),temperature_2m_min:n(7,6),precipitation_sum:n(7,0),precipitation_probability_max:n(7,0),wind_speed_10m_max:n(7,5),wind_gusts_10m_max:n(7,9),wind_direction_10m_dominant:n(7,0),sunrise:ds.map(f=>f+'T08:07'),sunset:ds.map(f=>f+'T17:31')}}};"""
+
+    def tiempo(self, cambios, expr):
+        return self.js(f"(()=>{{{self.PREV}const j=pj();{cambios};const x=M.leer(j),v=M.vista(x,'2027-06-14T22');return {expr}}})()")
+
+    def test_tiempo_vista(self):
+        self.assertEqual(self.tiempo("", "[v.ya.f,v.horas.length,v.dias.length,v.dias[0].sale,v.dias[0].pone]"), ["2027-06-14T22:00", 24, 7, "08:07", "17:31"])
+        self.assertEqual(self.tiempo("", "[M.vista(x,'2027-06-16T05').dias.length,M.vista(x,'2027-06-21T00'),M.vista(x,'2027-06-13T23')]"), [5, None, None])   # caducada: nada
+        self.assertIsNone(self.tiempo("j.hourly.precipitation[22]=null", "v.ya.mm"))                                        # lo que falta no es cero
+        self.assertEqual(self.js("[null,{},{hourly:{},daily:{}},{error:true}].map(M.leer)"), [None] * 4)
+        # lo guardado vuelve igual, y si alguien lo cambia por otra cosa no se ensena
+        self.assertEqual(self.tiempo("", "Object.keys(M.limpiar(JSON.parse(JSON.stringify(M.guardar({si:true,l:{}},'39.57,2.94',x,5)))).l)"), ["39.57,2.94"])
+        self.assertEqual(self.tiempo("", "(x.horas[0].f='<b>',Object.keys(M.limpiar(M.guardar({si:true,l:{}},'39.57,2.94',x,5)).l))"), [])
+
+    def test_tiempo_avisos(self):
+        self.assertEqual(self.tiempo("", "M.avisos(v,true)"), [])
+        a = self.tiempo("j.hourly.temperature_2m[30]=1", "M.avisos(v,false)")                                               # manana a las 6
+        self.assertEqual(a, [{"k": "helada", "t": 1, "f": "2027-06-15T06:00"}])
+        self.assertEqual(self.tiempo("j.hourly.temperature_2m[5]=-3", "M.avisos(v,false)"), [])                              # ya ha pasado
+        self.assertEqual(self.tiempo("j.hourly.precipitation[40]=8;j.hourly.precipitation_probability[40]=70", "M.avisos(v,false)"), [{"k": "lluvia", "mm": 8, "p": 70}])
+        self.assertEqual(self.tiempo("j.hourly.precipitation[40]=8;j.hourly.precipitation_probability[40]=20", "M.avisos(v,false)"), [])
+        v = "j.hourly.wind_speed_10m[36]=22;j.hourly.wind_speed_10m[31]=2"
+        self.assertEqual(self.tiempo(v, "M.avisos(v,true)"), [{"k": "viento", "v": 22, "f": "2027-06-15T07:00", "min": 2}])
+        self.assertEqual(self.tiempo(v, "M.avisos(v,false)"), [])                                                           # solo con aspersion
+
+    def test_tiempo_cielo_rumbo_y_luna(self):
+        self.assertEqual(self.js("[0,2,3,45,53,63,81,73,86,95,null].map(M.cielo)"), ["sol", "claros", "nubes", "niebla", "llovizna", "lluvia", "lluvia", "nieve", "nieve", "tormenta", ""])
+        self.assertEqual(self.js("[0,44,225,270,350,null].map(M.rumbo)"), [0, 1, 5, 6, 0, -1])
+        # eclipse de sol del 12-8-2026 (nueva), eclipse de luna del 28-8-2026 (llena)
+        self.assertEqual(self.js("[Date.UTC(2026,7,12,18),Date.UTC(2026,7,28,4),Date.UTC(2026,11,28,21)].map(M.luna)"), [0, 4, 5])
+
+    def test_sitios_con_tiempo_propio(self):
+        l = "[{id:1,lat:39.6,lon:2.9},{id:2,lat:39.61,lon:2.9},{id:3,lat:39.9,lon:3},{id:4,lat:39.5,lon:2.8,finca:'A'},{id:5,lat:39.7,lon:3,finca:'A'}]"
+        self.assertEqual(self.js(f"S.fincas({l}).map(g=>M.sitios(g).map(x=>[x.finca,x.parcelas.map(p=>p.id)]))"), [[["A", [4, 5]]], [["", [1, 2]], ["", [3]]]])
+
+    def test_clima_del_resumen(self):
+        self.assertEqual(self.js("S.clima(d,R,p,{'2027-06-14':7,'2027-06-10':2})"),
+                         {"et0Pasada": [6] * 7, "et0Semana": [6] * 7, "lluviaPasada": [0, 0, 0, 2, 0, 0, 0], "lluviaSemana": [7, 0, None, None, None, None, None]})
+        self.assertIsNone(self.js("S.clima(d,R,{lat:39,lon:1.2},{})"))
+
     def test_hoja_de_riego(self):
         def h(hoy, mm="r(0)", datos=""):
             return self.js(f"(()=>{{{datos}const e={{hoy:{hoy},mm:{mm}}};return S.hoja([{{id:'x',s,hecho:e,r:S.plan(d,R,p,s,e)}}])}})()")
@@ -517,8 +566,10 @@ class Pagina(unittest.TestCase):
         txt = self.ui + self.idx + self.tx
         for x in ("document.cookie", "XMLHttpRequest", "sendBeacon", "googletagmanager", "fonts.googleapis", "<form", "POST"):
             self.assertNotIn(x, txt)
-        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["S.DATOS", "SIG", "SIG", "SIG"])
+        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["M.url(s),", "S.DATOS", "SIG", "SIG", "SIG"])
         self.assertIn("indice.atribucion", self.ui)
+        # el tiempo solo se pide si el usuario lo ha activado
+        self.assertLess(self.ui.index("if (!tiempo.si || pidiendo"), self.ui.index("fetch(M.url(s)"))
 
     def test_app_sin_cobertura(self):
         sw = (SITE / "sw.js").read_text(encoding="utf-8")

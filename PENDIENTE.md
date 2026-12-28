@@ -38,6 +38,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Corregir la lluvia de cada día con el pluviómetro propio: cambia la dosis (28-12, PR #12).
 - [x] Gráfico del agua del suelo día a día: gasto, lluvia, riego y lo que queda (28-12, PR #13).
 - [x] Línea del cultivo: día, fase y fechas estimadas, con botones para corregirla y la historia de cada sector (PR #17).
+- [x] Resumen de cada finca: riego de hoy, ET0, lluvia caída y, si se activa, previsión de Open-Meteo con avisos de helada, lluvia y viento (28-12).
+- [ ] Umbrales de los avisos del tiempo (2 °C, 15 km/h, 5 mm): revisarlos con un técnico.
 - [ ] El contador va de enero a diciembre: valorar el año hidrológico (de octubre a septiembre) si alguien lo pide.
 - [ ] Revisión de goteros: caudal real y uniformidad.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.

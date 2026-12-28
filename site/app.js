@@ -1,10 +1,11 @@
 /* App de riego. Parcelas y cuaderno se guardan solo en este navegador (localStorage); no hay cuentas ni cookies.
- * Lo unico que sale del navegador: las teselas del mapa (OpenStreetMap, IGN) y, solo si el usuario pulsa buscar en SIGPAC,
- * el punto o el codigo de la parcela (servicio publico de consultas del FEGA). */
+ * Lo unico que sale del navegador: las teselas del mapa (OpenStreetMap, IGN); solo si el usuario pulsa buscar en SIGPAC,
+ * el punto o el codigo de la parcela (servicio publico de consultas del FEGA); y, solo si activa el tiempo, un punto
+ * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, T = window.TEXTOS_PARCELAS;
-  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", SIG = "https://sigpac-hubcloud.es/";
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, T = window.TEXTOS_PARCELAS;
+  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   // Provincias de SIGPAC por codigo (1 a 50). Estan todas: donde hay datos lo dice el indice, no esta lista
   var PROV = ("Álava,Albacete,Alicante,Almería,Ávila,Badajoz,Illes Balears,Barcelona,Burgos,Cáceres,Cádiz,Castellón,Ciudad Real,Córdoba,A Coruña,Cuenca,Girona,Granada,Guadalajara,Gipuzkoa," +
@@ -125,6 +126,7 @@
     if (m[0] === "cuaderno") return m[1] === "nuevo" ? { v: "formApunte", tipo: m[2] === "abono" || m[2] === "nota" ? m[2] : "riego" } : { v: "cuaderno" };
     if (m[0] === "mas") return { v: "mas" };
     if (m[0] === "hoja" && parcelas.length) { var fi = ""; try { fi = decodeURIComponent(m[1] || ""); } catch (e) { /* direccion rota: todas */ } return { v: "hoja", finca: parcelas.some(function (x) { return x.finca === fi; }) ? fi : "" }; }
+    if (m[0] === "resumen") { var si = sitioDe(m[1], m[2]); if (si) return { v: "resumen", s: si }; }
     if (m[0] === "nueva") return { v: m[1] === "riego" ? "sector" : "parcela", nueva: true };
     var p = m[0] === "p" && parcelas.filter(function (x) { return x.id === m[1]; })[0];
     if (!p) return { v: "casa" };
@@ -150,7 +152,7 @@
     if (cambia) { aviso = ""; recien = null; }
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
-    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, hoja: hoja, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
+    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, hoja: hoja, resumen: resumen, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
     pintarPie(r); pintarBarra(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
     if (cambia && rutaAnt !== null) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
@@ -161,7 +163,7 @@
 
   function pintarPie(r) {
     pie.className = r.v === "casa" ? "casa" : "";
-    pie.innerHTML = r.v === "casa" ? "<p>" + t(guarda ? "guardado" : "no_guarda") + "</p>" : r.v === "ver" ? fuentes() : r.v === "parcela" ? "<p>" + t("pie_priv_txt") + "</p>" : "";
+    pie.innerHTML = r.v === "casa" ? "<p>" + t(guarda ? "guardado" : "no_guarda") + "</p>" : r.v === "ver" || r.v === "resumen" ? fuentes() : r.v === "parcela" ? "<p>" + t("pie_priv_txt") + "</p>" : "";
   }
   function pintarBarra(r) {
     var act = r.v === "cuaderno" || (r.v === "formApunte" && !r.p) ? "cuaderno" : r.v === "mas" ? "mas" : "riego";
@@ -236,6 +238,7 @@
     grupos.forEach(function (g) {
     var ha = g.parcelas.every(function (p) { return p.sigpac && p.sigpac.ha; }) ? g.parcelas.reduce(function (n, p) { return n + p.sigpac.ha; }, 0) : 0;
     if (hay) h.push('<div class="finca"><h2>' + (g.nombre ? esc(g.nombre) : t("fi_otras")) + '</h2><span class="suave">' + t(g.parcelas.length === 1 ? "fi_una" : "fi_n", { n: g.parcelas.length }) + (ha ? " · " + superficie({ sigpac: { ha: ha } }) : "") + "</span></div>");
+    M.sitios(g).forEach(function (s, i, l) { h.push(tiraHTML(s, l.length > 1)); });
     h.push('<div class="lista">');
     g.parcelas.forEach(function (p) {
       var rs = p.sectores.map(function (s) { return planDe(p, s); });
@@ -251,6 +254,109 @@
     if (g.nombre) h.push('<a class="boton plano" href="#/hoja/' + encodeURIComponent(g.nombre) + '">' + t("hoja_de", { f: esc(g.nombre) }) + "</a>");
     });
     h.push((hay && grupos.length === 1 ? "" : '<a class="boton" href="#/hoja">' + t(hay ? "hoja_todas" : "hoja_ir") + "</a>") + '<a class="boton" href="#/nueva">+ ' + t("anadir") + "</a>");
+    app.innerHTML = h.join("");
+  }
+
+  // ------------------------------------------------------------ resumen de la finca y tiempo
+  // La prevision se pide solo si el usuario la activa, al abrir el inicio o el resumen, y como mucho una vez por hora
+  var tiempo = M.limpiar(null), pidiendo = {}, fallo = {};
+  function cargarTiempo() { try { tiempo = M.limpiar(JSON.parse(leer(CLAVE_TIEMPO) || "null")); } catch (e) { tiempo = M.limpiar(null); } }
+  function ahoraMadrid() { return hoyMadrid() + "T" + new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hourCycle: "h23" }).format(new Date()).slice(0, 2); }
+  function sitios() { return S.fincas(parcelas).reduce(function (l, g) { return l.concat(M.sitios(g)); }, []); }
+  function sitioDe(tipo, id) {
+    try { id = decodeURIComponent(id || ""); } catch (e) { return null; }
+    return sitios().filter(function (s) { return tipo === "f" ? s.finca && s.finca === id : !s.finca && s.parcelas.some(function (p) { return p.id === id; }); })[0];
+  }
+  function rutaSitio(s) { return "#/resumen/" + (s.finca ? "f/" + encodeURIComponent(s.finca) : "p/" + s.parcelas[0].id); }
+  function nombreSitio(s) { return s.finca || s.parcelas.map(function (p) { return p.nombre; }).join(" · "); }
+  function pedirTiempo(s) {
+    var k = M.clave(s), ms = Date.now();
+    if (!tiempo.si || pidiendo[k] || !M.vieja(tiempo.l[k], ms) || ms - (fallo[k] || 0) < 3e5) return;
+    pidiendo[k] = true;
+    fetch(M.url(s), { credentials: "omit", referrerPolicy: "no-referrer" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); }).then(function (j) {
+      var x = M.leer(j); if (!x) throw new Error("respuesta");
+      if (!tiempo.si) return;                                // desactivado mientras llegaba
+      tiempo = M.guardar(tiempo, k, x, Date.now()); delete fallo[k]; escribir(CLAVE_TIEMPO, JSON.stringify(tiempo));
+    }).catch(function () { fallo[k] = Date.now(); }).then(function () { delete pidiendo[k]; var v = ruta().v; if (v === "casa" || v === "resumen") pintar(); });
+  }
+  function vistaDe(s) { pedirTiempo(s); return tiempo.si ? M.vista(tiempo.l[M.clave(s)], ahoraMadrid()) : null; }
+  var CIELO = {
+    sol: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>',
+    luna: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
+    claros: '<path d="M8 3v1.500M2.800 8.500h1.500M4.200 4.700l1.100 1.100M11.800 4.700l-1 1M5.500 11.500a3.500 3.500 0 1 1 6-3.400"/><path d="M8.500 20h8.500a3.700 3.700 0 0 0 .4-7.400 5 5 0 0 0-9.600.9A3.300 3.300 0 0 0 8.500 20z"/>',
+    nubes: '<path d="M7 19h10.500a4.200 4.200 0 0 0 .5-8.400 6 6 0 0 0-11.500 1A3.800 3.800 0 0 0 7 19z"/>',
+    niebla: '<path d="M4 8h13M7 12h13M4 16h11M18 16h2"/>',
+    llovizna: '<path d="M7 14.500h10.500a4 4 0 0 0 .4-8A6 6 0 0 0 6.500 7.500a3.600 3.600 0 0 0 .5 7zM9 18v1.500M15 18v1.500"/>',
+    lluvia: '<path d="M7 14.500h10.500a4 4 0 0 0 .4-8A6 6 0 0 0 6.500 7.500a3.600 3.600 0 0 0 .5 7zM8.500 17.500l-1 3.500M12.500 17.500l-1 3.500M16.500 17.500l-1 3.500"/>',
+    nieve: '<path d="M7 14.500h10.500a4 4 0 0 0 .4-8A6 6 0 0 0 6.500 7.500a3.600 3.600 0 0 0 .5 7zM8 18.500v.1M12 18.500v.1M16 18.500v.1M10 21.500v.1M14 21.500v.1"/>',
+    tormenta: '<path d="M7 14.500h10.500a4 4 0 0 0 .4-8A6 6 0 0 0 6.500 7.500a3.600 3.600 0 0 0 .5 7zM13 12.500l-3 4.500h3.500L11 21.500"/>'
+  };
+  function icono(c, tam, noche) {
+    var k = M.cielo(c); if (!k) return "";
+    return '<svg class="cielo" aria-hidden="true" width="' + tam + '" height="' + tam + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + CIELO[noche && k === "sol" ? "luna" : k] + "</svg>";
+  }
+  function cieloTxt(c, noche) { var k = M.cielo(c); return k ? t("cielos")[noche && k === "sol" ? "noche" : k] : ""; }
+  function grados(x) { return x === null ? "–" : fmt(Math.round(x) || 0, 0) + "°"; }
+  function viento(x) { var i = M.rumbo(x.d); return x.v === null ? "–" : (i < 0 ? "" : t("rumbos")[i] + " ") + fmt(x.v, 0) + "\u00a0km/h"; }
+  function lluviaTxt(x) { return x.mm === null ? "–" : (x.mm >= .1 ? fmt(x.mm, 1) + "\u00a0mm" : "0\u00a0mm") + (x.p === null ? "" : " · " + fmt(x.p, 0) + "\u00a0%"); }
+  function diaTxt(f) { return f === hoyMadrid() ? t("llu_hoy") : t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7]; }
+  function cuando(f) { return t(f.slice(0, 10) === hoyMadrid() ? "ti_hoy_h" : "ti_dia_h", { d: diaTxt(f.slice(0, 10)), h: +f.slice(11, 13) }); }
+  function avisosTiempo(s, v) {
+    return M.avisos(v, s.parcelas.some(function (p) { return p.sectores.some(function (x) { return x.sistema === "aspersion"; }); })).map(function (a) {
+      return { corto: t("ti_c_" + a.k), txt: a.k === "helada" ? t("ti_helada", { t: grados(a.t), c: cuando(a.f) }) : a.k === "lluvia" ? t("ti_lluvia", { mm: fmt(a.mm, 0) }) : t("ti_viento", { v: fmt(a.v, 0), c: cuando(a.f), m: fmt(a.min, 0) }) };
+    });
+  }
+  // Tira del inicio: el tiempo de un vistazo, y la puerta al resumen
+  function tiraHTML(s, conNombre) {
+    var v = vistaDe(s), n = conNombre ? '<strong>' + esc(nombreSitio(s)) + "</strong>" : "", c;
+    if (!v) c = "<span>" + (n || "<strong>" + t("re_t") + "</strong>") + '<span class="suave peq">' + t(!tiempo.si ? "re_que" : pidiendo[M.clave(s)] ? "ti_pidiendo" : "ti_no") + "</span></span>";
+    else {
+      var a = avisosTiempo(s, v), d = v.dias[0], noche = v.ya.s === 0;
+      c = icono(v.ya.c, 40, noche) + "<span>" + n + '<span><b class="ahora">' + grados(v.ya.t) + "</b> " + cieloTxt(v.ya.c, noche) + '</span><span class="suave peq">' + t("ti_max_min", { a: grados(d.max), b: grados(d.min) }) + " · " + t("t_lluvia") + " " + lluviaTxt(d) + "</span>" +
+        (a.length ? '<span class="ojo-t peq">' + a.map(function (x) { return x.corto; }).join(" · ") + "</span>" : "") + "</span>";
+    }
+    return '<a class="tira" href="' + rutaSitio(s) + '">' + c + "</a>";
+  }
+  function dato(et, v) { return "<li><span>" + et + "</span><strong>" + v + "</strong></li>"; }
+  function tiempoHTML(s) {
+    if (!tiempo.si) return '<section class="plano-p"><h2>' + t("ti_t") + "</h2><p>" + t("ti_invita") + '</p><button type="button" class="boton lleno" data-a="tiempo_si">' + t("ti_ver") + '</button><p class="suave peq">' + t("ti_priv") + "</p></section>";
+    var v = vistaDe(s), k = M.clave(s), g = tiempo.l[k], dejar = '<button type="button" class="boton plano" data-a="tiempo_no">' + t("ti_dejar") + "</button>";
+    if (!v) return '<section class="plano-p"><h2>' + t("ti_t") + '</h2><p role="status">' + t(pidiendo[k] ? "ti_pidiendo" : "ti_no") + "</p>" + (pidiendo[k] ? "" : '<button type="button" class="boton" data-a="tiempo_otra">' + t("ti_otra") + "</button>") + dejar + "</section>";
+    var y = v.ya, d = v.dias[0], noche = y.s === 0, h = [];
+    h.push('<section class="plano-p"><h2>' + t("ti_ahora") + '</h2><div class="tiempo-ya">' + icono(y.c, 64, noche) + '<p><b class="cifra">' + grados(y.t) + "</b><br>" + cieloTxt(y.c, noche) + '</p></div><ul class="datos">' +
+      dato(t("ti_hoy_mm"), grados(d.max) + " / " + grados(d.min)) + dato(t("ti_viento_et"), viento(y)) + dato(t("ti_rachas"), y.r === null ? "–" : fmt(y.r, 0) + "\u00a0km/h") + dato(t("ti_humedad"), y.h === null ? "–" : fmt(y.h, 0) + "\u00a0%") + dato(t("ti_ll_hoy"), lluviaTxt(d)) + "</ul></section>");
+    avisosTiempo(s, v).forEach(function (a) { h.push('<p class="aviso"><strong>' + a.corto + ".</strong> " + a.txt + "</p>"); });
+    var dias = "<section><h2>" + t("ti_dias") + '</h2><ul class="dias-t">' + v.dias.map(function (x) {
+      return '<li><span class="d"><strong>' + diaTxt(x.f) + "</strong> " + fecha(x.f) + '<span class="suave peq">' + cieloTxt(x.c) + "</span></span>" + icono(x.c, 32) + '<span class="g"><strong>' + grados(x.max) + "</strong> " + grados(x.min) + '</span><span class="peq l">' + lluviaTxt(x) + "<br>" + viento(x) + "</span></li>";
+    }).join("") + "</ul></section>";
+    var hs = "<section><h2>" + t("ti_horas") + '</h2><ol class="horas" tabindex="0" aria-label="' + t("ti_horas") + '">' + v.horas.map(function (x, i) {
+      return "<li><strong>" + (i ? +x.f.slice(11, 13) + "\u00a0h" : t("ti_ya")) + "</strong>" + icono(x.c, 32, x.s === 0) + '<span class="oculto">' + cieloTxt(x.c, x.s === 0) + "</span><b>" + grados(x.t) + "</b><span>" + (x.mm === null ? "–" : fmt(x.mm, x.mm >= .1 ? 1 : 0) + "\u00a0mm") + "</span><span>" + viento(x) + "</span></li>";
+    }).join("") + "</ol></section>";
+    var mas = "<details><summary>" + t("ti_mas") + '</summary><div><ul class="datos">' + (d.sale ? dato(t("ti_sale"), d.sale) : "") + (d.pone ? dato(t("ti_pone"), d.pone) : "") + dato(t("ti_luna"), t("lunas")[M.luna(Date.now())]) + "</ul></div></details>";
+    var hora = new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(g.ms));
+    return { arriba: h.join(""), abajo: hs + dias, final: mas + '<p class="suave peq">' + t("ti_nota", { h: hora }) + (fallo[k] ? " " + t("ti_no_nueva") : "") + "</p>" + dejar };
+  }
+  // Suma de una serie de 7 dias, o null si falta alguno de los que se cuentan
+  function suma(l, n) { l = (l || []).slice(0, n); return l.length === n && l.every(function (v) { return typeof v === "number"; }) ? l.reduce(function (a, b) { return a + b; }, 0) : null; }
+  function aguaTiempoHTML(s) {
+    var p = s.parcelas[0], no = sinDatos(p), h = "<section><h2>" + t("re_agua") + "</h2>";
+    var d = no ? null : datos[regionDe(p).id], x = d && S.clima(d, regionDe(p), p, Q.lluvias(apuntes, p.id));
+    if (!x) return h + '<p class="suave">' + (no === "cargando" ? t(no) : t((no || "fuera") + "_det")) + "</p></section>";
+    function mm(v) { return v === null ? t("re_sin") : fmt(v, 1) + "\u00a0mm"; }
+    var hay = x.lluviaSemana.filter(function (v) { return typeof v === "number"; }).length, seguidos = x.lluviaSemana.slice(0, hay).every(function (v) { return typeof v === "number"; });
+    return h + '<p class="suave peq">' + t("re_agua_ay") + '</p><table class="agua-t"><thead><tr><td></td><th scope="col">' + t("re_pasada") + '</th><th scope="col">' + t("re_esta") + '</th></tr></thead><tbody><tr><th scope="row">' + t("re_et0") + "</th><td>" + mm(suma(x.et0Pasada, 7)) + "</td><td>" + mm(suma(x.et0Semana, 7)) + '</td></tr><tr><th scope="row">' + t("re_llovido") + "</th><td>" + mm(suma(x.lluviaPasada, 7)) + "</td><td>" + mm(hay && seguidos ? suma(x.lluviaSemana, hay) : null) + '</td></tr></tbody></table><p class="suave peq">' + t("re_agua_nota") + (s.parcelas.length > 1 ? " " + t("re_agua_de", { p: esc(p.nombre) }) : "") + "</p></section>";
+  }
+  function resumen(r) {
+    var s = r.s, x = tiempoHTML(s), con = typeof x === "object", ha = s.parcelas.every(function (p) { return p.sigpac && p.sigpac.ha; }) ? s.parcelas.reduce(function (n, p) { return n + p.sigpac.ha; }, 0) : 0;
+    var h = [volver("#/", t("mis")) + "<h1>" + esc(nombreSitio(s)) + '</h1><p class="suave">' + diaTxt(hoyMadrid()) + ", " + fecha(hoyMadrid(), true) + (ha ? " · " + superficie({ sigpac: { ha: ha } }) : "") + "</p>"];
+    h.push(con ? x.arriba : "");
+    h.push("<section><h2>" + t("re_riego") + '</h2><ul class="estados">' + s.parcelas.map(function (p) {
+      return p.sectores.map(function (q, i) {
+        var e = situacion(p, q), z = planDe(p, q);
+        return '<li><a href="#/p/' + p.id + "/" + i + '"><i class="e-' + e.k + '"></i><span><strong>' + (s.parcelas.length > 1 ? esc(p.nombre) + " · " : "") + nombreSector(p, i) + "</strong><br>" + e.txt + (z.estado === "riega" ? ". " + titular(z) : "") + "</span></a></li>";
+      }).join("");
+    }).join("") + "</ul></section>");
+    h.push(con ? x.abajo : x, aguaTiempoHTML(s), con ? x.final : "");
     app.innerHTML = h.join("");
   }
 
@@ -862,6 +968,10 @@
   // ------------------------------------------------------------ acciones
   var A = {
     idioma: function () { lang = lang === "es" ? "ca" : "es"; escribir(CLAVE_IDIOMA, lang); pintar(); },
+    tiempo_si: function () { tiempo.si = true; fallo = {}; escribir(CLAVE_TIEMPO, JSON.stringify(tiempo)); pintar(); },
+    tiempo_otra: function () { fallo = {}; pintar(); },
+    // Al dejarlo se borra tambien lo guardado
+    tiempo_no: function () { tiempo = M.limpiar(null); try { localStorage.removeItem(CLAVE_TIEMPO); } catch (e) { guarda = false; } pintar(); window.scrollTo(0, 0); },
     ver: function (e) { ir("#/p/" + ruta().p.id + "/" + e.getAttribute("data-i"), true); },
     dia: function (e) {
       var r = ruta(), s = r.p.sectores[r.i], j = +e.getAttribute("data-i");
@@ -1110,7 +1220,7 @@
     function pedir(f) {
       return fetch(S.DATOS + f, { credentials: "omit", cache: "no-cache" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); });
     }
-    function listo() { var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector") previo(); }
+    function listo() { var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || v === "resumen" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector") previo(); }
     pedir("indice.json").then(function (x) { indice = S.indice(x) || "error"; }, function () { indice = indice || "error"; }).then(function () {
       listo();
       (regiones() || []).forEach(function (r) {
@@ -1122,13 +1232,15 @@
   }
 
   lang = /[?&]lang=ca(&|$)/.test(location.search) ? "ca" : /[?&]lang=es(&|$)/.test(location.search) ? "es" : leer(CLAVE_IDIOMA) === "ca" ? "ca" : "es";
-  cargarParcelas(); cargarApuntes();
+  cargarParcelas(); cargarApuntes(); cargarTiempo();
   if ("serviceWorker" in navigator) {
     // La primera vez, los datos se piden antes de que sw.js este en marcha y no quedan guardados: al arrancar, se piden otra vez
     navigator.serviceWorker.addEventListener("controllerchange", cargarDatos);
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
   window.addEventListener("hashchange", pintar);
+  // La app instalada puede quedar abierta dias: al volver a ella, la hora y la prevision se ponen al dia
+  document.addEventListener("visibilitychange", function () { var v = ruta().v; if (!document.hidden && tiempo.si && (v === "casa" || v === "resumen")) pintar(); });
   window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO) && !borrador && ruta().v !== "formApunte" && ruta().v !== "lluvia") { cargarParcelas(); cargarApuntes(); pintar(); } });
   pintar();
   cargarDatos();

@@ -199,3 +199,28 @@ label.boton { cursor: pointer; }
 .hitos li > span + span { text-align: right; }
 .hitos button { min-height: 44px; margin-left: .5rem; padding: 0 .2rem; border: 0; background: none; color: var(--agua); font-weight: 700; }
 @media print { #barra, .no-papel, .volver, footer { display: none !important; } body { background: #fff; padding: 0; } main { max-width: none; } .apuntes li { break-inside: avoid; } }
+.tira { display: flex; align-items: center; gap: .9rem; min-height: 64px; padding: .8rem 1.1rem; border-radius: 14px; background: #fff; color: inherit; text-decoration: none; }
+.tira::after { content: "›"; font-size: 1.3rem; line-height: 1; margin-left: auto; }
+.tira > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.tira .ahora { font-size: 1.5rem; line-height: 1.15; font-weight: 750; }
+.cielo { flex: none; color: var(--agua); }
+.tiempo-ya { display: flex; align-items: center; gap: 1rem; }
+.datos { list-style: none; margin: 0; padding: 0; }
+.datos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; padding: .5rem 0; border-top: 1px solid var(--linea); }
+.datos strong { margin-left: auto; }
+.horas { list-style: none; margin: 0; padding: 0 0 .5rem; display: flex; gap: .5rem; overflow-x: auto; position: relative; }
+.horas li { flex: none; min-width: 5.4rem; display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .7rem .4rem; border-radius: 12px; background: var(--fondo); font-size: .94rem; white-space: nowrap; }
+.horas b { font-size: 1.25rem; }
+.dias-t { list-style: none; margin: 0; padding: 0; }
+.dias-t li { display: grid; grid-template-columns: minmax(0, 1fr) 32px 3.9rem 6.1rem; align-items: center; gap: .5rem; min-height: 64px; padding: .4rem 0; border-top: 1px solid var(--linea); }
+.dias-t .d strong { text-transform: capitalize; }
+.dias-t .d span { display: block; }
+.dias-t .g, .dias-t .l { text-align: right; }
+.dias-t .g { white-space: nowrap; }
+.dias-t .g strong { font-size: 1.15rem; }
+.agua-t { width: 100%; border-collapse: collapse; }
+.agua-t th, .agua-t td { padding: .55rem 0; text-align: right; font-weight: 500; }
+.agua-t tbody th { text-align: left; }
+.agua-t tbody td { font-weight: 700; }
+.agua-t tbody tr { border-top: 1px solid var(--linea); }
+@media (max-width: 22.5rem) { .dias-t li { grid-template-columns: minmax(0, 1fr) 28px 3.4rem 5.7rem; gap: .3rem; } .dias-t .cielo { width: 28px; } }
