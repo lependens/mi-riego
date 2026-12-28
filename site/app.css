@@ -27,9 +27,18 @@ button { cursor: pointer; }
 .cima { display: flex; justify-content: space-between; align-items: center; gap: .9rem; }
 .tarjeta .cima > span { display: flex; flex-direction: column; min-width: 0; }
 .silueta { flex: none; }
-.silueta polygon { fill: var(--agua-c); stroke: var(--agua); stroke-width: 2; stroke-linejoin: round; }
-.riega .silueta polygon, .heroe .silueta polygon { fill: #ffffff33; stroke: #fff; }
-.ver-mapa { flex: none; display: flex; flex-direction: column; align-items: center; gap: .3rem; color: #fff; font-size: .88rem; }
+.silueta polygon { stroke: var(--agua); stroke-width: 1.5; stroke-linejoin: round; fill: var(--agua-c); }
+.silueta .libre { fill: #dbe2e4; }
+.silueta .borde { fill: none; stroke-width: 2.5; pointer-events: none; }
+.riega .silueta polygon { stroke: #fff; fill: #ffffff33; }
+.riega .silueta .libre, .riega .silueta .borde { fill: none; }
+.grande-z { display: block; width: 100%; height: auto; }
+.grande-z .sel { fill: var(--agua); }
+.grande-z text { font-size: 14px; font-weight: 700; text-anchor: middle; fill: var(--tinta); pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.grande-z text.sel { fill: #fff; stroke: var(--agua); }
+.plano-p { background: var(--fondo); border-radius: 14px; padding: 1rem; }
+#mapa.alto { user-select: none; -webkit-user-select: none; height: min(56vh, 420px); }
+.num-z { line-height: 28px; text-align: center; border-radius: 14px; background: #fff; color: var(--tinta); font-weight: 750; font-size: 1rem; }
 .tarjeta .fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem .75rem; }
 .tarjeta .fila + .fila { border-top: 1px solid #ffffff4d; padding-top: .6rem; }
 .tarjeta:not(.riega) .fila + .fila { border-color: var(--linea); }
@@ -106,7 +115,7 @@ footer nav a { min-height: 44px; display: inline-flex; align-items: center; }
 #barra { position: fixed; inset: auto 0 0; z-index: 1000; display: flex; justify-content: center; background: #fff; border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
 #barra a { flex: 1; max-width: 11rem; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; font-size: .85rem; font-weight: 600; color: var(--suave); text-decoration: none; }
 #barra a[aria-current] { color: var(--agua); font-weight: 750; }
-a.op { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; color: var(--agua); }
+a.op, .plano-p a.op { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; color: var(--agua); }
 .mes { margin-top: .6rem; }
 .apuntes { list-style: none; margin: 0; padding: 0 1rem; background: #fff; border-radius: 14px; }
 .apuntes li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .8rem 0; }

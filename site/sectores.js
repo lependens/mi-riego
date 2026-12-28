@@ -204,12 +204,74 @@
     return c;
   }
 
-  // Silueta del contorno para dibujarla sin mapa ni internet: norte arriba, sin deformar, centrada en un cuadrado de `lado`
-  function silueta(c, lado) {
+  // Encaja el contorno `c` en un dibujo de an x al pixeles, sin mapa ni internet: norte arriba, centrado y sin deformar
+  function encaja(c, an, al) {
     var k = Math.cos(c[0][0] * Math.PI / 180), xs = c.map(function (q) { return q[1] * k; }), ys = c.map(function (q) { return -q[0]; });
-    var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys), an = Math.max.apply(null, xs) - x0, al = Math.max.apply(null, ys) - y0;
-    var e = lado / (Math.max(an, al) || 1), dx = (lado - an * e) / 2, dy = (lado - al * e) / 2;
-    return xs.map(function (x, i) { return ((x - x0) * e + dx).toFixed(1) + "," + ((ys[i] - y0) * e + dy).toFixed(1); }).join(" ");
+    var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys), w = Math.max.apply(null, xs) - x0, h = Math.max.apply(null, ys) - y0;
+    var e = Math.min(an / (w || 1e-9), al / (h || 1e-9)), dx = (an - w * e) / 2, dy = (al - h * e) / 2;
+    return function (z) { return z.map(function (q) { return [(q[1] * k - x0) * e + dx, (-q[0] - y0) * e + dy]; }); };
+  }
+
+  // Superficie de un contorno [lat, lon], en m2. Plano local: de sobra para una parcela
+  function area(c) {
+    var ky = 111195, kx = ky * Math.cos(c[0][0] * Math.PI / 180), s = 0;
+    for (var i = 0; i < c.length; i++) {
+      var a = c[i], b = c[(i + 1) % c.length];
+      s += (a[1] - c[0][1]) * (b[0] - c[0][0]) - (b[1] - c[0][1]) * (a[0] - c[0][0]);
+    }
+    return Math.abs(s) * kx * ky / 2;
+  }
+
+  /* Corta una zona con la raya que va de `a` a `b`. La raya se alarga hasta los bordes, y se corta por el tramo interior que mas ha recorrido:
+   * en una parcela con entrantes parte solo el brazo por el que se pasa. null si no cruza (casi) de lado a lado o si deja un trozo minimo */
+  var CRUCE = 0.6, MIN_ZONA = 10;
+  function cortar(c, a, b) {
+    var p = c.slice(), n = p.length, x = [], mejor = null;
+    if (p[0][0] === p[n - 1][0] && p[0][1] === p[n - 1][1]) { p.pop(); n--; }
+    var k = Math.cos(p[0][0] * Math.PI / 180), dx = (b[1] - a[1]) * k, dy = b[0] - a[0], l2 = dx * dx + dy * dy;
+    if (!l2) return null;
+    function lado(q) { return dx * (q[0] - a[0]) - dy * (q[1] - a[1]) * k; }
+    p.forEach(function (q, i) {
+      var r = p[(i + 1) % n], u = lado(q), v = lado(r);
+      if ((u >= 0) === (v >= 0)) return;
+      var w = u / (u - v), m = [q[0] + w * (r[0] - q[0]), q[1] + w * (r[1] - q[1])];
+      x.push({ i: i, m: m, t: ((m[1] - a[1]) * k * dx + (m[0] - a[0]) * dy) / l2 });
+    });
+    x.sort(function (u, v) { return u.t - v.t; });
+    for (var j = 0; j + 1 < x.length; j += 2) {              // entre cruces, dentro y fuera se alternan
+      var pasa = Math.min(x[j + 1].t, 1) - Math.max(x[j].t, 0);
+      if (pasa > 0 && pasa >= CRUCE * (x[j + 1].t - x[j].t) && (!mejor || pasa > mejor.pasa)) mejor = { pasa: pasa, u: x[j], v: x[j + 1] };
+    }
+    if (!mejor) return null;
+    var e = mejor.u.i < mejor.v.i ? mejor.u : mejor.v, f = e === mejor.u ? mejor.v : mejor.u;
+    var A = [e.m].concat(p.slice(e.i + 1, f.i + 1), [f.m, e.m]), B = [f.m].concat(p.slice(f.i + 1), p.slice(0, e.i + 1), [e.m, f.m]);
+    return area(A) < MIN_ZONA || area(B) < MIN_ZONA ? null : { partes: [A, B], largo: mejor.pasa * Math.sqrt(l2) };
+  }
+
+  // Un punto bien dentro de la zona, para poner su nombre: el mas alejado de los bordes en una rejilla
+  function interior(z) {
+    var xs = z.map(function (q) { return q[1]; }), ys = z.map(function (q) { return q[0]; }), k = Math.cos(z[0][0] * Math.PI / 180), N = 20;
+    var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys), w = Math.max.apply(null, xs) - x0, h = Math.max.apply(null, ys) - y0, best = z[0], bd = -1;
+    for (var i = 1; i < N; i++) for (var j = 1; j < N; j++) {
+      var y = y0 + h * i / N, x = x0 + w * j / N, den = false, d = Infinity;
+      for (var m = 0; m < z.length; m++) {
+        var a = z[m], b = z[(m + 1) % z.length];
+        if ((a[0] > y) !== (b[0] > y) && x < (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]) + a[1]) den = !den;
+        var ux = (b[1] - a[1]) * k, uy = b[0] - a[0], px = (x - a[1]) * k, py = y - a[0], l = ux * ux + uy * uy, t = l ? Math.max(0, Math.min(1, (px * ux + py * uy) / l)) : 0;
+        d = Math.min(d, (px - t * ux) * (px - t * ux) + (py - t * uy) * (py - t * uy));
+      }
+      if (den && d > bd) { bd = d; best = [y, x]; }
+    }
+    return best;
+  }
+
+  /* Zonas dibujadas: trozos del contorno de la parcela, cada uno con el identificador de su sector ("" = sin cultivo).
+   * Lista vacia = sin dividir. Un sector puede tener varios trozos o ninguno. */
+  var MAX_ZONAS = 30;
+  function zonas(x, sectores) {
+    if (!Array.isArray(x) || x.length < 2 || x.length > MAX_ZONAS) return [];
+    var l = x.map(function (z) { return { c: z && contorno(z.c), s: z && sectores.some(function (s) { return s.id === z.s; }) ? z.s : "" }; });
+    return l.every(function (z) { return z.c; }) ? l : [];
   }
 
   function dias(n) { var on = REPARTO[n] || REPARTO[3]; return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return on.indexOf(i) >= 0; }); }
@@ -227,7 +289,7 @@
     return x.parcelas.filter(function (p) {
       return p && typeof p.id === "string" && /^[a-z0-9]+$/.test(p.id) && isFinite(p.lat) && isFinite(p.lon) && enEspana(+p.lat, +p.lon) && Array.isArray(p.sectores);
     }).map(function (p) {
-      return { id: p.id, nombre: String(p.nombre || "").slice(0, 40), lat: +p.lat, lon: +p.lon,
+      var q = { id: p.id, nombre: String(p.nombre || "").slice(0, 40), lat: +p.lat, lon: +p.lon,
         sigpac: p.sigpac && /^[\d:]+$/.test(p.sigpac.ref) ? { ref: p.sigpac.ref, ha: +p.sigpac.ha || 0, uso: String(p.sigpac.uso || "").slice(0, 4), contorno: contorno(p.sigpac.contorno) } : null,
         sectores: p.sectores.filter(function (s) {
           return s && propia(PARTIDA, s.cultivo) && propia(Balance.EFICIENCIAS, s.sistema) && Array.isArray(s.dias) && s.dias.length === 7;
@@ -238,9 +300,11 @@
             fase: ["calendario", "inicial", "desarrollo", "media", "final", "fuera"].indexOf(s.fase) >= 0 ? s.fase : "calendario",
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
         }) };
+      q.zonas = q.sigpac && q.sigpac.contorno ? zonas(p.zonas, q.sectores) : [];
+      return q;
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, silueta: silueta,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

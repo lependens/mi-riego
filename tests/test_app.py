@@ -119,10 +119,44 @@ class Calculo(unittest.TestCase):
         # guardar y volver a leer no lo cambia
         self.assertTrue(self.js(f"(x=>JSON.stringify(S.contorno(x))===JSON.stringify(x))(S.contorno({c}))"))
 
-    def test_silueta_sin_deformar(self):
-        # 100 m al norte y 50 m al este: el doble de alta que de ancha, con el norte arriba
-        p = self.js("(k=>S.silueta([[39.6,2.9],[39.6,2.9+k],[39.6009,2.9+k],[39.6009,2.9],[39.6,2.9]],100))(.00045/Math.cos(39.6*Math.PI/180))")
-        self.assertEqual(p, "25.0,100.0 75.0,100.0 75.0,0.0 25.0,0.0 25.0,100.0")
+    # 100 m al norte por 50 m al este, y una parcela en U: dos brazos de 30 m unidos por abajo
+    GEO = ("const K=.0009/Math.cos(39.6*Math.PI/180), pt=(x,y)=>[39.6+y*.000009,2.9+x*K/100], R=[pt(0,0),pt(50,0),pt(50,100),pt(0,100),pt(0,0)],"
+           "U=[pt(0,0),pt(90,0),pt(90,100),pt(60,100),pt(60,30),pt(30,30),pt(30,100),pt(0,100),pt(0,0)], n=z=>Math.round(S.area(z)/50)*50;")
+
+    def geo(self, expr):
+        return self.js(f"(()=>{{{self.GEO}return {expr}}})()")
+
+    def test_dibujo_sin_deformar(self):
+        # el doble de alta que de ancha, con el norte arriba y centrada
+        p = self.geo("S.encaja(R,100,100)(R).map(q=>q.map(v=>Math.round(v)))")
+        self.assertEqual(p, [[25, 100], [75, 100], [75, 0], [25, 0], [25, 100]])
+        self.assertEqual(self.geo("n(R)"), 5000)
+
+    def test_cortar_una_zona(self):
+        self.assertEqual(self.geo("S.cortar(R,pt(-5,40),pt(55,40)).partes.map(n).sort()"), [2000, 3000])
+        # la raya puede quedarse algo corta, pero no a medias, ni fuera, ni en un punto
+        self.assertEqual(self.geo("S.cortar(R,pt(5,40),pt(45,40)).partes.map(n).sort()"), [2000, 3000])
+        for a, b in (("pt(5,40)", "pt(20,40)"), ("pt(60,0)", "pt(60,100)"), ("pt(9,9)", "pt(9,9)"), ("pt(-5,.05)", "pt(55,.05)")):
+            self.assertIsNone(self.geo(f"S.cortar(R,{a},{b})"), (a, b))
+
+    def test_cortar_con_entrantes(self):
+        # U de 6900 m2: solo se parte el brazo por el que pasa el dedo, y no se pierde superficie
+        self.assertEqual(self.geo("S.cortar(U,pt(-5,60),pt(35,60)).partes.map(n).sort((a,b)=>a-b)"), [1200, 5700])
+        self.assertEqual(self.geo("S.cortar(U,pt(55,60),pt(95,60)).partes.map(n).sort((a,b)=>a-b)"), [1200, 5700])
+        # el nombre cae dentro de la zona, no en el hueco
+        self.assertTrue(self.geo("(q=>{const x=(q[1]-2.9)/K*100,y=(q[0]-39.6)/.000009;return y<30||x<30||x>60})(S.interior(U))"))
+
+    def test_zonas_guardadas(self):
+        def zonas(z, contorno="R"):
+            return self.geo(f"S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sigpac:{{ref:'7:1',ha:.5,contorno:{contorno}}},sectores:[Object.assign({{id:'s7'}},s)],zonas:{z}}}]}})[0].zonas.map(x=>[x.s,n(x.c)])")
+        dos = "S.cortar(R,pt(-5,40),pt(55,40)).partes.map((c,i)=>({c,s:['s7','borrado'][i]}))"
+        self.assertEqual({k for k, _ in zonas(dos)}, {"s7", ""})          # el sector borrado deja su zona sin cultivo
+        self.assertEqual(sorted(v for _, v in zonas(dos)), [2000, 3000])
+        # parcelas anteriores, zonas rotas o sin contorno: sin dividir
+        for z, c in (("undefined", "R"), ("[{c:R,s:'s7'}]", "R"), ("[{c:'x',s:'s7'},null]", "R"), (dos, "null")):
+            self.assertEqual(zonas(z, c), [], z)
+        # un cultivo nuevo se guarda sin caudal: la app no da horas hasta saber como se riega
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('citricos'),{q:0})).estado"), "sin_caudal")
 
     def test_kc_igual_que_los_datos_semanales(self):
         # el calendario de la app reproduce el Kc que Capitulo-2 publica con los datos de la semana

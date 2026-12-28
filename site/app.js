@@ -116,6 +116,7 @@
     if (m[0] === "nueva") return { v: m[1] === "riego" ? "sector" : "parcela", nueva: true };
     var p = m[0] === "p" && parcelas.filter(function (x) { return x.id === m[1]; })[0];
     if (!p) return { v: "casa" };
+    if (m[2] === "zonas" && contornoDe(p)) return { v: "zonas", p: p };
     if (m[2] === "editar") return { v: "parcela", p: p };
     if (m[2] === "regado" && p.sectores[+m[3] || 0]) return { v: "formApunte", tipo: "riego", p: p, i: +m[3] || 0 };
     if (m[2] === "sector") return { v: "sector", p: p, i: m[3] === "nuevo" ? p.sectores.length : +m[3] || 0 };
@@ -127,7 +128,7 @@
     var r = ruta(), clave = location.hash, cambia = clave !== rutaAnt;
     var foco = !cambia && document.activeElement && document.activeElement.getAttribute("data-k");
     if (cambia) armado = null;
-    if (r.v !== "parcela" && r.v !== "sector") borrador = null;      // cambios sin guardar: no reaparecen al volver
+    if (r.v !== "parcela" && r.v !== "sector" && r.v !== "zonas") borrador = null;      // cambios sin guardar: no reaparecen al volver
     if (r.v === "sector" && r.nueva && (!borrador || !borrador.parcela)) return ir("#/nueva", true);
     if (mapa) { mapa.remove(); mapa = null; }
     document.documentElement.lang = lang;
@@ -135,7 +136,7 @@
     if (cambia) aviso = "";
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
-    ({ casa: casa, ver: ver, parcela: formParcela, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
+    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
     pintarPie(r); pintarBarra(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
     if (cambia && rutaAnt !== null) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
@@ -156,11 +157,29 @@
     }).join("");
   }
 
-  // Silueta de la parcela y superficie segun SIGPAC. Se dibuja con lo guardado: sin mapa ni internet
-  function silueta(p, lado) {
-    var c = p.sigpac && p.sigpac.contorno;
-    return c ? '<svg class="silueta" aria-hidden="true" width="' + lado + '" height="' + lado + '" viewBox="-3 -3 ' + (lado + 6) + " " + (lado + 6) + '"><polygon points="' + S.silueta(c, lado) + '"/></svg>' : "";
+  // Dibujo de la parcela con sus zonas, con lo guardado: sin mapa ni internet. Con `sel`, cada zona lleva su nombre y abre su sector
+  function contornoDe(p) { return p.sigpac && p.sigpac.contorno; }
+  function zonasDe(p) { return p.zonas || []; }
+  function dibujo(p, an, al, sel) {
+    var c = contornoDe(p); if (!c) return "";
+    var f = S.encaja(c, an - 8, al - 8), con = sel !== undefined;
+    function pol(z, k) { return '<polygon class="' + k + '" points="' + f(z).map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ") + '"/>'; }
+    var l = zonasDe(p).map(function (z) {
+      var i = indiceDe(p, z.s), g = pol(z.c, i < 0 ? "libre" : con && i === sel ? "zona sel" : "zona");
+      if (!con) return g;
+      var n = i < 0 ? t("z_libre") : nombreSector(p, i), m = f([S.interior(z.c)])[0], x = f(z.c).map(function (q) { return q[0]; });
+      if (Math.max.apply(null, x) - Math.min.apply(null, x) > n.length * 9) g += '<text class="' + (i === sel ? "sel" : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + 5).toFixed(1) + '">' + n + "</text>";
+      return i < 0 ? g : '<a href="#/p/' + p.id + "/" + i + '" aria-label="' + n + '">' + g + "</a>";
+    });
+    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + (l.length ? l.join("") : pol(c, "zona")) + pol(c, "borde") + "</svg>";
   }
+  function indiceDe(p, id) { return id ? p.sectores.map(function (s) { return s.id; }).indexOf(id) : -1; }
+  function nombreSector(p, i) {
+    var c = p.sectores[i].cultivo, igual = p.sectores.filter(function (z) { return z.cultivo === c; }).length > 1;
+    return T[lang].cultivos[c] + (igual ? " " + (i + 1) : "");
+  }
+  function m2(v) { return v >= 1e4 ? fmt(v / 1e4, 2) + "\u00a0ha" : fmt(v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v), 0) + "\u00a0m²"; }
+  function m2Sector(p, id) { return zonasDe(p).reduce(function (n, z) { return n + (z.s === id ? S.area(z.c) : 0); }, 0); }
   function superficie(p) {
     var ha = p.sigpac ? p.sigpac.ha : 0;
     return !ha ? "" : ha < 0.1 ? fmt(ha * 1e4, 0) + "\u00a0m²" : fmt(ha, 2) + "\u00a0ha";
@@ -181,10 +200,10 @@
     parcelas.forEach(function (p) {
       var rs = p.sectores.map(function (s) { return planDe(p, s); });
       var riega = rs.some(function (r) { return r.estado === "riega"; });
-      h.push('<a class="tarjeta' + (riega ? " riega" : "") + '" href="#/p/' + p.id + '"><span class="cima"><span><span class="nom">' + esc(p.nombre) + "</span>" + (superficie(p) ? "<span>" + superficie(p) + "</span>" : "") + "</span>" + silueta(p, 56) + "</span>");
+      h.push('<a class="tarjeta' + (riega ? " riega" : "") + '" href="#/p/' + p.id + '"><span class="cima"><span><span class="nom">' + esc(p.nombre) + "</span>" + (superficie(p) ? "<span>" + superficie(p) + "</span>" : "") + "</span>" + dibujo(p, 60, 60) + "</span>");
       p.sectores.forEach(function (s, i) {
         var e = rs[i].estado;
-        h.push('<span class="fila"><span>' + T[lang].cultivos[s.cultivo] + '</span><span class="val' + (e === "nada" || e === "hecho" ? " nada" : e === "riega" ? "" : " duda") + '">' + titular(rs[i]) + "</span></span>");
+        h.push('<span class="fila"><span>' + nombreSector(p, i) + '</span><span class="val' + (e === "nada" || e === "hecho" ? " nada" : e === "riega" ? "" : " duda") + '">' + titular(rs[i]) + "</span></span>");
       });
       h.push('<span class="pie"><span>' + proximo(p, rs) + "</span></span></a>");
     });
@@ -200,16 +219,20 @@
     h.push('<div class="heroe">' + volver("#/", t("mis")));
     if (p.sectores.length > 1) {
       h.push('<div class="sectores">' + p.sectores.map(function (q, j) {
-        var igual = p.sectores.filter(function (z) { return z.cultivo === q.cultivo; }).length > 1;
-        return '<button type="button" data-a="ver" data-i="' + j + '" data-k="s' + j + '" aria-pressed="' + (j === i) + '">' + T[lang].cultivos[q.cultivo] + (igual ? " " + (j + 1) : "") + "</button>";
+        return '<button type="button" data-a="ver" data-i="' + j + '" data-k="s' + j + '" aria-pressed="' + (j === i) + '">' + nombreSector(p, j) + "</button>";
       }).join("") + "</div>");
     }
-    h.push('<div class="cima"><h1>' + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + T[lang].cultivos[s.cultivo]) + (ok ? "<br>" + rango(d) : "") + (superficie(p) ? "<br>" + superficie(p) : "") + "</h1>" + (p.sigpac && p.sigpac.contorno ? '<a class="ver-mapa" href="#/p/' + p.id + '/editar">' + silueta(p, 84) + "<span>" + t("ver_mapa") + "</span></a>" : "") + '</div><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + titular(x) + "</p><p>" + cantidad(x, s) + "</p></div>");
+    var mia = m2Sector(p, s.id), sup = mia ? m2(mia) : superficie(p);
+    h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + T[lang].cultivos[s.cultivo]) + (ok ? "<br>" + rango(d) : "") + (sup ? "<br>" + sup : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + titular(x) + "</p><p>" + cantidad(x, s) + "</p></div>");
     h.push(avisosIndice(false));
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
+    if (!S.instalacion(s).lh) h.push('<a class="boton lleno" href="#/p/' + p.id + "/sector/" + i + '">' + t("decir") + "</a>");
+    else if (ok) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
+    h.push('<section class="plano-p"><h2>' + t("tu_parcela") + "</h2>" + (contornoDe(p) ?
+      dibujo(p, 340, 210, i) + '<p class="suave peq">' + [superficie(p), t(zonasDe(p).length ? "z_toca" : "z_invita")].filter(Boolean).join(". ") + '</p><div class="dos"><a class="op" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + '</a><a class="op" href="#/p/' + p.id + '/editar">' + t("ver_mapa") + "</a></div>" :
+      '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>") + "</section>");
     if (x.adulto) h.push('<p class="aviso peq"><strong>' + t("adulto_t") + "</strong> " + t("adulto") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("adulto_ir") + "</a></p>");
-    if (ok) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
     if (x.estado === "riega" || x.estado === "sin_caudal" || x.estado === "hecho") {
       h.push("<section><h2>" + t("dias_t") + '</h2><div class="semana">' + s.dias.map(function (on, j) {
         return '<button type="button" data-a="dia" data-i="' + j + '" data-k="d' + j + '" aria-pressed="' + on + '" aria-label="' + t("dias")[j] + '"><span>' + t("letras")[j] +
@@ -230,7 +253,6 @@
         '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
     h.push('<a class="boton" href="#/p/' + p.id + "/sector/" + i + '">' + t("cambiar") + '</a><a class="boton plano" href="#/p/' + p.id + '/sector/nuevo">' + t("otro") + '</a><a class="boton plano" href="#/p/' + p.id + '/editar">' + t("editar") + "</a>");
-    if (p.sigpac && !p.sigpac.contorno) h.push('<button type="button" class="boton plano" data-a="contorno" data-k="contorno">' + t("sig_contorno") + "</button>");
     app.innerHTML = h.join("");
   }
 
@@ -279,6 +301,16 @@
       .catch(function () { if (caja.isConnected) { caja.hidden = true; lugar(t("mapa_no")); } });
   }
 
+  // Mapa y foto aerea, con su selector; `cual` es la que se ve al abrir
+  function capas(cual) {
+    var L = window.L, bases = {};
+    var osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+    var foto = L.tileLayer("https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
+      { maxZoom: 21, maxNativeZoom: 19, attribution: "PNOA &copy; IGN, CC BY 4.0" });
+    (cual === "foto" ? foto : osm).addTo(mapa);
+    bases[t("callejero")] = osm; bases[t("foto")] = foto;
+    L.control.layers(bases, null, { collapsed: cual === "foto" }).addTo(mapa);
+  }
   var marca = null, contorno = null;
   function hacerMapa(caja) {
     var L = window.L, b = borrador.parcela;
@@ -287,12 +319,7 @@
     if (b.lat !== null) mapa.setView([b.lat, b.lon], 16);
     else if (regiones()) mapa.fitBounds(regiones().reduce(function (l, r) { return l.concat([[r.bbox.sur, r.bbox.oeste], [r.bbox.norte, r.bbox.este]]); }, []));
     else mapa.setView([40, -3.7], 5);
-    var osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
-    var foto = L.tileLayer("https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
-      { maxZoom: 19, attribution: "PNOA &copy; IGN, CC BY 4.0" });
-    osm.addTo(mapa);
-    var bases = {}; bases[t("callejero")] = osm; bases[t("foto")] = foto;
-    L.control.layers(bases, null, { collapsed: false }).addTo(mapa);
+    capas("mapa");
     mapa.on("click", function (e) { situar(e.latlng.lat, e.latlng.lng, null, null, true); });
     if (b.lat !== null) ponerMarca();
     if (b.sigpac && b.sigpac.contorno) ponerContorno(b.sigpac.contorno);
@@ -359,6 +386,83 @@
       }).catch(function () { if (sel.isConnected) lugar(t("sig_error")); });
   }
 
+  // ------------------------------------------------------------ zonas: dividir la parcela con el dedo
+  /* borrador.zonas = [{ c: contorno, v: valor }], con v = "" (sin cultivo), "s:" + sector que ya existe o "n:" + cultivo nuevo.
+   * Nada cambia en la parcela hasta «Guardar». */
+  var capaZ = null;
+  function formZonas(r) {
+    var p = r.p, c = contornoDe(p);
+    if (!borrador || !borrador.zonas || borrador.para !== p) {
+      var z = zonasDe(p);
+      borrador = { para: p, atras: [], modo: "cortar", zonas: z.length ? z.map(function (x) { return { c: x.c, v: x.s ? "s:" + x.s : "" }; }) : [{ c: c, v: "s:" + p.sectores[0].id }] };
+    }
+    app.innerHTML = volver("#/p/" + p.id, p.nombre) + "<h1>" + t("z_dividir") + "</h1><p>" + t("z_ayuda") + '</p><div class="dos" role="group" aria-label="' + t("z_modo") + '">' + ["cortar", "mover"].map(function (k) {
+      return '<button type="button" class="op" data-a="z_modo" data-c="' + k + '" aria-pressed="' + (k === borrador.modo) + '">' + t("z_" + k) + "</button>";
+    }).join("") + '</div><div id="mapa" class="alto" role="application" aria-label="' + t("z_dividir") + '"></div><p id="z_aviso" class="ojo-t" role="status"></p><div id="z_lista"></div>';
+    listaZonas();
+    var caja = $("mapa");
+    cargarLeaflet().then(function () { if (caja.isConnected && !mapa) mapaZonas(caja, c); })
+      .catch(function () { if (caja.isConnected) { caja.hidden = true; $("z_aviso").textContent = t("z_sin_mapa"); } });
+  }
+  function listaZonas() {
+    var b = borrador, p = b.para, l = b.zonas;
+    $("z_lista").innerHTML = "<section><h2>" + t(l.length > 1 ? "z_que" : "z_una") + "</h2>" + (l.length < 2 ? "" : l.map(function (z, i) {
+      function op(v, n) { return '<option value="' + v + '"' + (v === z.v ? " selected" : "") + ">" + n + "</option>"; }
+      return '<label class="campo" for="z_' + i + '">' + t("z_n", { n: i + 1 }) + " · " + m2(S.area(z.c)) + '<select id="z_' + i + '" data-z="' + i + '">' + op("", t("z_libre")) + '<optgroup label="' + t("z_tuyos") + '">' + p.sectores.map(function (s, j) { return op("s:" + s.id, nombreSector(p, j)); }).join("") +
+        '</optgroup><optgroup label="' + t("z_nuevo") + '">' + Object.keys(S.PARTIDA).map(function (c) { return op("n:" + c, T[lang].cultivos[c]); }).join("") + "</optgroup></select></label>";
+    }).join("") + '<p class="suave peq">' + t("z_nota") + "</p>") + "</section>" +
+      '<button type="button" class="boton lleno" data-a="z_ok">' + t("guardar") + "</button>" +
+      (b.atras.length ? '<button type="button" class="boton plano" data-a="z_deshacer">' + t("z_deshacer") + "</button>" : "") +
+      (l.length > 1 ? '<button type="button" class="boton plano rojo" data-a="z_quitar">' + t("z_quitar") + "</button>" : "");
+  }
+  function pintarZonas() {
+    if (!mapa || !capaZ) return;
+    var L = window.L; capaZ.clearLayers();
+    borrador.zonas.forEach(function (z, i) {
+      L.polygon(z.c, { color: "#fff", weight: 2.5, fillColor: z.v ? "#0b5c8a" : "#43585e", fillOpacity: .35, interactive: false }).addTo(capaZ);
+      if (borrador.zonas.length > 1) L.marker(S.interior(z.c), { interactive: false, keyboard: false, icon: L.divIcon({ className: "num-z", html: String(i + 1), iconSize: [28, 28] }) }).addTo(capaZ);
+    });
+  }
+  function modoZonas() {
+    var corta = borrador.modo === "cortar";
+    ["dragging", "touchZoom", "doubleClickZoom", "scrollWheelZoom", "boxZoom"].forEach(function (k) { if (mapa[k]) mapa[k][corta ? "disable" : "enable"](); });
+    mapa.getContainer().style.touchAction = "none";
+    mapa.getContainer().style.cursor = corta ? "crosshair" : "";
+  }
+  function mapaZonas(caja, c) {
+    var L = window.L, de = null, raya = null;
+    mapa = L.map(caja, { zoomSnap: .25, maxZoom: 21 }); mapa.fitBounds(L.latLngBounds(c), { padding: [18, 18], animate: false });
+    capas("foto"); capaZ = L.layerGroup().addTo(mapa);
+    pintarZonas(); modoZonas();
+    function fin() { if (raya) raya.remove(); raya = null; de = null; }
+    caja.addEventListener("pointerdown", function (e) {
+      if (!borrador || borrador.modo !== "cortar" || e.target.closest(".leaflet-control")) return;
+      if (de) return fin();                                   // segundo dedo: no es un corte
+      e.preventDefault(); try { caja.setPointerCapture(e.pointerId); } catch (x) { /* sin captura tambien vale */ }
+      $("z_aviso").textContent = "";
+      de = mapa.mouseEventToLatLng(e); raya = L.polyline([de, de], { color: "#ffd34d", weight: 4, dashArray: "8 7", interactive: false }).addTo(mapa);
+    });
+    caja.addEventListener("pointermove", function (e) { if (de) raya.setLatLngs([de, mapa.mouseEventToLatLng(e)]); });
+    caja.addEventListener("pointerup", function (e) {
+      if (!de) return;
+      var a = [de.lat, de.lng], h = mapa.mouseEventToLatLng(e); fin();
+      cortarZona(a, [h.lat, h.lng]);
+    });
+    caja.addEventListener("pointercancel", fin);
+  }
+  function cortarZona(a, h) {
+    var b = borrador, mejor = null, k = -1;
+    b.zonas.forEach(function (z, i) { var x = S.cortar(z.c, a, h); if (x && (!mejor || x.largo > mejor.largo)) { mejor = x; k = i; } });
+    if (!mejor) { $("z_aviso").textContent = t("z_mal"); return; }
+    if (b.zonas.length >= S.MAX_ZONAS) { $("z_aviso").textContent = t("z_max"); return; }
+    var usados = b.zonas.map(function (z) { return z.v; });
+    var libre = b.para.sectores.filter(function (s) { return usados.indexOf("s:" + s.id) < 0; })[0];
+    var l = mejor.partes.sort(function (x, y) { return S.area(y) - S.area(x); });   // la mayor sigue con lo que habia
+    b.atras.push(b.zonas);
+    b.zonas = b.zonas.slice(0, k).concat([{ c: l[0], v: b.zonas[k].v }, { c: l[1], v: libre ? "s:" + libre.id : "" }], b.zonas.slice(k + 1));
+    pintarZonas(); listaZonas();
+  }
+
   // ------------------------------------------------------------ instalacion
   function pasoHTML(id, et, v, d, max) {
     return '<div class="paso"><label for="f_' + id + '">' + et + '</label><span><button type="button" data-a="paso" data-f="' + id + '" data-d="-' + d + '" aria-label="' + t("menos") + ": " + et + '">−</button><input id="f_' + id + '" data-f="' + id +
@@ -384,7 +488,7 @@
       h.push(pasoHTML("q", t(as ? "f_q_as" : "f_q"), s.q, as ? 50 : .5, 20000));
     }
     h.push(pasoHTML("n", t("f_n"), s.dias.filter(Boolean).length || 3, 1, 7) + "</div>");
-    if (r.nueva || otro) h.push('<p class="suave peq">' + t("partida") + "</p>");
+    if (r.nueva || otro || !s.q) h.push('<p class="suave peq">' + t(s.q ? "partida" : "partida_q") + "</p>");
     if (C.ARBOLES[s.cultivo]) h.push("<section><h2>" + t("copa") + '</h2><p class="suave peq">' + t("copa_ay") + '</p><div class="dos" role="group" aria-label="' + t("copa") + '">' + C.COPAS.map(function (k) {
       return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k) + '">' + t("copa_" + k) + "</button>";
     }).join("") + "</div>" + (s.copa ? "" : '<p class="peq suave">' + t("copa_no") + "</p>") + "</section>");
@@ -500,14 +604,14 @@
       var la = parseFloat($("lat").value.replace(",", ".")), lo = parseFloat($("lon").value.replace(",", "."));
       if (isFinite(la) && isFinite(lo)) situar(la, lo); else lugar(t("fuera_zona"));
     },
-    // Parcelas guardadas antes de que la app recordara el contorno: se pide por su codigo, solo si el usuario pulsa
+    // Parcelas sin contorno guardado: se pide por su codigo SIGPAC o, si se situo a mano, por su punto. Solo si el usuario pulsa
     contorno: function () {
-      var p = ruta().p, clave = location.hash, ref = p.sigpac.ref;
+      var p = ruta().p, clave = location.hash, ref = p.sigpac ? p.sigpac.ref : "";
       aviso = t("sig_buscando"); pintar();
-      pedirRecinto("recinfo/" + ref.split(":").join("/")).then(function (r) {
-        if (!r || r.sigpac.ref !== ref || !r.sigpac.contorno) return t("sig_nada_c");
+      pedirRecinto(ref ? "recinfo/" + ref.split(":").join("/") : "recinfobypoint/4326/" + p.lon.toFixed(5) + "/" + p.lat.toFixed(5)).then(function (r) {
+        if (!r || (ref && r.sigpac.ref !== ref) || !r.sigpac.contorno) return t("sig_nada_c");
         var q = parcelas.filter(function (x) { return x.id === p.id; })[0];
-        if (!q || !q.sigpac || q.sigpac.ref !== ref) return "";
+        if (!q || (q.sigpac ? q.sigpac.ref : "") !== ref || q.lat !== p.lat || q.lon !== p.lon) return "";
         q.sigpac = r.sigpac;
         return guardar() ? t("sig_contorno_ok") : t("no_guarda");
       }).catch(function () { return t("sig_error_c"); }).then(function (x) { if (location.hash === clave) { aviso = x; pintar(); } });
@@ -548,7 +652,11 @@
       if (b.lat === null) { $("falta").textContent = t("falta_punto"); return; }
       b.nombre = $("nombre").value.trim() || t("nombre_ej");
       if (borrador.nueva) { ir("#/nueva/riego"); return; }
-      parcelas = parcelas.map(function (p) { return p.id === b.id ? b : p; });
+      parcelas = parcelas.map(function (p) {
+        if (p.id !== b.id) return p;
+        if (JSON.stringify(contornoDe(p)) !== JSON.stringify(contornoDe(b))) b.zonas = [];     // otro recinto: las zonas dibujadas ya no valen
+        return b;
+      });
       guardar(); borrador = null; ir("#/p/" + b.id);
     },
     sector_ok: function () {
@@ -558,6 +666,26 @@
       p.sectores[b.i || 0] = b.sector;
       if (b.nueva) parcelas.push(p);
       var i = b.i || 0; guardar(); borrador = null; ir("#/p/" + p.id + "/" + i, true);
+    },
+    z_modo: function (e) {
+      borrador.modo = e.getAttribute("data-c");
+      app.querySelectorAll("[data-a=z_modo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === e)); });
+      if (mapa) modoZonas();
+    },
+    z_deshacer: function () { borrador.zonas = borrador.atras.pop(); pintarZonas(); listaZonas(); },
+    z_quitar: function () { var b = borrador; b.atras.push(b.zonas); b.zonas = [{ c: contornoDe(b.para), v: "s:" + b.para.sectores[0].id }]; pintarZonas(); listaZonas(); },
+    z_ok: function () {
+      var b = borrador, p = b.para, nuevos = 0;
+      p.zonas = b.zonas.length < 2 ? [] : b.zonas.map(function (z) {
+        if (z.v.slice(0, 2) !== "n:") return { c: z.c, s: z.v.slice(2) };
+        // sector nuevo sin caudal: hasta que se diga como se riega, la app no da horas
+        var id; do { id = nuevoId(); } while (indiceDe(p, id) >= 0);
+        p.sectores.push(Object.assign(S.sectorNuevo(z.v.slice(2)), { id: id, q: 0, sup: Math.round(S.area(z.c)) })); nuevos++;
+        return { c: z.c, s: id };
+      });
+      var ok = guardar(), i = nuevos ? p.sectores.length - nuevos : 0;
+      borrador = null; ir("#/p/" + p.id + "/" + i, true);
+      aviso = t(!ok ? "no_guarda" : nuevos ? "z_ok_nuevo" : "z_ok"); pintar();
     },
     borrar: function (e) {
       if (armado !== "borrar") { armado = "borrar"; e.textContent = t("borrar_si"); e.classList.add("seguro"); return; }
@@ -598,7 +726,8 @@
     instalar: function () { if (instalar) { instalar.prompt(); instalar = null; pintar(); } },
     quitar: function (e) {
       if (armado !== "quitar") { armado = "quitar"; e.textContent = t("quitar_si"); e.classList.add("seguro"); return; }
-      var p = borrador.para; p.sectores.splice(borrador.i, 1); guardar(); borrador = null; ir("#/p/" + p.id, true);
+      var p = borrador.para, fuera = p.sectores.splice(borrador.i, 1)[0];
+      zonasDe(p).forEach(function (z) { if (z.s === fuera.id) z.s = ""; }); guardar(); borrador = null; ir("#/p/" + p.id, true);
     }
   };
   document.addEventListener("click", function (ev) {
@@ -611,6 +740,7 @@
     else if (e.id === "s_prov") municipios(e.value);
     else if (e.id === "filtro") { filtro = e.value; pintar(); }
     else if (e.id === "restaura") { if (e.files[0]) restaurar(e.files[0]); }
+    else if (e.getAttribute("data-z")) { borrador.zonas = borrador.zonas.map(function (z, i) { return i === +e.getAttribute("data-z") ? { c: z.c, v: e.value } : z; }); pintarZonas(); }
     else if (e.getAttribute("data-f")) leerCampo(e);
   });
 
