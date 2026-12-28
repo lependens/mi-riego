@@ -296,6 +296,32 @@ class Calculo(unittest.TestCase):
         self.assertEqual(x("Q.ultimo(a,'x','s0').id"), "b")        # ni notas, ni otro sector, ni otra parcela
         self.assertIsNone(x("Q.ultimo(a,'x','s9')"))
 
+    def test_lluvia_medida(self):
+        def plan(lluvia, campos="r.estado,r.neta,r.lluviaPropia", datos="", sector="s"):
+            return self.js(f"(()=>{{{datos}const r=S.plan(d,R,p,{sector},{{hoy:2,mm:[0,0,0,0,0,0,0],lluvia:{lluvia}}});return [{campos}]}})()")
+        self.assertEqual(plan("{}"), ["riega", 18, False])                        # sin medir, igual que siempre: 21 - 3
+        self.assertEqual(plan("{'2027-06-14':10}"), ["riega", 11, True])          # el lunes cayeron 10 y no 3
+        self.assertEqual(plan("{'2027-06-14':0}"), ["riega", 21, True])           # alli no llovio
+        self.assertEqual(plan("{'2027-06-16':8}"), ["riega", 10, True])           # la de hoy cuenta aunque el dato aun no este
+        self.assertEqual(plan("{'2027-06-13':31}"), ["riega", 8, True])           # la semana pasada: 31 - 21 = 10 quedan en el suelo
+        self.assertEqual(plan("{'2027-05-01':50}"), ["riega", 18, False])         # otra fecha no cuenta
+        self.assertEqual(plan("{'2027-06-14':1}")[1], 21)                         # menos del 20 % de la ET0: se evapora, como en los datos
+        # un dia sin dato no da cantidad, salvo que se haya medido
+        self.assertEqual(plan("{}", "r.estado", "d.puntos[0].lluvia_semana=[3,null,null,null,null,null,null];"), ["sin_lluvia"])
+        self.assertEqual(plan("{'2027-06-15':0}", "r.estado,r.neta", "d.puntos[0].lluvia_semana=[3,null,null,null,null,null,null];"), ["riega", 18])
+        # en un cultivo recien sembrado sigue el limite de lo que alcanza la raiz
+        self.assertGreater(plan("{'2027-06-14':200}", "r.neta", sector="Object.assign(S.sectorNuevo('lechuga'),{inicio:'2027-06-10'})")[0], 10)
+        # los datos no se tocan
+        self.assertEqual(self.js("(S.plan(d,R,p,s,{hoy:2,mm:r(0),lluvia:{'2027-06-14':10}}),S.lluviaDatos(d,R,p))")["2027-06-14"], 3)
+        self.assertEqual(self.js("(()=>{const x=S.lluviaDatos(d,R,p);return [Object.keys(x).length,x['2027-06-13'],x['2027-06-16']]})()"), [14, 0, None])
+
+    def test_lluvia_en_el_cuaderno(self):
+        A = "const a=Q.limpiar({apuntes:[{id:'a1',tipo:'lluvia',fecha:'2027-06-14',p:'x',parcela:'X',mm:12.5},{id:'a2',tipo:'lluvia',fecha:'2027-06-15',p:'x',mm:0},{id:'a3',tipo:'lluvia',fecha:'2027-06-15',p:'y',mm:9}]});"
+        x = lambda e: self.js(f"(()=>{{{A}return {e}}})()")
+        self.assertEqual(x("Q.lluvias(a,'x')"), {"2027-06-14": 12.5, "2027-06-15": 0})
+        self.assertEqual(x("[Q.semana(a,'x','',d.dias_semana),Q.anual(a,'x','2027',()=>1)]"), [[0] * 7, []])       # no cuenta como riego
+        self.assertIn("2027-06-14;Lluvia;X;;;;12,5;;", x("Q.csv(a,['c'],{tipos:{lluvia:'Lluvia'},cultivos:{}})"))
+
     def test_agua_del_anio(self):
         A = ("const a=[['s0','2027-01-01',10],['s0','2027-12-31',5],['s0','2026-12-31',99],['s1','2027-06-01',20]].map((v,i)=>({id:'a'+i,tipo:'riego',p:'x',s:v[0],fecha:v[1],mm:v[2]}))"
              ".concat([{id:'n',tipo:'nota',p:'x',s:'s0',fecha:'2027-06-01',mm:0},{id:'o',tipo:'riego',p:'y',s:'s0',fecha:'2027-06-01',mm:7}]);")

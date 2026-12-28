@@ -102,6 +102,13 @@ section { display: flex; flex-direction: column; gap: .65rem; margin-top: .5rem;
 .aguas { list-style: none; margin: 0; padding: 0; }
 .aguas li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; padding: .5rem 0; border-top: 1px solid var(--linea); }
 .aguas li span + span { margin-left: auto; }
+.dias-ll { display: flex; flex-direction: column; }
+.fila-ll { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 64px; border-top: 1px solid var(--linea); }
+.fila-ll > span:first-child { display: flex; flex-direction: column; }
+.fila-ll strong::first-letter { text-transform: uppercase; }
+.fila-ll strong { display: block; }
+.mide { flex: none; }
+.mide input { width: 5rem; min-height: 48px; border: 2px solid #8197a0; border-radius: 10px; padding: 0 .6rem; background: #fff; font-size: 1.05rem; text-align: right; }
 .sello { display: flex; gap: .75rem; align-items: flex-start; border-radius: 12px; padding: .9rem; background: #eef6ee; }
 .sello svg { flex: none; }
 .sello.ojo { background: #fff3d6; }
