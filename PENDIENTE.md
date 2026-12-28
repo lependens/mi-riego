@@ -18,7 +18,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Revisión de un agrónomo antes de un piloto: raíces, copa, cultivos añadidos y marcos de partida.
 
 ## Funciones
-- [x] Guardar y mostrar el contorno y la superficie de SIGPAC (28-12, PR #4).
+- [x] Guardar y mostrar el contorno y la superficie de SIGPAC (28-12, PR #5).
 - [ ] Parcela visual, siguientes pasos: colores según toque regar, zonas de cultivo dibujadas y agrupar parcelas en una finca.
 - [ ] Contador de agua del año.
 - [ ] Revisión de goteros: caudal real y uniformidad.
