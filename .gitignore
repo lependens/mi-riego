@@ -1,0 +1,5 @@
+__pycache__/
+# Copias de seguridad de la app y cuadernos exportados: son datos de usuarios
+mis-parcelas-*.json
+cuaderno-riego-*.csv
+.env

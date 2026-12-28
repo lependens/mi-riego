@@ -1,0 +1,21 @@
+Mi riego
+Copyright 2026 Josep Maria Iglesias Franco
+
+Este programa es software libre: AGPL, versión 3 (fichero LICENSE).
+
+Parte de Capitulo-2 (https://github.com/lependens/Capitulo-2), con licencia
+Apache 2.0 (LICENCIAS/Apache-2.0.txt). Copiado el 28-12-2026 del commit 720d62d:
+
+- site/balance.js: sin cambios (prototipo_web/site/balance.js).
+- site/app.js, app.css, index.html, sectores.js, sw.js: modificados; cambian las
+  rutas, el origen de los datos y el nombre de la copia sin cobertura
+  (prototipo_web/site/app/).
+- site/cultivos.js, cuaderno.js, textos.js, app.webmanifest e iconos: sin cambios
+  al copiarlos (prototipo_web/site/app/).
+- tests/test_app.py: modificado (tests/test_prototipo_web_parcelas.py).
+- tests/muestra/: extracto de los datos publicados y del estudio 05.
+
+Tipografía Archivo (Omnibus-Type): SIL OFL 1.1 (site/fuentes/ARCHIVO-OFL.txt).
+
+Datos de tests/muestra/: SiAR (Ministerio de Agricultura, Pesca y Alimentación)
+y Open-Meteo.com (CC BY 4.0), elaborados en Capitulo-2.
