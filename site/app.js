@@ -258,6 +258,34 @@
       "<a " + k + ' href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + n + "</a>";
   }
 
+  // ------------------------------------------------------------ el agua del suelo, dia a dia
+  function frase(x, j, hoy, d) {
+    return "<strong>" + (j === hoy ? t("llu_hoy") : t("dias")[j].charAt(0).toUpperCase() + t("dias")[j].slice(1)) + " " + fecha(d.dias_semana[j]) + "</strong>. " +
+      [t("su_gasta", { mm: fmt(x.gasta, 1) }), x.lluvia ? t("su_llueve", { mm: fmt(x.lluvia, 1) }) : "", x.riego ? t("su_riegas", { mm: fmt(x.riego, 1) }) : ""].filter(Boolean).join(", ") + ". " + t(x.queda < -.05 ? "su_faltan" : "su_quedan", { mm: fmt(Math.abs(x.queda), 1) });
+  }
+  // Columnas: arriba lo que entra, abajo lo que gasta. Linea: lo que queda, a trazos desde hoy porque es prevision. Tocar un dia da sus numeros
+  function sueloHTML(x, hoy, d) {
+    var l = x.diario, W = 336, H = 170, M = 28, an = (W - M) / 7, sup = Math.max(x.sobrante, 1), inf = -1;
+    l.forEach(function (q) { sup = Math.max(sup, q.lluvia + q.riego, q.queda); inf = Math.min(inf, -q.gasta, q.queda); });
+    var paso = [1, 2, 5, 10, 20, 50, 100, 200, 500].filter(function (v) { return (sup - inf) / v <= 5; })[0] || 1000, k = (H - 16) / (sup - inf), g = "", c = "";
+    function y(v) { return 8 + (sup - v) * k; }
+    function col(j, a, b, cl) {                              // columna de a hasta b, con la punta redondeada en b
+      var X = M + (j + .5) * an - 9, h = Math.abs(a - b) * k, r = Math.min(4, h), s = b > a ? 1 : -1, Y = y(b);
+      return h < .5 ? "" : '<path class="' + cl + '" d="M' + X + "," + y(a).toFixed(1) + "V" + (Y + s * r).toFixed(1) + "q0," + -s * r + " " + r + "," + -s * r + "h" + (18 - 2 * r) + "q" + r + ",0 " + r + "," + s * r + "V" + y(a).toFixed(1) + 'z"/>';
+    }
+    for (var v = Math.ceil(inf / paso) * paso; v <= sup; v += paso) g += '<path class="' + (v ? "reja" : "cero") + '" d="M' + M + "," + y(v).toFixed(1) + "H" + W + '"/><text x="' + (M - 5) + '" y="' + (y(v) + 4).toFixed(1) + '">' + (v < 0 ? "−" : "") + Math.abs(v) + "</text>";
+    var pts = [[M, x.sobrante]].concat(l.map(function (q, j) {
+      c += col(j, 0, -q.gasta, "c-gasta") + col(j, 0, q.lluvia, "c-lluvia") + col(j, q.lluvia + (q.lluvia && q.riego ? 2 / k : 0), q.lluvia + q.riego, "c-riego");
+      return [M + (j + .5) * an, q.queda];
+    })).map(function (q) { return q[0].toFixed(1) + "," + y(q[1]).toFixed(1); });
+    var fin = l[6].queda;
+    return "<section><h2>" + t("su_t") + '</h2><p class="suave peq">' + t("su_que") + '</p><div class="suelo"><svg aria-hidden="true" viewBox="0 0 ' + W + " " + H + '">' + g + c +
+      '<polyline class="nivel" points="' + pts.slice(0, hoy + 1).join(" ") + '"/><polyline class="nivel previsto" points="' + pts.slice(hoy).join(" ") + '"/><circle cx="' + pts[7].split(",")[0] + '" cy="' + pts[7].split(",")[1] + '" r="4.5"/></svg><div>' + l.map(function (q, j) {
+        return '<button type="button" data-a="suelo" data-i="' + j + '" data-k="su' + j + '" aria-pressed="' + (j === hoy) + '" aria-label="' + frase(q, j, hoy, d).replace(/<[^>]+>/g, "") + '">' + t("letras")[j] + "</button>";
+      }).join("") + '</div></div><ul class="leyenda"><li><i class="c-gasta"></i>' + t("su_l_gasta") + '</li><li><i class="c-lluvia"></i>' + t("t_lluvia") + '</li><li><i class="c-riego"></i>' + t("t_riego") + '</li><li><i class="raya"></i>' + t("su_l_queda") + '</li></ul><p id="suelo_dia" aria-live="polite">' + frase(l[hoy], hoy, hoy, d) + "</p><p>" +
+      (fin < -.05 ? t("su_fin", { mm: fmt(-fin, 1) }) : t("su_fin_ok")) + '</p><p class="suave peq">' + t("su_nota") + "</p></section>";
+  }
+
   // ------------------------------------------------------------ lluvia medida en la parcela
   // Un campo por dia, de ayer hacia atras y con hoy primero. Vacio = vale la de los datos
   function formLluvia(r) {
@@ -332,6 +360,7 @@
       h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra("llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") +
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
     }
+    if (x.diario) h.push(sueloHTML(x, diaHoy(d), d));
     if (ok && x.punto) h.push('<a class="boton" href="#/p/' + p.id + '/lluvia">' + t(x.lluviaPropia ? "llu_ver" : "llu_ir") + "</a>");
     h.push(aguaHTML(p));
     if (x.punto) {
@@ -831,6 +860,11 @@
       apuntes = apuntes.concat([a]); recien = a.id;
       aviso = guardarApuntes() ? t("apuntado_hoy", { c: nombreSector(p, i), p: p.nombre, h: horas(a.min) }) : t("no_guarda");
       pintar(); window.scrollTo(0, 0);
+    },
+    suelo: function (e) {
+      var r = ruta(), j = +e.getAttribute("data-i"), d = datos[regionDe(r.p).id], x = planDe(r.p, r.p.sectores[r.i]); if (!x.diario) return;
+      app.querySelectorAll("[data-a=suelo]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === e)); });
+      $("suelo_dia").innerHTML = frase(x.diario[j], j, diaHoy(d), d);
     },
     lluvia_ok: function () {
       var p = ruta().p, mia = Q.lluvias(apuntes, p.id), mal = false, quita = {}, pon = [];

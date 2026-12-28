@@ -315,6 +315,21 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("(S.plan(d,R,p,s,{hoy:2,mm:r(0),lluvia:{'2027-06-14':10}}),S.lluviaDatos(d,R,p))")["2027-06-14"], 3)
         self.assertEqual(self.js("(()=>{const x=S.lluviaDatos(d,R,p);return [Object.keys(x).length,x['2027-06-13'],x['2027-06-16']]})()"), [14, 0, None])
 
+    def test_agua_del_suelo_dia_a_dia(self):
+        def x(e, mm="r(0)", sector="s", datos=""):
+            return self.js(f"(()=>{{{datos}const r=S.plan(d,R,p,{sector},{{hoy:2,mm:{mm},lluvia:{{}}}});return {e}}})()".replace("const r=S", "const z=S").replace("return r.", "return z."))
+        # gasta 3 al dia; el lunes llueven 3; sin riego, el domingo faltan los 18 que pide la app
+        self.assertEqual(x("r.diario.map(q=>[q.gasta,q.lluvia,q.riego,q.queda])")[:3], [[3, 3, 0, 0], [3, 0, 0, -3], [3, 0, 0, -6]])
+        self.assertEqual(x("r.diario[6].queda"), -18)
+        # 10 mm regados al 90 % son 9 netos: faltan 9, que son los 10 brutos que da la app
+        self.assertAlmostEqual(x("r.diario[6].queda", "[0,10,0,0,0,0,0]"), -9)
+        self.assertAlmostEqual(x("r.falta", "[0,10,0,0,0,0,0]"), 10)
+        # siempre cuadra con la dosis, tambien con lluvia de sobra, en anuales y con otra eficiencia
+        for sector in ("s", "Object.assign(S.sectorNuevo('lechuga'),{inicio:'2027-06-10'})", "Object.assign({},S.sectorNuevo('olivo'),{ef:70})"):
+            for datos in ("", "d.puntos[0].lluvia_semana=[40,0,null,null,null,null,null];", "d.puntos[0].lluvia_pasada=r(20);"):
+                neta, queda = x("r.neta", sector=sector, datos=datos), x("r.diario[6].queda", sector=sector, datos=datos)
+                self.assertAlmostEqual(neta, max(0, -queda), msg=sector + datos)
+
     def test_lluvia_en_el_cuaderno(self):
         A = "const a=Q.limpiar({apuntes:[{id:'a1',tipo:'lluvia',fecha:'2027-06-14',p:'x',parcela:'X',mm:12.5},{id:'a2',tipo:'lluvia',fecha:'2027-06-15',p:'x',mm:0},{id:'a3',tipo:'lluvia',fecha:'2027-06-15',p:'y',mm:9}]});"
         x = lambda e: self.js(f"(()=>{{{A}return {e}}})()")
