@@ -27,27 +27,15 @@ button { cursor: pointer; }
 .cima { display: flex; justify-content: space-between; align-items: center; gap: .9rem; }
 .tarjeta .cima > span { display: flex; flex-direction: column; min-width: 0; }
 .silueta { flex: none; }
-.silueta polygon { stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
-.silueta .libre { fill: #cfdadd; }
-.silueta .borde { fill: none; stroke: var(--tinta); stroke-width: 2; pointer-events: none; }
-.silueta .elegida { fill: none; stroke: var(--tinta); stroke-width: 4.5; pointer-events: none; }
-.riega .silueta { background: #fff; border-radius: 10px; }
-.e-toca { fill: var(--agua); background: var(--agua); }
-.e-dia { fill: var(--verde); background: var(--verde); }
-.e-falta { fill: #a34e00; background: #a34e00; }
-.e-sin { fill: #5b6d73; background: #5b6d73; }
+.silueta polygon { stroke: var(--agua); stroke-width: 1.5; stroke-linejoin: round; fill: var(--agua-c); }
+.silueta .libre { fill: #dbe2e4; }
+.silueta .borde { fill: none; stroke-width: 2.5; pointer-events: none; }
+.riega .silueta polygon { stroke: #fff; fill: #ffffff33; }
+.riega .silueta .libre, .riega .silueta .borde { fill: none; }
 .grande-z { display: block; width: 100%; height: auto; }
-.grande-z text { font-size: 14px; font-weight: 700; text-anchor: middle; fill: #fff; pointer-events: none; paint-order: stroke; stroke-width: 3px; stroke-linejoin: round; }
-.grande-z text:not([class^=t-]) { fill: var(--tinta); stroke: #cfdadd; }
-.grande-z tspan { font-weight: 500; }
-.t-toca { stroke: var(--agua); }
-.t-dia { stroke: var(--verde); }
-.t-falta { stroke: #a34e00; }
-.t-sin { stroke: #5b6d73; }
-.estados { list-style: none; margin: 0; padding: 0; }
-.estados a { display: flex; align-items: center; gap: .7rem; min-height: 56px; padding: .4rem 0; border-top: 1px solid var(--linea); color: inherit; text-decoration: none; }
-.estados a[aria-current] strong { text-decoration: underline; text-underline-offset: 3px; }
-.estados i { flex: none; width: 18px; height: 18px; border-radius: 5px; }
+.grande-z .sel { fill: var(--agua); }
+.grande-z text { font-size: 14px; font-weight: 700; text-anchor: middle; fill: var(--tinta); pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+.grande-z text.sel { fill: #fff; stroke: var(--agua); }
 .plano-p { background: var(--fondo); border-radius: 14px; padding: 1rem; }
 #mapa.alto { user-select: none; -webkit-user-select: none; height: min(56vh, 420px); }
 .num-z { line-height: 28px; text-align: center; border-radius: 14px; background: #fff; color: var(--tinta); font-weight: 750; font-size: 1rem; }

@@ -70,21 +70,10 @@
     if (!regiones()) return indice ? "error" : "cargando";
     var r = regionDe(p); return S.sinDatos(r, r && datos[r.id], hoyMadrid());
   }
-  function hechoDe(p, s) {
-    var d = datos[regionDe(p).id];
-    return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0] };
-  }
-  // Color y texto de un sector hoy
-  function situacion(p, s) {
-    var r = planDe(p, s), h = sinDatos(p) ? null : hechoDe(p, s), x = S.situacion(r, s, h);
-    x.txt = x.k === "toca" ? t("hoy") : x.prox !== undefined ? (x.prox === h.hoy + 1 ? t("manana") : t("proximo", { d: t("dias")[x.prox] })) :
-      r.estado === "riega" ? t("ya") : x.k === "falta" && r.estado !== "sin_fecha" ? t("sin_caudal") : titular(r);
-    return x;
-  }
   function planDe(p, s) {
     var no = sinDatos(p); if (no) return { estado: no };
     var r = regionDe(p), d = datos[r.id];
-    return S.plan(d, r, p, s, hechoDe(p, s));
+    return S.plan(d, r, p, s, { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0] });
   }
   function horas(m) {
     var h = Math.floor(m / 60), r = m % 60;
@@ -168,38 +157,27 @@
     }).join("");
   }
 
-  // Dibujo de la parcela con sus zonas, con lo guardado: sin mapa ni internet. El color dice como esta cada una hoy.
-  // Con `sel`, cada zona lleva su nombre y su estado escritos, y abre su sector
+  // Dibujo de la parcela con sus zonas, con lo guardado: sin mapa ni internet. Con `sel`, cada zona lleva su nombre y abre su sector
   function contornoDe(p) { return p.sigpac && p.sigpac.contorno; }
   function zonasDe(p) { return p.zonas || []; }
   function dibujo(p, an, al, sel) {
     var c = contornoDe(p); if (!c) return "";
     var f = S.encaja(c, an - 8, al - 8), con = sel !== undefined;
     function pol(z, k) { return '<polygon class="' + k + '" points="' + f(z).map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ") + '"/>'; }
-    var nombres = "", marco = "";                            // encima de todas las zonas: si no, la vecina los tapa
-    // con un solo sector y sin dividir, la parcela entera es suya; con varios sin dividir, no se sabe donde esta cada uno
-    var zs = zonasDe(p).length ? zonasDe(p) : [{ c: c, s: p.sectores.length === 1 ? p.sectores[0].id : null }];
-    var l = zs.map(function (z) {
-      var i = indiceDe(p, z.s), x0 = i < 0 ? null : situacion(p, p.sectores[i]), g = pol(z.c, i < 0 ? "libre" : "e-" + x0.k);
-      if (!con || z.s === null) return g;
-      if (i === sel && zs.length > 1) marco += pol(z.c, "elegida");
-      var n = i < 0 ? t("z_libre") : nombreSector(p, i), e = i < 0 ? "" : t("e_" + x0.k), ancho = Math.max(n.length * 8, e.length * 7.5) + 6, m = f([S.interior(z.c)])[0], x = f(z.c).map(function (q) { return q[0]; });
-      if (Math.max.apply(null, x) - Math.min.apply(null, x) > ancho) nombres += '<text class="' + (e ? "t-" + x0.k : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + (e ? -2 : 5)).toFixed(1) + '">' + n + (e ? '<tspan x="' + m[0].toFixed(1) + '" dy="16">' + e + "</tspan>" : "") + "</text>";
-      return i < 0 ? g : '<a href="#/p/' + p.id + "/" + i + '" aria-label="' + n + ". " + x0.txt + '">' + g + "</a>";
+    var nombres = "";                                        // encima de todas las zonas: si no, la vecina los tapa
+    var l = zonasDe(p).map(function (z) {
+      var i = indiceDe(p, z.s), g = pol(z.c, i < 0 ? "libre" : con && i === sel ? "zona sel" : "zona");
+      if (!con) return g;
+      var n = i < 0 ? t("z_libre") : nombreSector(p, i), m = f([S.interior(z.c)])[0], x = f(z.c).map(function (q) { return q[0]; });
+      if (Math.max.apply(null, x) - Math.min.apply(null, x) > n.length * 9) nombres += '<text class="' + (i === sel ? "sel" : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + 5).toFixed(1) + '">' + n + "</text>";
+      return i < 0 ? g : '<a href="#/p/' + p.id + "/" + i + '" aria-label="' + n + '">' + g + "</a>";
     });
-    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + l.join("") + pol(c, "borde") + marco + nombres + "</svg>";
+    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + (l.length ? l.join("") : pol(c, "zona")) + pol(c, "borde") + nombres + "</svg>";
   }
   function indiceDe(p, id) { return id ? p.sectores.map(function (s) { return s.id; }).indexOf(id) : -1; }
   function nombreSector(p, i) {
     var c = p.sectores[i].cultivo, igual = p.sectores.filter(function (z) { return z.cultivo === c; }).length > 1;
     return T[lang].cultivos[c] + (igual ? " " + (i + 1) : "");
-  }
-  // Los mismos colores, con todo escrito: una fila por sector
-  function listaEstados(p, sel) {
-    return '<ul class="estados">' + p.sectores.map(function (s, i) {
-      var x = situacion(p, s), m = m2Sector(p, s.id);
-      return '<li><a href="#/p/' + p.id + "/" + i + '"' + (i === sel ? ' aria-current="true"' : "") + '><i class="e-' + x.k + '"></i><span><strong>' + nombreSector(p, i) + "</strong>" + (m ? " · " + m2(m) : "") + "<br>" + x.txt + "</span></a></li>";
-    }).join("") + "</ul>";
   }
   function m2(v) { return v >= 1e4 ? fmt(v / 1e4, 2) + "\u00a0ha" : fmt(v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v), 0) + "\u00a0m²"; }
   function m2Sector(p, id) { return zonasDe(p).reduce(function (n, z) { return n + (z.s === id ? S.area(z.c) : 0); }, 0); }
@@ -254,7 +232,7 @@
     else if (ok) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
     h.push('<section class="plano-p"><h2>' + t("tu_parcela") + "</h2>" + (contornoDe(p) ?
       dibujo(p, 340, 210, i) + '<p class="suave peq">' + [superficie(p), t(zonasDe(p).length ? "z_toca" : "z_invita")].filter(Boolean).join(". ") + '</p><div class="dos"><a class="op" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + '</a><a class="op" href="#/p/' + p.id + '/editar">' + t("ver_mapa") + "</a></div>" :
-      '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>") + (p.sectores.length > 1 ? listaEstados(p, i) : "") + "</section>");
+      '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>") + "</section>");
     if (x.adulto) h.push('<p class="aviso peq"><strong>' + t("adulto_t") + "</strong> " + t("adulto") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("adulto_ir") + "</a></p>");
     if (x.estado === "riega" || x.estado === "sin_caudal" || x.estado === "hecho") {
       h.push("<section><h2>" + t("dias_t") + '</h2><div class="semana">' + s.dias.map(function (on, j) {
