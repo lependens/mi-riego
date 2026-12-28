@@ -132,6 +132,37 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("Object.keys(S.PARTIDA).filter(c=>!C.EXTRA[c]).sort()"), ["almendro", "cesped", "citricos", "olivo", "tomate_verano", "vina"])
         self.assertEqual(self.js("Object.keys(C.EXTRA).filter(c=>!S.PARTIDA[c])"), [])
 
+    def test_raices_de_los_anuales(self):
+        # patata: fases 25 + 30; raiz de 0,15 m el dia 25, a medio camino el 40 y adulta (0,4 m) desde el 55
+        r = self.js("C.raices(C.EXTRA.patata,['2027-03-01','2027-03-25','2027-04-09','2027-04-24','2027-06-01'],'2027-03-01','calendario')")
+        for a, b in zip(r, (.15, .15, .275, .4, .4)):
+            self.assertAlmostEqual(a, b)
+        r = self.js("['inicial','desarrollo','media'].map(f=>C.raices(C.EXTRA.patata,['2027-03-01'],'',f)[0])")   # fase elegida a mano
+        for a, b in zip(r, (.15, .275, .4)):
+            self.assertAlmostEqual(a, b)
+
+    def test_lluvia_que_alcanza_la_raiz(self):
+        # ET0 de 4 mm/dia, sembrado hace 10 dias, 40 mm el domingo pasado o este lunes y el resto seco
+        def neta(cultivo, inicio, pasada="[0,0,0,0,0,0,40]", semana="[0,0,null,null,null,null,null]"):
+            return self.js(f"(Object.assign(d.puntos[0],{{et0_pasada:r(4),semana_hoy:r(4),lluvia_pasada:{pasada},lluvia_semana:{semana}}}),"
+                           f"S.plan(d,'baleares',p,Object.assign(S.sectorNuevo('{cultivo}'),{{inicio:'{inicio}'}})).neta)")
+        lunes = ("[0,0,0,0,0,0,0]", "[40,0,null,null,null,null,null]")
+        # lechuga: ETc 0,7 x 28 = 19,6; reserva con 15 cm = 0,3 x 130 x 0,15 = 5,85 mm (antes, 11,7)
+        self.assertAlmostEqual(neta("lechuga", "2027-06-05"), 19.6 - 5.85)
+        self.assertAlmostEqual(neta("lechuga", "2027-06-05", *lunes), 19.6 * 6 / 7 - 5.85)      # el lunes lo cubre la lluvia
+        # pimiento: 0,6 x 28 = 16,8, y la misma reserva; antes salia 0
+        self.assertAlmostEqual(neta("pimiento", "2027-06-05"), 16.8 - 5.85)
+        self.assertAlmostEqual(neta("pimiento", "2027-06-05", *lunes), 16.8 * 6 / 7 - 5.85)
+        # maiz: gasta 8,4 mm y guarda 10,7: no hace falta regar
+        self.assertAlmostEqual(neta("maiz", "2027-06-05"), 0)
+        # ya desarrollada (dia 55), la reserva es la adulta: 11,7 mm
+        self.assertAlmostEqual(neta("lechuga", "2027-04-21"), 28 - 11.7)
+        # una lluvia que no llena la raiz cuenta entera, tambien si llega despues de dias secos
+        self.assertAlmostEqual(neta("lechuga", "2027-06-05", "[0,0,0,0,0,0,0]", "[0,5,null,null,null,null,null]"), 19.6 - 5)
+
+    def test_sin_tope_en_los_permanentes(self):
+        self.assertAlmostEqual(self.js("(d.puntos[0].lluvia_semana=[20,0,null,null,null,null,null],S.plan(d,'baleares',p,s).neta)"), 1)
+
     def test_eficiencia_propia(self):
         self.assertAlmostEqual(self.js("S.plan(d,'baleares',p,Object.assign({},s,{ef:80})).bruta"), 22.5)
         # «0,9» en vez de 90 pedia cien veces mas agua: fuera de 30-100 se usa la habitual (90 %)

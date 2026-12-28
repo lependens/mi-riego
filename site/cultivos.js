@@ -63,15 +63,26 @@
     if (k <= m) return cu.Kc_mid;
     return cu.Kc_mid + (cu.Kc_end - cu.Kc_mid) * (k - m) / f[3];
   }
+  // Dia del ciclo (1 = inicio). inicio: fecha de siembra del usuario o vacio para el calendario del cultivo
+  function diaCiclo(cu, d, inicio) { return Math.round((Date.parse(d) - Date.parse(inicio || d.slice(0, 4) + "-" + cu.inicio)) / DIA) + 1; }
+  /* Raiz (m) de los anuales en cada dia: 0,15 m en la fase inicial, crece en la de desarrollo y es la de la tabla desde el pleno desarrollo.
+   * FAO-56, anexo 8, ec. 8-1 y 8-2: crece en proporcion al Kc, y de 0,15 a 0,20 m al sembrar. Sin validar en campo. */
+  var ZR_SIEMBRA = 0.15;
+  function raices(cu, dias, inicio, fase) {
+    var a = cu.fases_dias[0], des = cu.fases_dias[1], deFase = { inicial: 0, desarrollo: 0.5, media: 1, final: 1, fuera: 1 };
+    return dias.map(function (d) {
+      var x = fase in deFase ? deFase[fase] : Math.max(0, Math.min(1, (diaCiclo(cu, d, inicio) - a) / des));
+      return ZR_SIEMBRA + (cu.Zr_m - ZR_SIEMBRA) * x;
+    });
+  }
   // Kc de cada dia (ISO). inicio: fecha de siembra del usuario (AAAA-MM-DD) o vacio para el calendario del cultivo
   function kcSerie(cu, dias, inicio) {
     if (!cu.fases_dias) return dias.map(function () { return cu.Kc_mid; });
     var total = cu.fases_dias.reduce(function (s, v) { return s + v; }, 0), fuera = typeof cu.Kc_fuera_temporada === "number" ? cu.Kc_fuera_temporada : null;
     return dias.map(function (d) {
-      var t0 = inicio || d.slice(0, 4) + "-" + cu.inicio;
-      var v = kcDia(cu, Math.round((Date.parse(d) - Date.parse(t0)) / DIA) + 1);
+      var v = kcDia(cu, diaCiclo(cu, d, inicio));
       return v !== null ? v : fuera !== null ? fuera : total >= 365 ? cu.Kc_end : null;
     });
   }
-  return { EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, kcSerie: kcSerie };
+  return { EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, kcSerie: kcSerie, raices: raices };
 });

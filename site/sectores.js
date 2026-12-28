@@ -4,6 +4,8 @@
  *  - Aspersion: el marco es el de los aspersores; caudal = L/h de cada uno.
  *  - A manta: superficie del sector (m2) y caudal total (m3/h).
  *  - Copa: el Kc de los arboles baja si la copa cubre menos suelo que el de la tabla (cultivos.js).
+ *  - Anuales: la raiz crece desde la siembra (cultivos.js) y la lluvia, la de la semana pasada y la de esta, solo cuenta hasta el agua
+ *    que alcanza. balance.js no pone ese tope a la de esta semana; en los demas cultivos se sigue igual.
  *  - Riego ya apuntado esta semana: se descuenta (en mm brutos) y lo que falta se reparte en los dias que quedan.
  *    Lo regado la semana pasada no entra: se supone que cubrio lo que tocaba, como en la pagina de datos.
  *  - Horas de cada riego = litros / caudal / numero de riegos de la semana, redondeadas a 5 minutos
@@ -88,6 +90,17 @@
     return Cultivos.kcSerie(cu, dias, s.inicio);
   }
 
+  /* Agua que falta en la semana (mm netos) si el suelo no puede guardar mas que raw[dia]. Se lleva la cuenta dia a dia: lo que sobra
+   * por encima del tope se pierde; lo que falta queda pendiente y lo puede cubrir una lluvia posterior. Sin llegar al tope da lo mismo que balance.js */
+  function faltaConTope(sobrante, kc, et0, lluvia, pasados, raw) {
+    var s = sobrante;
+    for (var i = 0; i < 7; i++) {
+      var l = pasados[i] && lluvia[i] >= Balance.UMBRAL_LLUVIA * et0[i] ? lluvia[i] : 0;
+      s = Math.min(raw[i], s + l - (kc[i] || 0) * Math.max(et0[i], 0));
+    }
+    return Math.max(0, -s);
+  }
+
   /* estado: fuera | sin_fecha | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana } o nada */
   function plan(datos, region, parcela, s, hecho) {
@@ -104,13 +117,21 @@
       .some(function (c) { return c === "S" || c === "O"; });
     if (!kn.some(function (k) { return k !== null; })) { out.estado = "sin_cultivo"; return out; }
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
+    var suelo = datos.suelos[s.suelo || "franco_arenoso"], pasados = tipos.map(function (x) { return x === "est"; });
+    var raws = propia(Cultivos.ANUALES, s.cultivo) && Cultivos.raices(cu, datos.dias_semana, s.inicio, s.fase).map(function (z) {
+      return Balance.raw(Object.assign({}, cu, { Zr_m: z }), suelo);
+    });
     var r = Balance.semanaEnCurso({
       et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: siar ? siar.lluvia : p.lluvia_pasada, kcPasada: kcs(datos, s, cu, datos.dias_pasada),
-      raw: Balance.raw(cu, datos.suelos[s.suelo || "franco_arenoso"]),
+      raw: raws ? raws[0] : Balance.raw(cu, suelo),
       et0Semana: p.semana_hoy, kcSemana: kn, lluviaSemana: p.lluvia_semana,
-      pasados: tipos.map(function (x) { return x === "est"; }), eficiencia: ef, superficieM2: inst.m2
+      pasados: pasados, eficiencia: ef, superficieM2: inst.m2
     });
     if (r.neta === null) { out.estado = r.lluviaDesconocida ? "sin_lluvia" : "incompleto"; return out; }
+    if (raws) {
+      r.neta = faltaConTope(r.sobrante, kn, p.semana_hoy, p.lluvia_semana, pasados, raws);
+      r.bruta = r.neta / ef;
+    }
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
     out.lluvia = r.etcSemana - r.neta;                       // la parte de la lluvia que el cultivo aprovecha esta semana
     if (r.bruta < MM_MINIMO) { out.estado = "nada"; return out; }

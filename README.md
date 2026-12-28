@@ -28,6 +28,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 ## Qué no está validado
 
 - Nada se ha comprobado todavía en campo, en una finca regada con la app.
+- Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso el tomate puede dar aquí algo más de riego que en la página de Capitulo-2.
 - Ajuste por la copa del árbol, los doce cultivos añadidos con valores de la FAO-56 y el descuento del riego ya hecho.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.
 - Limitaciones conocidas del cálculo: [PENDIENTE.md](PENDIENTE.md).
@@ -72,6 +73,6 @@ App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quant
 
 Són errors de l'ET0 i de la pluja, no de les hores de reg.
 
-**Què no està validat:** encara no s'ha comprovat res al camp. Tampoc l'ajust per la capçada, els dotze cultius afegits ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
+**Què no està validat:** encara no s'ha comprovat res al camp. Tampoc el creixement de les arrels dels cultius anuals, l'ajust per la capçada, els dotze cultius afegits ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
 
 **Com col·laborar:** explica què falla o què hi falta a [Issues](https://github.com/lependens/mi-riego/issues). És públic: no hi posis noms ni la ubicació d'una finca.
