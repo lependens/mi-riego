@@ -337,6 +337,34 @@
     };
   }
 
+  /* Parcelas por finca: [{ nombre, parcelas }], en el orden en que se anadieron; las que no tienen finca, al final con nombre "" */
+  function fincas(l) {
+    var g = [], sin = { nombre: "", parcelas: [] };
+    l.forEach(function (p) {
+      var f = p.finca ? g.filter(function (x) { return x.nombre === p.finca; })[0] : sin;
+      if (!f) g.push(f = { nombre: p.finca, parcelas: [] });
+      f.parcelas.push(p);
+    });
+    return sin.parcelas.length ? g.concat([sin]) : g;
+  }
+
+  /* Lo que hay que regar de hoy al domingo, para quien riega. l = [{ id, r: lo que da plan(), s: sector, hecho: lo que se le paso }]. Devuelve
+   * dias: [7] listas de { id, min }; sinDia: falta agua y no quedan dias; pasados: dias de riego ya pasados sin apuntar; no: los que no hay que regar o no se sabe */
+  function hoja(l) {
+    var o = { dias: [[], [], [], [], [], [], []], sinDia: [], pasados: [], no: [] };
+    l.forEach(function (x) {
+      if (x.r.estado !== "riega") { o.no.push({ id: x.id }); return; }
+      var h = x.hecho, quedan = false, antes = [];
+      x.s.dias.forEach(function (on, j) {
+        if (!on || h.mm[j]) return;
+        if (j < h.hoy) antes.push(j); else { quedan = true; o.dias[j].push({ id: x.id, min: x.r.minutos }); }
+      });
+      if (!quedan) o.sinDia.push({ id: x.id, min: x.r.regado ? x.r.minutos : redondear(x.r.minutosSemana) });
+      if (antes.length) o.pasados.push({ id: x.id, dias: antes });
+    });
+    return o;
+  }
+
   function dias(n) { var on = REPARTO[n] || REPARTO[3]; return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return on.indexOf(i) >= 0; }); }
 
   function sectorNuevo(cultivo) {
@@ -363,12 +391,13 @@
             fase: ["calendario", "inicial", "desarrollo", "media", "final", "fuera"].indexOf(s.fase) >= 0 ? s.fase : "calendario",
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
         }) };
+      if (typeof p.finca === "string" && p.finca.trim()) q.finca = p.finca.trim().slice(0, 40);
       if (num(p.limite)) q.limite = Math.min(num(p.limite), 1e8);      // m3 al anio, si el usuario lo pone
       q.zonas = q.sigpac && q.sigpac.contorno ? zonas(p.zonas, q.sectores) : [];
       return q;
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
