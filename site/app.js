@@ -257,6 +257,30 @@
       "<a " + k + ' href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + n + "</a>";
   }
 
+  // ------------------------------------------------------------ agua del anio
+  // m2 que se riegan de verdad en un sector: los que pone el usuario (a manta), los de sus zonas o, si es el unico, los de la parcela
+  function m2Regados(p, id) {
+    var s = p.sectores[indiceDe(p, id)]; if (!s) return 0;
+    if (s.sistema === "superficie") return S.instalacion(s).m2;
+    return zonasDe(p).length ? m2Sector(p, id) : p.sectores.length > 1 || !p.sigpac ? 0 : contornoDe(p) ? S.area(contornoDe(p)) : p.sigpac.ha * 1e4;
+  }
+  function m3(v) { return fmt(v, v < 10 ? 1 : 0) + "\u00a0m³"; }
+  function aguaHTML(p) {
+    var anio = hoyMadrid().slice(0, 4), l = Q.anual(apuntes, p.id, anio, function (s) { return m2Regados(p, s); }), sin = l.filter(function (x) { return x.m3 === null; }), h = ["<section><h2>" + t("agua_t", { a: anio }) + "</h2>"];
+    var total = l.reduce(function (n, x) { return n + (x.m3 || 0); }, 0), lim = p.limite || 0, queda = lim - total;
+    if (!l.length) h.push('<p class="suave">' + t("agua_nada") + "</p>");
+    else if (sin.length < l.length) h.push('<p class="cifra">' + (sin.length ? '<span class="suave peq">' + t("agua_minimo") + "</span> " : "") + m3(total) + "</p>");
+    if (lim) h.push('<div class="limite' + (queda < 0 ? " pasado" : "") + '"><i style="width:' + Math.min(100, total / lim * 100).toFixed(1) + '%"></i></div><p' + (queda < 0 ? ' class="ojo-t"' : "") + ">" + (queda < 0 ? t("agua_pasado", { x: m3(-queda), l: m3(lim) }) : t(sin.length ? "agua_queda_max" : "agua_queda", { x: m3(queda), l: m3(lim) })) + "</p>");
+    if (l.length) h.push('<ul class="aguas">' + l.map(function (x) {
+      var i = indiceDe(p, x.s), n = i < 0 ? t("agua_quitado") : nombreSector(p, i);
+      return "<li><span>" + n + "</span><span>" + (x.m3 === null ? "" : "<strong>" + m3(x.m3) + "</strong> · ") + fmt(x.mm * 10, 0) + "\u00a0m³/ha</span></li>";
+    }).join("") + "</ul>");
+    if (sin.some(function (x) { return indiceDe(p, x.s) >= 0; })) h.push('<p class="aviso peq">' + t(contornoDe(p) ? "agua_zonas" : "agua_sigpac") + "</p>");
+    h.push((l.length ? '<p class="suave peq">' + t("agua_nota") + "</p>" : "") + "<details><summary>" + t(lim ? "agua_lim_cambia" : "agua_lim") + '</summary><div>' + campo("limite", t("agua_lim_et"), 'inputmode="numeric" value="' + (lim || "") + '"') +
+      '<button type="button" class="boton" data-a="limite">' + t("guardar") + "</button></div></details></section>");
+    return h.join("");
+  }
+
   // ------------------------------------------------------------ una parcela
   function ver(r) {
     var p = r.p, i = r.i, s = p.sectores[i], h = [];
@@ -290,6 +314,7 @@
       h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra("llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") +
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
     }
+    h.push(aguaHTML(p));
     if (x.punto) {
       var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
@@ -787,6 +812,13 @@
       apuntes = apuntes.concat([a]); recien = a.id;
       aviso = guardarApuntes() ? t("apuntado_hoy", { c: nombreSector(p, i), p: p.nombre, h: horas(a.min) }) : t("no_guarda");
       pintar(); window.scrollTo(0, 0);
+    },
+    // «5.000» son cinco mil: fuera los puntos, y sin decimales
+    limite: function () {
+      var p = ruta().p, v = +$("limite").value.split(",")[0].replace(/\D/g, "");
+      if (v) p.limite = Math.min(v, 1e8); else delete p.limite;
+      if (!guardar()) aviso = t("no_guarda");
+      pintar();
     },
     deshacer: function () { apuntes = apuntes.filter(function (a) { return a.id !== recien; }); recien = null; aviso = t(guardarApuntes() ? "deshecho" : "no_guarda"); pintar(); },
     apuntar: function () {

@@ -94,6 +94,14 @@ section { display: flex; flex-direction: column; gap: .65rem; margin-top: .5rem;
 .semana button[aria-pressed=true] svg { visibility: visible; }
 .barra { display: flex; justify-content: space-between; gap: 1rem; }
 .barra + div { height: 12px; border-radius: 3px; min-width: 2px; }
+.cifra { font-size: 2.2rem; line-height: 1.1; font-weight: 780; font-stretch: 82%; }
+.cifra span { font-stretch: 100%; font-weight: 500; font-size: 1rem; }
+.limite { height: 14px; border-radius: 7px; background: #cfdadd; overflow: hidden; }
+.limite i { display: block; height: 100%; background: var(--agua); }
+.limite.pasado i { background: #a34e00; }
+.aguas { list-style: none; margin: 0; padding: 0; }
+.aguas li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; padding: .5rem 0; border-top: 1px solid var(--linea); }
+.aguas li span + span { margin-left: auto; }
 .sello { display: flex; gap: .75rem; align-items: flex-start; border-radius: 12px; padding: .9rem; background: #eef6ee; }
 .sello svg { flex: none; }
 .sello.ojo { background: #fff3d6; }
