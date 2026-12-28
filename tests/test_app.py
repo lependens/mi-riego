@@ -587,6 +587,22 @@ class Pagina(unittest.TestCase):
         self.assertNotIn("AEMET y Open-Meteo", codigo)
         self.assertNotIn("ultimo.json", codigo)
 
+    def test_pagina_informativa(self):
+        h = (SITE / "info.html").read_text(encoding="utf-8")
+        # todo en los dos idiomas, por parejas: cada texto en castellano lleva detras el catalan
+        self.assertEqual(re.findall(r'data-l="(\w\w)"', h), ["es", "ca"] * h.count('data-l="es"'))
+        for f in re.findall(r'(?:src|href)="([^":#]+)"', h):
+            self.assertTrue((SITE / f).exists(), f)
+        for x in ("document.cookie", "localStorage", "<form", "googletagmanager", "fonts.googleapis"):
+            self.assertNotIn(x, h)
+        # las cifras de las regiones servidas salen del indice, y las que pide la pagina existen
+        errores = {f'{r["id"]}:{e["id"]}': e for r in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in r["errores"]}
+        for k in re.findall(r'data-[eb]="([^"]+)"', h):
+            self.assertIn(k, errores)
+        for e in errores.values():
+            if e["valor"] is not None:
+                self.assertNotRegex(h, r"(?<![\d,])" + str(e["valor"]).replace(".", ",") + (r"\s%" if e["unidad"] == "%" else " mm"))
+
     def test_sin_cookies_ni_envios(self):
         txt = self.ui + self.idx + self.tx
         for x in ("document.cookie", "XMLHttpRequest", "sendBeacon", "googletagmanager", "fonts.googleapis", "<form", "POST"):
