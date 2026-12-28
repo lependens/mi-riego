@@ -274,6 +274,27 @@
     return l.every(function (z) { return z.c; }) ? l : [];
   }
 
+  /* Sectores que no tienen sitio en una parcela dividida. `con`: el sector dibujado del mismo cultivo, si hay uno y solo uno
+   * (casi siempre es el mismo cultivo apuntado dos veces); si no, null */
+  function sobrantes(p) {
+    if (!(p.zonas || []).length) return [];
+    function dibujado(s) { return p.zonas.some(function (z) { return z.s === s.id; }); }
+    return p.sectores.filter(function (s) { return !dibujado(s); }).map(function (s) {
+      var i = p.sectores.filter(function (o) { return o.cultivo === s.cultivo && dibujado(o); });
+      return { s: s, con: i.length === 1 ? i[0] : null };
+    });
+  }
+  // Queda la instalacion del dibujado, que es la mas nueva; si le falta el marco o el caudal, la del otro
+  function instalacionAlUnir(viejo, dibujado) { var i = instalacion(dibujado); return i.m2 && i.lh ? dibujado : viejo; }
+  /* Une dos sectores del mismo cultivo: queda uno, en la zona del dibujado, con todos los apuntes de los dos. Devuelve copias */
+  function unirSectores(p, viejo, dibujado, apuntes) {
+    var queda = Object.assign({}, instalacionAlUnir(viejo, dibujado), { id: dibujado.id });
+    return {
+      sectores: p.sectores.filter(function (s) { return s.id !== viejo.id; }).map(function (s) { return s.id === dibujado.id ? queda : s; }),
+      apuntes: apuntes.map(function (a) { return a.p === p.id && a.s === viejo.id ? Object.assign({}, a, { s: dibujado.id }) : a; })
+    };
+  }
+
   function dias(n) { var on = REPARTO[n] || REPARTO[3]; return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return on.indexOf(i) >= 0; }); }
 
   function sectorNuevo(cultivo) {
@@ -305,6 +326,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, MAX_ZONAS: MAX_ZONAS,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

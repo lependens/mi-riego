@@ -26,6 +26,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 ## Funciones
 - [x] Guardar y mostrar el contorno y la superficie de SIGPAC (28-12, PR #5).
 - [x] Dividir la parcela en zonas de cultivo con el dedo (28-12, PR #7).
+- [x] Al dividir no se duplican los cultivos que ya había, y los sobrantes se pueden unir sin perder apuntes. «Ver en el mapa» enseña las zonas (28-12, PR #8).
 - [ ] Parcela visual, siguientes pasos: colores según toque regar, zonas propuestas con el cultivo declarado en SIGPAC y agrupar parcelas en una finca.
 - [ ] Contador de agua del año.
 - [ ] Revisión de goteros: caudal real y uniformidad.
