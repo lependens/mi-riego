@@ -30,6 +30,9 @@
     });
   }
 
+  // El ultimo riego apuntado de un sector, o null
+  function ultimo(apuntes, p, s) { return ordenar(apuntes.filter(function (a) { return a.tipo === "riego" && a.p === p && a.s === s; }))[0] || null; }
+
   function ordenar(apuntes) { return apuntes.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : a.id < b.id ? 1 : -1; }); }
 
   // CSV para Excel en castellano: punto y coma, coma decimal y BOM. Un texto que empiece por = + - @ no se ejecuta como formula
@@ -46,5 +49,5 @@
     }));
     return "\ufeff" + f.map(function (l) { return l.map(celda).join(";"); }).join("\r\n") + "\r\n";
   }
-  return { mm: mm, limpiar: limpiar, semana: semana, ordenar: ordenar, csv: csv, fechaOk: fechaOk };
+  return { mm: mm, limpiar: limpiar, semana: semana, ultimo: ultimo, ordenar: ordenar, csv: csv, fechaOk: fechaOk };
 });

@@ -11,7 +11,7 @@
     "Huelva,Huesca,Jaén,León,Lleida,La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,Santa Cruz de Tenerife,Cantabria,Segovia,Sevilla,Soria," +
     "Tarragona,Teruel,Toledo,Valencia,Valladolid,Bizkaia,Zamora,Zaragoza").split(",").map(function (n, i) { return { codigo: i + 1, nombre: n }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
   var app = document.getElementById("app"), pie = document.getElementById("pie"), barra = document.getElementById("barra");
-  var indice = null, datos = {}, parcelas = [], apuntes = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, rutaAnt = null;
+  var indice = null, datos = {}, parcelas = [], apuntes = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, recien = null, rutaAnt = null;
 
   function t(k, v) {
     var s = T[lang][k];
@@ -92,7 +92,7 @@
     return r ? t("h_min", { h: h, m: (r < 10 ? "0" : "") + r }) : t("hora", { h: h });
   }
   function titular(r) {
-    if (r.estado === "riega") return (r.regado ? t("faltan") + " " : "") + t(r.n === 1 ? "riego" : "riegos", { n: r.n, h: horas(r.minutos) });
+    if (r.estado === "riega") return (r.regado ? t(r.n === 1 ? "falta_uno" : "faltan") + " " : "") + t(r.n === 1 ? "riego" : "riegos", { n: r.n, h: horas(r.minutos) });
     return r.estado === "cargando" ? "…" : t(r.estado);
   }
   function cantidad(r, s) {
@@ -145,7 +145,7 @@
     if (mapa) { mapa.remove(); mapa = null; }
     document.documentElement.lang = lang;
     document.body.className = r.v === "casa" || r.v === "cuaderno" || r.v === "mas" ? "" : "hoja";
-    if (cambia) aviso = "";
+    if (cambia) { aviso = ""; recien = null; }
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
     ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
@@ -229,19 +229,32 @@
     if (con) h.push('<p class="suave">' + rango(datos[regionDe(con).id]) + "</p>");
     ["espera", "caducado", "sin_region"].forEach(function (k) { if (sin.indexOf(k) >= 0) h.push('<p class="aviso peq">' + t(k + "_det") + "</p>"); });
     h.push(avisosIndice(false));
+    if (aviso) h.push('<div class="sello" role="status"><p>' + esc(aviso) + "</p>" + (recien ? '<button type="button" class="deshacer" data-a="deshacer" data-k="deshacer">' + t("deshacer") + "</button>" : "") + "</div>");
     h.push('<div class="lista">');
     parcelas.forEach(function (p) {
       var rs = p.sectores.map(function (s) { return planDe(p, s); });
       var riega = rs.some(function (r) { return r.estado === "riega"; });
-      h.push('<a class="tarjeta' + (riega ? " riega" : "") + '" href="#/p/' + p.id + '"><span class="cima"><span><span class="nom">' + esc(p.nombre) + "</span>" + (superficie(p) ? "<span>" + superficie(p) + "</span>" : "") + "</span>" + dibujo(p, 60, 60) + "</span>");
+      h.push('<div class="tarjeta' + (riega ? " riega" : "") + '"><a class="cuerpo" href="#/p/' + p.id + '"><span class="cima"><span><span class="nom">' + esc(p.nombre) + "</span>" + (superficie(p) ? "<span>" + superficie(p) + "</span>" : "") + "</span>" + dibujo(p, 60, 60) + "</span>");
       p.sectores.forEach(function (s, i) {
         var e = rs[i].estado;
         h.push('<span class="fila"><span>' + nombreSector(p, i) + '</span><span class="val' + (e === "nada" || e === "hecho" ? " nada" : e === "riega" ? "" : " duda") + '">' + titular(rs[i]) + "</span></span>");
       });
-      h.push('<span class="pie"><span>' + proximo(p, rs) + "</span></span></a>");
+      h.push('<span class="pie"><span>' + proximo(p, rs) + "</span></span></a>" + p.sectores.map(function (s, i) { return regarHTML(p, s, i, rs[i]); }).join("") + "</div>");
     });
     h.push('</div><a class="boton" href="#/nueva">+ ' + t("anadir") + "</a>");
     app.innerHTML = h.join("");
+  }
+
+  /* «He regado» con un toque: repite el tiempo del ultimo riego o, si no hay, pone el recomendado. El boton dice cuanto va a apuntar.
+   * Sin ninguno de los dos se abre el formulario, y si ya se ha regado hoy, se dice en vez de ofrecer apuntarlo otra vez */
+  function minutosDe(p, s, r) { var u = Q.ultimo(apuntes, p.id, s.id); return u ? Math.min(1440, Math.round(u.min)) : r.estado === "riega" ? Math.min(1440, r.minutos) : 0; }
+  function regarHTML(p, s, i, r) {
+    var x = S.instalacion(s); if (!x.m2 || !x.lh) return "";
+    var n = p.sectores.length > 1 ? " · " + nombreSector(p, i) : "", hoy = apuntes.reduce(function (m, a) { return m + (a.tipo === "riego" && a.p === p.id && a.s === s.id && a.fecha === hoyMadrid() ? a.min : 0); }, 0);
+    if (hoy) return '<p class="regado">✓ ' + t("regado_hoy", { h: horas(Math.round(hoy)) }) + n + "</p>";
+    var m = minutosDe(p, s, r), k = 'class="boton regar" data-k="g' + p.id + s.id + '"';
+    return m ? "<button type=\"button\" " + k + ' data-a="regar" data-p="' + p.id + '" data-i="' + i + '"><span>' + t("he_regado") + n + "</span><span>" + horas(m) + "</span></button>" :
+      "<a " + k + ' href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + n + "</a>";
   }
 
   // ------------------------------------------------------------ una parcela
@@ -648,6 +661,10 @@
     previo();
   }
 
+  function apunteDe(p, s, tipo, f, min) {
+    return { id: nuevoId(), tipo: tipo, fecha: f, p: p.id, s: s.id, parcela: p.nombre, cultivo: s.cultivo, sigpac: p.sigpac ? p.sigpac.ref : "", min: min, mm: min ? Q.mm(S.instalacion(s), min) : 0 };
+  }
+
   // ------------------------------------------------------------ acciones
   var A = {
     idioma: function () { lang = lang === "es" ? "ca" : "es"; escribir(CLAVE_IDIOMA, lang); pintar(); },
@@ -764,16 +781,22 @@
       if (armado !== "borrar") { armado = "borrar"; e.textContent = t("borrar_si"); e.classList.add("seguro"); return; }
       var id = borrador.parcela.id; parcelas = parcelas.filter(function (p) { return p.id !== id; }); guardar(); borrador = null; ir("#/", true);
     },
+    regar: function (e) {
+      var p = parcelas.filter(function (x) { return x.id === e.getAttribute("data-p"); })[0], i = +e.getAttribute("data-i"), s = p && p.sectores[i]; if (!s) return;
+      var a = Q.limpiar({ apuntes: [apunteDe(p, s, "riego", hoyMadrid(), minutosDe(p, s, planDe(p, s)))] })[0]; if (!a) return;
+      apuntes = apuntes.concat([a]); recien = a.id;
+      aviso = guardarApuntes() ? t("apuntado_hoy", { c: nombreSector(p, i), p: p.nombre, h: horas(a.min) }) : t("no_guarda");
+      pintar(); window.scrollTo(0, 0);
+    },
+    deshacer: function () { apuntes = apuntes.filter(function (a) { return a.id !== recien; }); recien = null; aviso = t(guardarApuntes() ? "deshecho" : "no_guarda"); pintar(); },
     apuntar: function () {
       var r = ruta(), p = r.p, i = r.i, f = $("a_fecha").value;
       if (!p) { var v = $("a_donde").value.split("/"); p = parcelas.filter(function (x) { return x.id === v[0]; })[0]; i = +v[1]; if (!p) return; }
       var s = p.sectores[i], mal = function (k) { $("falta").textContent = t(k); };
       if (!Q.fechaOk(f) || f > hoyMadrid()) return mal("mal_fecha");
-      var a = { id: nuevoId(), tipo: r.tipo, fecha: f, p: p.id, s: s.id, parcela: p.nombre, cultivo: s.cultivo, sigpac: p.sigpac ? p.sigpac.ref : "" };
+      var min = r.tipo === "riego" ? (parseFloat($("a_h").value.replace(",", ".")) || 0) * 60 + (parseFloat($("a_m").value.replace(",", ".")) || 0) : 0, a = apunteDe(p, s, r.tipo, f, min);
       if (r.tipo === "riego") {
-        a.min = (parseFloat($("a_h").value.replace(",", ".")) || 0) * 60 + (parseFloat($("a_m").value.replace(",", ".")) || 0);
         if (!(a.min > 0 && a.min <= 1440)) return mal("mal_horas");
-        a.mm = Q.mm(S.instalacion(s), a.min);
         if (!(a.mm > 0)) return mal("sin_caudal_det");
       } else {
         a.texto = $("a_txt").value.trim();

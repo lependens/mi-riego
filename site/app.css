@@ -21,7 +21,13 @@ button { cursor: pointer; }
 .volver::before { content: "‹"; font-size: 1.4rem; line-height: 1; }
 .aviso { background: #fff3d6; border-radius: 12px; padding: .85rem 1rem; }
 
-.tarjeta { display: flex; flex-direction: column; gap: .65rem; padding: 1.1rem; border-radius: 14px; background: #fff; color: var(--tinta); text-decoration: none; }
+.tarjeta { display: flex; flex-direction: column; gap: .65rem; padding: 1.1rem; border-radius: 14px; background: #fff; color: var(--tinta); }
+.tarjeta .cuerpo { display: flex; flex-direction: column; gap: .65rem; color: inherit; text-decoration: none; }
+.regar { gap: .75rem; min-height: 52px; }
+.regar span { text-align: left; }
+.regar span + span { flex: none; margin-left: auto; font-weight: 500; }
+.regado { font-weight: 700; padding: .3rem 0; }
+.deshacer { flex: none; min-height: 44px; margin: -.6rem 0 -.6rem auto; border: 0; background: none; color: var(--agua); font-weight: 700; }
 .tarjeta.riega { background: var(--agua); color: #fff; }
 .tarjeta .nom { font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
 .cima { display: flex; justify-content: space-between; align-items: center; gap: .9rem; }

@@ -2,10 +2,10 @@
 var TEXTOS_PARCELAS = {
   es: {
     menu: "Secciones de la app", b_riego: "Mi riego", b_cuaderno: "Cuaderno", b_mas: "Más",
-    faltan: "Te faltan", faltan_det: "Has aplicado {mm} mm esta semana y faltan {f} mm.", faltan_sin: "Has aplicado {mm} mm. Faltan {f} mm y no te quedan días de riego marcados.",
+    faltan: "Te faltan", falta_uno: "Te falta", faltan_det: "Has aplicado {mm} mm esta semana y faltan {f} mm.", faltan_sin: "Has aplicado {mm} mm. Faltan {f} mm y no te quedan días de riego marcados.",
     hecho: "Riego de la semana hecho", hecho_det: "Has aplicado {mm} mm: con lo que sabemos hoy, no hace falta más. Míralo otra vez si cambia el tiempo.",
     sin_fecha: "Falta la fecha de siembra", sin_fecha_det: "Ponla en «Cambiar mi instalación» para saber en qué fase está el cultivo.",
-    he_regado: "He regado", regado_mm: "Ya has aplicado {mm} mm esta semana.",
+    he_regado: "He regado", regado_hoy: "Regado hoy: {h}", apuntado_hoy: "Apuntado hoy: {c}, {h} ({p}).", deshacer: "Deshacer", deshecho: "Riego quitado del cuaderno.", regado_mm: "Ya has aplicado {mm} mm esta semana.",
     adulto_t: "Cálculo para árboles adultos.", adulto: "Si son jóvenes, te estamos pidiendo agua de más.", adulto_ir: "Dinos cuánto cubre la copa",
     como_regado: "Descontamos los riegos que apuntas esta semana, según el caudal que pusiste. Lo que regaste la semana pasada no cambia el cálculo.",
     como_extra: "Este cultivo usa los valores generales de la FAO-56. No lo hemos estudiado en el proyecto.",
@@ -93,10 +93,10 @@ var TEXTOS_PARCELAS = {
   },
   ca: {
     menu: "Seccions de l'app", b_riego: "El meu reg", b_cuaderno: "Quadern", b_mas: "Més",
-    faltan: "Et falten", faltan_det: "Has aplicat {mm} mm aquesta setmana i falten {f} mm.", faltan_sin: "Has aplicat {mm} mm. Falten {f} mm i no et queden dies de reg marcats.",
+    faltan: "Et falten", falta_uno: "Et falta", faltan_det: "Has aplicat {mm} mm aquesta setmana i falten {f} mm.", faltan_sin: "Has aplicat {mm} mm. Falten {f} mm i no et queden dies de reg marcats.",
     hecho: "Reg de la setmana fet", hecho_det: "Has aplicat {mm} mm: amb el que sabem avui, no en cal més. Torna-ho a mirar si canvia el temps.",
     sin_fecha: "Falta la data de sembra", sin_fecha_det: "Posa-la a «Canviar la instal·lació» per saber en quina fase és el cultiu.",
-    he_regado: "He regat", regado_mm: "Ja has aplicat {mm} mm aquesta setmana.",
+    he_regado: "He regat", regado_hoy: "Regat avui: {h}", apuntado_hoy: "Apuntat avui: {c}, {h} ({p}).", deshacer: "Desfer", deshecho: "Reg llevat del quadern.", regado_mm: "Ja has aplicat {mm} mm aquesta setmana.",
     adulto_t: "Càlcul per a arbres adults.", adulto: "Si són joves, et demanam aigua de més.", adulto_ir: "Digues-nos quant cobreix la capçada",
     como_regado: "Descomptam els regs que apuntes aquesta setmana, segons el cabal que vas posar. El que vas regar la setmana passada no canvia el càlcul.",
     como_extra: "Aquest cultiu fa servir els valors generals de la FAO-56. No l'hem estudiat al projecte.",
