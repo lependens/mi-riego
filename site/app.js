@@ -164,14 +164,15 @@
     var c = contornoDe(p); if (!c) return "";
     var f = S.encaja(c, an - 8, al - 8), con = sel !== undefined;
     function pol(z, k) { return '<polygon class="' + k + '" points="' + f(z).map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ") + '"/>'; }
+    var nombres = "";                                        // encima de todas las zonas: si no, la vecina los tapa
     var l = zonasDe(p).map(function (z) {
       var i = indiceDe(p, z.s), g = pol(z.c, i < 0 ? "libre" : con && i === sel ? "zona sel" : "zona");
       if (!con) return g;
       var n = i < 0 ? t("z_libre") : nombreSector(p, i), m = f([S.interior(z.c)])[0], x = f(z.c).map(function (q) { return q[0]; });
-      if (Math.max.apply(null, x) - Math.min.apply(null, x) > n.length * 9) g += '<text class="' + (i === sel ? "sel" : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + 5).toFixed(1) + '">' + n + "</text>";
+      if (Math.max.apply(null, x) - Math.min.apply(null, x) > n.length * 9) nombres += '<text class="' + (i === sel ? "sel" : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + 5).toFixed(1) + '">' + n + "</text>";
       return i < 0 ? g : '<a href="#/p/' + p.id + "/" + i + '" aria-label="' + n + '">' + g + "</a>";
     });
-    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + (l.length ? l.join("") : pol(c, "zona")) + pol(c, "borde") + "</svg>";
+    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + (l.length ? l.join("") : pol(c, "zona")) + pol(c, "borde") + nombres + "</svg>";
   }
   function indiceDe(p, id) { return id ? p.sectores.map(function (s) { return s.id; }).indexOf(id) : -1; }
   function nombreSector(p, i) {
