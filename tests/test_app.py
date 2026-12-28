@@ -601,7 +601,7 @@ class Pagina(unittest.TestCase):
             self.assertIn(k, errores)
         for e in errores.values():
             if e["valor"] is not None:
-                self.assertNotRegex(h, r"(?<![\d,])" + str(e["valor"]).replace(".", ",") + (" %" if e["unidad"] == "%" else " mm"))
+                self.assertNotRegex(h, r"(?<![\d,])" + str(e["valor"]).replace(".", ",") + (r"\s%" if e["unidad"] == "%" else " mm"))
 
     def test_sin_cookies_ni_envios(self):
         txt = self.ui + self.idx + self.tx
