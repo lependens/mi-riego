@@ -48,8 +48,22 @@
 
   function dentro(b, lat, lon) { return lat >= b.sur && lat <= b.norte && lon >= b.oeste && lon <= b.este; }
   function enEspana(lat, lon) { return dentro(ESPANA, lat, lon); }
-  // Si dos cajas se solapan, gana la primera (contrato)
-  function regionDe(regiones, lat, lon) { return regiones.filter(function (r) { return dentro(r.bbox, lat, lon); })[0] || null; }
+  /* Region de un sitio, o null si no cae en ninguna caja. La caja solo descarta: si cae en varias, gana la region del punto mas cercano
+   * (contrato). Si ese punto queda a mas de su max_km, puntoDe no lo da y el sitio esta fuera de zona. datos: ficheros ya leidos, por id.
+   * Mientras falte alguno por leer no se elige: se devuelve esa region y sinDatos dice «cargando». Una region caida (no disponible o con
+   * error) no apaga a sus vecinas: solo se devuelve si ninguna otra tiene un punto a menos de su max_km. */
+  function regionDe(regiones, lat, lon, datos) {
+    var l = regiones.filter(function (r) { return dentro(r.bbox, lat, lon); });
+    if (l.length < 2) return l[0] || null;
+    var falta = null, caida = null, mejor = null, md = Infinity;
+    l.forEach(function (r) {
+      var d = datos && datos[r.id];
+      if (r.disponible !== true || d === "error") { caida = caida || r; return; }
+      if (!d) { falta = falta || r; return; }
+      var c = cerca(d, lat, lon).km; if (c < md) { md = c; mejor = r; }
+    });
+    return falta || (caida && !(mejor && md <= mejor.max_km) ? caida : mejor);
+  }
 
   // indice.json: null si no es de este contrato. Una region sin limites o sin fichero no se puede usar y se descarta
   function indice(x) {
@@ -73,16 +87,20 @@
     return Date.parse(hoy) - Date.parse(d.dias_semana[6]) > 7 * 864e5 ? "caducado" : "espera";
   }
 
-  // El mismo criterio que la pagina de detalle: la estacion SiAR a menos de 1 km; si no, el punto de rejilla mas cercano
-  function puntoDe(datos, region, lat, lon) {
-    var best = null, bd = Infinity, est = null;
+  // La estacion SiAR a menos de 1 km y el punto de rejilla mas cercano. km: distancia al mas proximo de los dos (Infinity si no hay)
+  function cerca(datos, lat, lon) {
+    var best = null, bd = Infinity, est = null, ed = Infinity;
     datos.puntos.forEach(function (p) {
       var e = datos.estaciones[p.id];
-      if (e) { if (km(lat, lon, e.lat, e.lon) <= KM_ESTACION) est = p; return; }
+      if (e) { var k = km(lat, lon, e.lat, e.lon); if (k <= KM_ESTACION) { est = p; ed = k; } return; }
       var d = km(lat, lon, p.lat, p.lon); if (d < bd) { bd = d; best = p; }
     });
-    if (est) return est;
-    return bd <= region.max_km ? best : null;
+    return { estacion: est, rejilla: best, kmRejilla: bd, km: Math.min(bd, ed) };
+  }
+  // El mismo criterio que la pagina de detalle: la estacion si la hay; si no, el punto de rejilla
+  function puntoDe(datos, region, lat, lon) {
+    var c = cerca(datos, lat, lon);
+    return c.estacion || (c.kmRejilla <= region.max_km ? c.rejilla : null);
   }
 
   function num(x) { var v = parseFloat(String(x).replace(",", ".")); return isFinite(v) && v > 0 ? v : 0; }
