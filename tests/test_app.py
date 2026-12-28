@@ -197,6 +197,11 @@ class Pagina(unittest.TestCase):
         self.assertFalse(cache.startswith("riego-") or "riego-v2".startswith(propias))
         self.assertNotIn("caches.match(", sw)
 
+    def test_datos_guardados_desde_la_primera_apertura(self):
+        escucha = self.ui.index('addEventListener("controllerchange", cargarDatos)')
+        self.assertLess(escucha, self.ui.index('serviceWorker.register("sw.js")'))
+        self.assertIn('datos[r] = datos[r] || "error"', self.ui)      # si la segunda peticion falla, valen los de la primera
+
     def test_mismas_claves_que_la_app_antigua(self):
         # si cambian, quien ya tenia parcelas en este navegador deja de verlas
         for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "et0_idioma"):

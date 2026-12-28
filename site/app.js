@@ -561,14 +561,18 @@
     Object.keys(S.REGIONES).forEach(function (r) {
       fetch(S.REGIONES[r].dir + "ultimo.json", { credentials: "omit", cache: "no-cache" })
         .then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); })
-        .then(function (d) { datos[r] = d; }, function () { datos[r] = "error"; })
+        .then(function (d) { datos[r] = d; }, function () { datos[r] = datos[r] || "error"; })
         .then(function () { var v = ruta().v; if (v === "casa" || v === "ver") pintar(); else if (v === "sector") previo(); });
     });
   }
 
   lang = /[?&]lang=ca(&|$)/.test(location.search) ? "ca" : /[?&]lang=es(&|$)/.test(location.search) ? "es" : leer(CLAVE_IDIOMA) === "ca" ? "ca" : "es";
   cargarParcelas(); cargarApuntes();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+  if ("serviceWorker" in navigator) {
+    // La primera vez, los datos se piden antes de que sw.js este en marcha y no quedan guardados: al arrancar, se piden otra vez
+    navigator.serviceWorker.addEventListener("controllerchange", cargarDatos);
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
   window.addEventListener("hashchange", pintar);
   window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO) && !borrador && ruta().v !== "formApunte") { cargarParcelas(); cargarApuntes(); pintar(); } });
   pintar();
