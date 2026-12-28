@@ -11,24 +11,21 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - Apuntas lo que riegas y te dice lo que falta. El cuaderno se descarga para Excel; no es el cuaderno oficial.
-- Se instala en el móvil y abre sin cobertura con los últimos datos. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
+- Se instala en el móvil y abre sin cobertura con los últimos datos. Si no son de esta semana, no da ninguna cantidad. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
 
 ## Errores medidos
 
-Error absoluto medio de una semana, en estudios publicados en [Capitulo-2](https://github.com/lependens/Capitulo-2). ET0 es el agua que pierden el suelo y las plantas.
+Se mide el error de una semana de ET0 (el agua que pierden el suelo y las plantas) y de lluvia.
 
-| Qué | Illes Balears | Andalucía y Extremadura |
-|---|---|---|
-| ET0 | 7,4 % (2020–2025) y 6,1 % (2026) · [05.1](https://github.com/lependens/Capitulo-2/tree/main/studies/05_1_lluvia_kc_dual) | aproximadamente 9 % · [06.1](https://github.com/lependens/Capitulo-2/tree/main/studies/06_1_limpieza_hgb) |
-| Previsión del lunes | 8,6 %, experimental · [04, fase A](https://github.com/lependens/Capitulo-2/tree/main/studies/04_prevision_et0) | sin error conocido |
-| Lluvia | 3,6 mm con SiAR y AEMET; 4,5 mm solo con SiAR · [05.2](https://github.com/lependens/Capitulo-2/tree/main/studies/05_2_lluvia_sin_estacion) | Open-Meteo sin corregir |
+- **Dónde se ven:** en la app, en «¿Cómo lo calculamos?», con la zona de cada parcela.
+- **De dónde salen:** de estudios publicados en [Capitulo-2](https://github.com/lependens/Capitulo-2). La app los lee de su [índice de datos](https://lependens.github.io/Capitulo-2/data/v1/indice.json), con el estudio de cada cifra. Aquí no se copian, para que no queden viejos.
 
 Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no se ha medido.
 
 ## Qué no está validado
 
 - Nada se ha comprobado todavía en campo, en una finca regada con la app.
-- Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso el tomate puede dar aquí algo más de riego que en la página de Capitulo-2.
+- Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso los resultados pueden no coincidir con los de la página de Capitulo-2, que lleva su propio cálculo.
 - Ajuste por la copa del árbol, los doce cultivos añadidos con valores de la FAO-56 y el descuento del riego ya hecho.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.
 - Limitaciones conocidas del cálculo: [PENDIENTE.md](PENDIENTE.md).
@@ -47,14 +44,14 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 
 | Fichero de `site/` | Qué hace |
 |---|---|
-| `balance.js` | Necesidad semanal de agua. Copia exacta de Capitulo-2; un test avisa si dejan de ser iguales |
+| `balance.js` | Necesidad semanal de agua |
 | `sectores.js` | De la necesidad a las horas de cada sector |
-| `cultivos.js` | Consumo de cada cultivo y ajuste por copa (FAO-56) |
+| `cultivos.js` | Consumo y raíz de cada cultivo, y ajuste por copa (FAO-56) |
 | `cuaderno.js` | Riegos, abonados y notas |
 | `app.js`, `textos.js`, `app.css` | Pantallas y textos |
 | `sw.js` | Apertura sin cobertura |
 
-Los datos semanales se leen ya publicados de Capitulo-2; los campos están en [DATOS.md](DATOS.md).
+El cálculo es de este repo y es independiente de Capitulo-2. De allí solo se leen los datos semanales, según su [contrato v1](https://github.com/lependens/Capitulo-2/blob/main/prototipo_web/CONTRATO_DATOS.md): las regiones, sus límites, los errores, los avisos y la atribución salen de `indice.json`, no del código. Una región nueva aparece sola. Un test comprueba cada día lo publicado.
 
 ## Licencia
 
@@ -66,12 +63,7 @@ Los datos semanales se leen ya publicados de Capitulo-2; los campos están en [D
 
 App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quantes hores** a cada sector de la teva finca, amb l'error mesurat a la vista. Sense comptes ni anuncis. Funciona a les Illes Balears i, en proves, a Andalusia i Extremadura.
 
-**Errors mesurats** (error absolut mitjà d'una setmana, estudis de [Capitulo-2](https://github.com/lependens/Capitulo-2)):
-
-- Illes Balears: ET0, 7,4 % (2020–2025) i 6,1 % (2026); previsió del dilluns, 8,6 %, experimental; pluja, 3,6 mm amb SiAR i AEMET.
-- Andalusia i Extremadura: ET0, aproximadament 9 %; previsió, sense error conegut; pluja d'Open-Meteo sense corregir.
-
-Són errors de l'ET0 i de la pluja, no de les hores de reg.
+**Errors mesurats:** es veuen a l'app, a «Com ho calculam?». Surten d'estudis publicats a [Capitulo-2](https://github.com/lependens/Capitulo-2) i es llegeixen del seu [índex de dades](https://lependens.github.io/Capitulo-2/data/v1/indice.json). Són errors de l'ET0 i de la pluja, no de les hores de reg.
 
 **Què no està validat:** encara no s'ha comprovat res al camp. Tampoc el creixement de les arrels dels cultius anuals, l'ajust per la capçada, els dotze cultius afegits ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
 

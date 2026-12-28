@@ -1,6 +1,6 @@
-/* Cultivos de la app de riego: los que no vienen en los datos semanales, calendario de Kc y ajuste por copa.
+/* Cultivos de la app de riego: valores, calendario de Kc y ajuste por copa. Son de esta app: no se leen de los datos semanales.
  * Fuente: Allen et al. (1998), FAO-56. T11 = duracion de fases, T12 = Kc, T22 = raices (extremo inferior) y p.
- * Los 6 cultivos del estudio 05 siguen saliendo de los datos (config/thresholds_v5.json); aqui no se repiten.
+ * ESTUDIADOS: los 6 del estudio 05 de Capitulo-2, copiados el 28-12-2026 (config/thresholds_v5.json, Apache 2.0). EXTRA: anadidos aqui.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -11,6 +11,14 @@
   function c(ini, mid, end, fases, inicio, fuera, zr, p) {
     return { Kc_ini: ini, Kc_mid: mid, Kc_end: end, fases_dias: fases, inicio: inicio, Kc_fuera_temporada: fuera, Zr_m: zr, p: p };
   }
+  var ESTUDIADOS = {
+    citricos: c(0.70, 0.65, 0.70, [60, 90, 120, 95], "01-01", null, 1.2, 0.5),        // plantacion adulta sin cubierta, 70 % de copa
+    almendro: c(0.40, 0.90, 0.65, [30, 50, 130, 30], "03-01", 0.2, 1.0, 0.4),         // sin cubierta vegetal
+    olivo: c(0.65, 0.70, 0.70, [30, 90, 60, 90], "03-01", 0.5, 1.2, 0.65),            // 40-60 % de suelo cubierto por la copa
+    vina: c(0.30, 0.70, 0.45, [30, 60, 40, 80], "04-01", 0.2, 1.0, 0.45),             // uva de vino
+    tomate_verano: c(0.60, 1.15, 0.80, [30, 40, 45, 30], "04-15", null, 0.7, 0.4),    // de mesa, al aire libre, sin acolchado
+    cesped: c(0.80, 0.85, 0.85, null, null, null, 0.5, 0.5)                           // de estacion calida (bermuda, paspalum)
+  };
   var EXTRA = {
     // Frutales: T11 «Deciduous orchard», California, marzo (la misma fila que el almendro del 05); T12 sin cubierta y sin heladas
     frutal_hueso: c(0.55, 0.90, 0.65, [30, 50, 130, 30], "03-01", 0.2, 1.0, 0.5),
@@ -84,5 +92,5 @@
       return v !== null ? v : fuera !== null ? fuera : total >= 365 ? cu.Kc_end : null;
     });
   }
-  return { EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, kcSerie: kcSerie, raices: raices };
+  return { ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, kcSerie: kcSerie, raices: raices };
 });
