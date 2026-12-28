@@ -11,6 +11,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas con el dedo, sobre la foto aérea, o partes de lo declarado en SIGPAC. El dibujo dice con color y texto dónde toca regar hoy.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
+- En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.
 - Apuntas lo que riegas, con un toque desde el inicio, y te dice lo que falta. También suma el agua del año y, si tienes un límite, la que te queda. El cuaderno se descarga para Excel; no es el cuaderno oficial.
 - Agrupas las parcelas por finca y sacas una hoja con lo que toca cada día, para enviarla a quien riega o imprimirla.

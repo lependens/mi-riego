@@ -96,17 +96,21 @@
     return { m2: num(s.a) * num(s.b), lh: (s.sistema === "goteo" ? num(s.g) : 1) * num(s.q) };
   }
 
-  function cultivoDe(s) {
+  // d: un dia de la semana que se calcula; solo hace falta para saber de que anio es la fecha de partida del cultivo
+  function cultivoDe(s, d) {
     var base = propia(Cultivos.EXTRA, s.cultivo) ? Cultivos.EXTRA[s.cultivo] : propia(Cultivos.ESTUDIADOS, s.cultivo) ? Cultivos.ESTUDIADOS[s.cultivo] : null;
-    return base && Cultivos.conEpoca(s.cultivo, Cultivos.conCopa(s.cultivo, base, s.copa), s.inicio);
+    if (!base) return null;
+    var cu = Cultivos.conEpoca(s.cultivo, Cultivos.conCopa(s.cultivo, base, s.copa), s.inicio);
+    return propia(Cultivos.ANUALES, s.cultivo) && posterior(s.pleno, s, cu, d) ? Cultivos.conPleno(cu, inicioDe(s, cu, d), s.pleno) : cu;
   }
+  function inicioDe(s, cu, d) { return s.inicio || (cu.inicio ? d.slice(0, 4) + "-" + cu.inicio : ""); }
   /* Fin del ciclo de los anuales. Las fases son de tabla y el cultivo puede seguir en el campo: no se deja sin dosis sin preguntar.
    * La semana en que se acaba sigue con el Kc final; desde la siguiente se pregunta, y un «sigue» vale SIGUE_DIAS dias.
    * s.sigue y s.fin son fechas que pone el usuario. Las anteriores a la siembra son de otro cultivo y no cuentan */
   var SIGUE_DIAS = 30;
   function porCalendario(s) { return !s.fase || s.fase === "calendario"; }
   function pasado(s, cu, d) { return propia(Cultivos.ANUALES, s.cultivo) && Cultivos.diaCiclo(cu, d, s.inicio) > cu.fases_dias.reduce(function (t, v) { return t + v; }, 0); }
-  function posterior(f, s, cu, d) { return !!f && f > (s.inicio || (cu.inicio ? d.slice(0, 4) + "-" + cu.inicio : "")); }
+  function posterior(f, s, cu, d) { return !!f && f > inicioDe(s, cu, d); }
   function terminado(s, cu, d) { return propia(Cultivos.ANUALES, s.cultivo) && posterior(s.fin, s, cu, d); }
   function preguntar(s, cu, lunes) {
     return porCalendario(s) && pasado(s, cu, lunes) && !(posterior(s.sigue, s, cu, lunes) && Date.parse(lunes) - Date.parse(s.sigue) <= SIGUE_DIAS * 864e5);
@@ -117,6 +121,27 @@
       return [k, k, k, k, k, k, k];
     }
     return Cultivos.kcSerie(cu, dias, s.inicio).map(function (k, i) { return k === null && pasado(s, cu, dias[i]) ? cu.Kc_end : k; });
+  }
+
+  function mas(f, n) { return new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10); }
+  /* Linea de un anual sembrado: en que dia y fase esta hoy y cuando cambia. null si no es anual, falta la fecha, la fase es manual o aun no toca.
+   * fase: 0 inicial, 1 desarrollo, 2 media, 3 final, 4 pasado el ciclo de tabla. desde[i] = primer dia de la fase i; desde[4] = el siguiente al ultimo */
+  function linea(s, hoy) {
+    var cu = propia(Cultivos.ANUALES, s.cultivo) && porCalendario(s) && cultivoDe(s, hoy), ini = cu && inicioDe(s, cu, hoy);
+    if (!ini) return null;
+    var dia = Cultivos.diaCiclo(cu, hoy, ini), n = 0, desde = [ini].concat(cu.fases_dias.map(function (v) { n += v; return mas(ini, n); }));
+    if (dia < 1) return null;
+    return { dia: dia, total: n, fases: cu.fases_dias, desde: desde, fase: desde.filter(function (f) { return f <= hoy; }).length - 1,
+      pleno: posterior(s.pleno, s, cu, hoy) ? s.pleno : "", cosecha: posterior(s.cosecha, s, cu, hoy) ? s.cosecha : "", fin: posterior(s.fin, s, cu, hoy) ? s.fin : "" };
+  }
+  /* Al guardar otro cultivo u otra siembra en un sector ya recogido, lo de antes pasa a su historia. `nueva`: el usuario ha pulsado «Nueva siembra». Corregir la fecha o la instalacion no es otra siembra */
+  var MAX_ANTES = 20;
+  function resembrar(viejo, nuevo, nueva) {
+    var o = Object.assign({}, nuevo);
+    if (!viejo || !viejo.fin || (!nueva && nuevo.cultivo === viejo.cultivo && !(nuevo.inicio > viejo.inicio && nuevo.inicio >= viejo.fin))) return o;
+    o.antes = (viejo.antes || []).concat([{ cultivo: viejo.cultivo, inicio: viejo.inicio, fin: viejo.fin }]).slice(-MAX_ANTES);
+    ["pleno", "cosecha", "sigue", "fin"].forEach(function (k) { delete o[k]; });
+    return o;
   }
 
   /* Cuenta del agua dia a dia (mm netos): lo que gasta el cultivo, la lluvia que cuenta y lo que queda al acabar el dia (negativo = falta).
@@ -156,7 +181,7 @@
     var out = { punto: p, conError: (region.dominios_con_error || []).indexOf(p.dominio) >= 0, estado: "incompleto", n: (s.dias || []).filter(Boolean).length };
     var siar = siarDe(datos, p), mia = hecho && hecho.lluvia;
     out.lluviaPropia = !!mia && datos.dias_pasada.concat(datos.dias_semana).some(function (d) { return propia(mia, d); });
-    var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(s);
+    var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(s, datos.dias_semana[0]);
     if (!cu) return out;
     if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && porCalendario(s)) { out.estado = "sin_fecha"; return out; }
     if (terminado(s, cu, datos.dias_semana[0])) { out.terminado = true; out.estado = "sin_cultivo"; return out; }
@@ -384,6 +409,7 @@
     return Object.assign({ cultivo: cultivo, fase: "calendario", suelo: "franco_arenoso", sup: 1000, copa: 0, ef: 0, inicio: "", dias: dias(3) }, PARTIDA[cultivo]);
   }
 
+  function fechaOk(f) { return /^\d{4}-\d\d-\d\d$/.test(f) && !isNaN(Date.parse(f)); }
   function propia(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
   // Lee lo guardado sin fiarse de ello: descarta lo que no tenga forma de parcela.
@@ -403,7 +429,9 @@
             cultivo: s.cultivo, sistema: s.sistema, a: num(s.a), b: num(s.b), g: num(s.g), q: num(s.q), sup: num(s.sup),
             fase: ["calendario", "inicial", "desarrollo", "media", "final", "fuera"].indexOf(s.fase) >= 0 ? s.fase : "calendario",
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
-          ["sigue", "fin"].forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(s[k]) && !isNaN(Date.parse(s[k]))) o[k] = s[k]; });
+          ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
+          var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
+          if (antes.length) o.antes = antes.map(function (x) { return { cultivo: x.cultivo, inicio: fechaOk(x.inicio) ? x.inicio : "", fin: x.fin }; });
           return o;
         }) };
       if (typeof p.finca === "string" && p.finca.trim()) q.finca = p.finca.trim().slice(0, 40);
@@ -413,6 +441,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

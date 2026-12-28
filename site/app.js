@@ -353,7 +353,7 @@
     else if (sin.length < l.length) h.push('<p class="cifra">' + (sin.length ? '<span class="suave peq">' + t("agua_minimo") + "</span> " : "") + m3(total) + "</p>");
     if (lim) h.push('<div class="limite' + (queda < 0 ? " pasado" : "") + '"><i style="width:' + Math.min(100, total / lim * 100).toFixed(1) + '%"></i></div><p' + (queda < 0 ? ' class="ojo-t"' : "") + ">" + (queda < 0 ? t("agua_pasado", { x: m3(-queda), l: m3(lim) }) : t(sin.length ? "agua_queda_max" : "agua_queda", { x: m3(queda), l: m3(lim) })) + "</p>");
     if (l.length) h.push('<ul class="aguas">' + l.map(function (x) {
-      var i = indiceDe(p, x.s), n = i < 0 ? t("agua_quitado") : nombreSector(p, i);
+      var i = indiceDe(p, x.s), n = i < 0 ? t("agua_quitado") : nombreSector(p, i) + ((p.sectores[i].antes || []).some(function (y) { return y.fin >= anio; }) ? " " + t("agua_antes") : "");
       return "<li><span>" + n + "</span><span>" + (x.m3 === null ? "" : "<strong>" + m3(x.m3) + "</strong> · ") + fmt(x.mm * 10, 0) + "\u00a0m³/ha</span></li>";
     }).join("") + "</ul>");
     if (sin.some(function (x) { return indiceDe(p, x.s) >= 0; })) h.push('<p class="aviso peq">' + t(contornoDe(p) ? "agua_zonas" : "agua_sigpac") + "</p>");
@@ -361,6 +361,25 @@
       '<button type="button" class="boton" data-a="limite">' + t("guardar") + "</button></div></details></section>");
     return h.join("");
   }
+
+  // ------------------------------------------------------------ la linea del cultivo
+  /* En que dia y fase esta un anual, y botones para corregirlo con lo que se ve en el campo. Lo que se marca se puede quitar.
+   * «Ya cubre el suelo» mueve las fases, y con ellas la dosis. La cosecha solo se apunta: de la FAO-56 no sale cuando empieza */
+  function lineaHTML(s) {
+    var l = S.linea(s, hoyMadrid()), h = [], antes = (s.antes || []).slice().reverse();
+    if (!C.ANUALES[s.cultivo]) return "";
+    if (l && !l.fin) {
+      h.push("<h2>" + t("li_dia", { d: l.dia }) + ": " + t("li_f")[l.fase] + '</h2><div class="ciclo" aria-hidden="true">' + l.fases.map(function (n, j) { return '<i class="f' + j + '" style="flex:' + n + '"></i>'; }).join("") +
+        '<b style="left:' + (Math.min(1, (l.dia - .5) / l.total) * 100).toFixed(1) + '%"></b></div><ul class="leyenda">' + t("li_l").map(function (x, j) { return '<li><i class="f' + j + '"></i>' + x + "</li>"; }).join("") + "</ul>");
+      function fila(et, f, quita) { return "<li><span>" + t(et) + "</span><span><strong>" + fecha(f, true) + "</strong>" + (quita ? '<button type="button" data-a="li_quita" data-c="' + quita + '" data-k="lq' + quita + '" aria-label="' + t("li_quita") + ": " + t(et) + '">' + t("li_quita") + "</button>" : "") + "</span></li>"; }
+      h.push('<ul class="hitos">' + fila("li_inicio", l.desde[0]) + (l.pleno ? fila("li_cubre", l.pleno, "pleno") : fila(l.fase < 2 ? "li_pleno" : "li_pleno_ya", l.desde[2])) + (l.cosecha ? fila("li_cosecha", l.cosecha, "cosecha") : "") + fila(l.fase < 4 ? "li_fin" : "li_fin_ya", l.desde[4]) + "</ul>");
+      h.push('<div class="dos">' + (l.pleno || l.fase > 2 || l.dia < 3 ? "" : '<button type="button" class="op" data-a="li_pon" data-c="pleno">' + t("li_b_cubre") + "</button>") + (l.cosecha ? "" : '<button type="button" class="op" data-a="li_pon" data-c="cosecha">' + t("li_b_cosecha") + "</button>") +
+        (l.fase > 3 ? "" : '<button type="button" class="op" data-a="recogido">' + t("li_b_fin") + "</button>") + '</div><p class="suave peq">' + t("li_nota") + "</p>");
+    } else if (s.fase !== "calendario") h.push("<h2>" + t("li_t") + '</h2><p class="suave peq">' + t("li_mano") + "</p>");
+    if (antes.length) h.push("<h2>" + t("li_antes") + '</h2><ul class="hitos">' + antes.map(function (x) { return "<li><span>" + T[lang].cultivos[x.cultivo] + "</span><span>" + (x.inicio ? fechaAnio(x.inicio) + " – " : "") + fechaAnio(x.fin) + "</span></li>"; }).join("") + "</ul>");
+    return h.length ? "<section>" + h.join("") + "</section>" : "";
+  }
+  function fechaAnio(f) { return f.split("-").reverse().map(Number).join("/"); }
 
   // ------------------------------------------------------------ una parcela
   function ver(r) {
@@ -379,9 +398,10 @@
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
     if (x.estado === "acabado") h.push('<div class="dos"><button type="button" class="op" data-a="sigue">' + t("si_sigue") + '</button><button type="button" class="op" data-a="recogido">' + t("no_sigue") + "</button></div>");
-    else if (x.terminado) h.push('<button type="button" class="boton" data-a="sigue">' + t("vuelve") + "</button>");
+    else if (x.terminado) h.push('<button type="button" class="boton lleno" data-a="resembrar">' + t("resembrar") + '</button><button type="button" class="boton" data-a="sigue">' + t("vuelve") + "</button>");
     if (!S.instalacion(s).lh) h.push('<a class="boton lleno" href="#/p/' + p.id + "/sector/" + i + '">' + t("decir") + "</a>");
-    else if (ok) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
+    else if (ok && !x.terminado) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
+    h.push(lineaHTML(s));
     h.push('<section class="plano-p"><h2>' + t("tu_parcela") + "</h2>" + (contornoDe(p) ?
       dibujo(p, 340, 210, i) + '<p class="suave peq">' + [superficie(p), t(zonasDe(p).length ? "z_toca" : "z_invita")].filter(Boolean).join(". ") + '</p><div class="dos"><a class="op" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + '</a><a class="op" href="#/p/' + p.id + '/mapa">' + t("ver_mapa") + "</a></div>" + sobrantesHTML(p) :
       '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>") + (p.sectores.length > 1 ? listaEstados(p, i) : "") + "</section>");
@@ -654,11 +674,14 @@
     return '<div class="paso"><label for="f_' + id + '">' + et + '</label><span><button type="button" data-a="paso" data-f="' + id + '" data-d="-' + d + '" aria-label="' + t("menos") + ": " + et + '">−</button><input id="f_' + id + '" data-f="' + id +
       '" inputmode="decimal" autocomplete="off" data-max="' + max + '" value="' + String(v).replace(".", ",") + '"><button type="button" data-a="paso" data-f="' + id + '" data-d="' + d + '" aria-label="' + t("mas") + ": " + et + '">+</button></span></div>';
   }
+  var siembra = false;                                      // se llega por «Nueva siembra»: la fecha sale vacia
   function formSector(r) {
     var p = r.nueva ? borrador.parcela : r.p, otro = !r.nueva && !p.sectores[r.i];
     if (!borrador || !borrador.sector || borrador.clave !== location.hash) {
       var base = r.nueva ? S.sectorNuevo(borrador.cultivo) : otro ? S.sectorNuevo("citricos") : JSON.parse(JSON.stringify(p.sectores[r.i]));
       borrador = r.nueva ? Object.assign(borrador, { sector: base, clave: location.hash }) : { sector: base, clave: location.hash };
+      if (siembra && !r.nueva && !otro) { base.inicio = ""; olvida(base); borrador.siembra = true; }
+      siembra = false;
     }
     borrador.para = p; borrador.i = r.i;
     var s = borrador.sector, as = s.sistema === "aspersion", h = [];
@@ -759,11 +782,13 @@
     }).catch(function () { aviso = t("copia_mal"); }).then(pintar);
   }
 
+  // Otro cultivo, otra siembra u otra fase: lo marcado ya no vale. La historia del sector se queda
+  function olvida(s) { ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { delete s[k]; }); }
   function leerCampo(inp) {
     var f = inp.getAttribute("data-f"), s = borrador.sector;
     if (f === "suelo" || f === "fase" || f === "inicio") {
       s[f] = inp.value;
-      if (f !== "suelo") { delete s.sigue; delete s.fin; }     // otra siembra u otra fase: lo contestado ya no vale
+      if (f !== "suelo") olvida(s);
     }
     else {
       var v = parseFloat(inp.value.replace(",", ".")), max = +inp.getAttribute("data-max");
@@ -792,6 +817,9 @@
     // ¿Sigue en el campo? Dos respuestas, y las dos se pueden cambiar despues
     sigue: function () { var r = ruta(), s = r.p.sectores[r.i]; delete s.fin; s.sigue = hoyMadrid(); aviso = guardar() ? "" : t("no_guarda"); pintar(); },
     recogido: function () { var r = ruta(), s = r.p.sectores[r.i]; delete s.sigue; s.fin = hoyMadrid(); aviso = guardar() ? "" : t("no_guarda"); pintar(); },
+    resembrar: function () { siembra = true; ir("#/p/" + ruta().p.id + "/sector/" + ruta().i); },
+    li_pon: function (e) { ruta().p.sectores[ruta().i][e.getAttribute("data-c")] = hoyMadrid(); aviso = guardar() ? "" : t("no_guarda"); pintar(); },
+    li_quita: function (e) { delete ruta().p.sectores[ruta().i][e.getAttribute("data-c")]; aviso = guardar() ? "" : t("no_guarda"); pintar(); },
     gps: function () {
       if (!navigator.geolocation) { lugar(t("ubic_no")); return; }
       navigator.geolocation.getCurrentPosition(function (g) { if ($("lugar")) situar(g.coords.latitude, g.coords.longitude); }, function () { if ($("lugar")) lugar(t("ubic_no")); }, { enableHighAccuracy: true, timeout: 15000 });
@@ -823,7 +851,7 @@
       var c = e.getAttribute("data-c");
       if (borrador.sector && ruta().v === "sector") {
         var nuevo = !borrador.para.sectores[borrador.i];
-        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; delete borrador.sector.sigue; delete borrador.sector.fin; }
+        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
         pintar();
       } else {
         borrador.cultivo = c; borrador.sector = null;
@@ -860,7 +888,7 @@
       var b = borrador, p = b.para;
       if (!b.sector.id) b.sector.id = nuevoId();
       b.sector.ef = S.eficiencia(b.sector.ef);
-      p.sectores[b.i || 0] = b.sector;
+      p.sectores[b.i || 0] = S.resembrar(p.sectores[b.i || 0], b.sector, b.siembra);
       if (b.nueva) parcelas.push(p);
       var i = b.i || 0; guardar(); borrador = null; ir("#/p/" + p.id + "/" + i, true);
     },
