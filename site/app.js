@@ -137,6 +137,16 @@
     }).join("");
   }
 
+  // Silueta de la parcela y superficie segun SIGPAC. Se dibuja con lo guardado: sin mapa ni internet
+  function silueta(p, lado) {
+    var c = p.sigpac && p.sigpac.contorno;
+    return c ? '<svg class="silueta" aria-hidden="true" width="' + lado + '" height="' + lado + '" viewBox="-3 -3 ' + (lado + 6) + " " + (lado + 6) + '"><polygon points="' + S.silueta(c, lado) + '"/></svg>' : "";
+  }
+  function superficie(p) {
+    var ha = p.sigpac ? p.sigpac.ha : 0;
+    return !ha ? "" : ha < 0.1 ? fmt(ha * 1e4, 0) + "\u00a0m²" : fmt(ha, 2) + "\u00a0ha";
+  }
+
   // ------------------------------------------------------------ inicio
   function casa() {
     var h = ['<div class="cab"><h1>' + t(parcelas.length ? "titulo" : "vacio_t") + '</h1><button type="button" class="idioma" data-a="idioma" data-k="idioma" lang="' + (lang === "es" ? "ca" : "es") + '">' + t("otro_idioma") + "</button></div>"];
@@ -150,7 +160,7 @@
     parcelas.forEach(function (p) {
       var rs = p.sectores.map(function (s) { return planDe(p, s); });
       var riega = rs.some(function (r) { return r.estado === "riega"; });
-      h.push('<a class="tarjeta' + (riega ? " riega" : "") + '" href="#/p/' + p.id + '"><span class="nom">' + esc(p.nombre) + "</span>");
+      h.push('<a class="tarjeta' + (riega ? " riega" : "") + '" href="#/p/' + p.id + '"><span class="cima"><span><span class="nom">' + esc(p.nombre) + "</span>" + (superficie(p) ? "<span>" + superficie(p) + "</span>" : "") + "</span>" + silueta(p, 56) + "</span>");
       p.sectores.forEach(function (s, i) {
         var e = rs[i].estado;
         h.push('<span class="fila"><span>' + T[lang].cultivos[s.cultivo] + '</span><span class="val' + (e === "nada" || e === "hecho" ? " nada" : e === "riega" ? "" : " duda") + '">' + titular(rs[i]) + "</span></span>");
@@ -174,7 +184,7 @@
         return '<button type="button" data-a="ver" data-i="' + j + '" data-k="s' + j + '" aria-pressed="' + (j === i) + '">' + T[lang].cultivos[q.cultivo] + (igual ? " " + (j + 1) : "") + "</button>";
       }).join("") + "</div>");
     }
-    h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + T[lang].cultivos[s.cultivo]) + (ok ? "<br>" + rango(d) : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + titular(x) + "</p><p>" + cantidad(x, s) + "</p></div>");
+    h.push('<div class="cima"><h1>' + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + T[lang].cultivos[s.cultivo]) + (ok ? "<br>" + rango(d) : "") + (superficie(p) ? "<br>" + superficie(p) : "") + "</h1>" + (p.sigpac && p.sigpac.contorno ? '<a class="ver-mapa" href="#/p/' + p.id + '/editar">' + silueta(p, 84) + "<span>" + t("ver_mapa") + "</span></a>" : "") + '</div><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + titular(x) + "</p><p>" + cantidad(x, s) + "</p></div>");
     if (ok && diaHoy(d) < 0) h.push('<p class="aviso peq">' + t(caducado(d) ? "muy_viejo" : "viejo") + "</p>");
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
@@ -200,6 +210,7 @@
         '</p><p><a href="' + WEB + '?lang=' + lang + (reg === "peninsula" ? "&region=peninsula" : "") + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
     h.push('<a class="boton" href="#/p/' + p.id + "/sector/" + i + '">' + t("cambiar") + '</a><a class="boton plano" href="#/p/' + p.id + '/sector/nuevo">' + t("otro") + '</a><a class="boton plano" href="#/p/' + p.id + '/editar">' + t("editar") + "</a>");
+    if (p.sigpac && !p.sigpac.contorno) h.push('<button type="button" class="boton plano" data-a="contorno" data-k="contorno">' + t("sig_contorno") + "</button>");
     app.innerHTML = h.join("");
   }
 
@@ -261,6 +272,11 @@
     L.control.layers(bases, null, { collapsed: false }).addTo(mapa);
     mapa.on("click", function (e) { situar(e.latlng.lat, e.latlng.lng, null, null, true); });
     if (b.lat !== null) ponerMarca();
+    if (b.sigpac && b.sigpac.contorno) ponerContorno(b.sigpac.contorno);
+  }
+  function ponerContorno(c) {
+    contorno = window.L.polygon(c, { color: "#0b5c8a", weight: 3, fillOpacity: .2, interactive: false }).addTo(mapa);
+    mapa.fitBounds(contorno.getBounds(), { maxZoom: 18, animate: false });
   }
   function ponerMarca() {
     if (!mapa) return;
@@ -281,26 +297,32 @@
     ponerMarca(); lugar();
     if (mapa) {
       if (contorno) { mapa.removeLayer(contorno); contorno = null; }
-      if (poligono) { contorno = window.L.polygon(poligono, { color: "#0b5c8a", weight: 3, fillOpacity: .2, interactive: false }).addTo(mapa); mapa.fitBounds(contorno.getBounds(), { maxZoom: 18 }); }
+      if (poligono) ponerContorno(poligono);
       else if (!sinMover) mapa.setView([b.lat, b.lon], 16);
     }
     return true;
   }
 
+  // Un recinto de SIGPAC, por punto o por codigo; null si ahi no hay ninguno
+  function pedirRecinto(camino) {
+    return fetch(SIG + "servicioconsultassigpac/query/" + camino + ".json", { credentials: "omit", referrerPolicy: "no-referrer" })
+      .then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); })
+      .then(function (l) {
+        var r = Array.isArray(l) ? l[0] : null, w = r && S.wkt(r.wkt);
+        if (!w) return null;
+        var ref = [r.provincia, r.municipio, r.agregado, r.zona, r.poligono, r.parcela, r.recinto].map(function (n) { return parseInt(n, 10) || 0; }).join(":");
+        return { lat: w.lat, lon: w.lon, poligono: w.contorno, sigpac: { ref: ref, ha: +r.superficie || 0, uso: String(r.uso_sigpac || ""), contorno: S.contorno(w.contorno) } };
+      });
+  }
   function sigpac(camino, punto) {
     var b = borrador.parcela;
     lugar(t("sig_buscando"));
-    fetch(SIG + "servicioconsultassigpac/query/" + camino + ".json", { credentials: "omit", referrerPolicy: "no-referrer" })
-      .then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); })
-      .then(function (l) {
-        if (!borrador || borrador.parcela !== b || !$("lugar")) return;
-        if (punto && (punto[0] !== b.lat || punto[1] !== b.lon)) return;   // mientras tanto se ha tocado otro punto
-        var r = Array.isArray(l) ? l[0] : null, w = r && S.wkt(r.wkt);
-        if (!w) { lugar(t("sig_nada")); return; }
-        var ref = [r.provincia, r.municipio, r.agregado, r.zona, r.poligono, r.parcela, r.recinto].map(function (n) { return parseInt(n, 10) || 0; }).join(":");
-        situar(punto ? punto[0] : w.lat, punto ? punto[1] : w.lon, { ref: ref, ha: +r.superficie || 0, uso: String(r.uso_sigpac || "") }, w.contorno);
-      })
-      .catch(function () { if (borrador && borrador.parcela === b) lugar(t("sig_error")); });
+    pedirRecinto(camino).then(function (r) {
+      if (!borrador || borrador.parcela !== b || !$("lugar")) return;
+      if (punto && (punto[0] !== b.lat || punto[1] !== b.lon)) return;   // mientras tanto se ha tocado otro punto
+      if (!r) { lugar(t("sig_nada")); return; }
+      situar(punto ? punto[0] : r.lat, punto ? punto[1] : r.lon, r.sigpac, r.poligono);
+    }).catch(function () { if (borrador && borrador.parcela === b) lugar(t("sig_error")); });
   }
   function municipios(prov) {
     var sel = $("s_mun"); sel.innerHTML = ""; sel.disabled = true;
@@ -454,6 +476,18 @@
     coords: function () {
       var la = parseFloat($("lat").value.replace(",", ".")), lo = parseFloat($("lon").value.replace(",", "."));
       if (isFinite(la) && isFinite(lo)) situar(la, lo); else lugar(t("fuera_zona"));
+    },
+    // Parcelas guardadas antes de que la app recordara el contorno: se pide por su codigo, solo si el usuario pulsa
+    contorno: function () {
+      var p = ruta().p, clave = location.hash, ref = p.sigpac.ref;
+      aviso = t("sig_buscando"); pintar();
+      pedirRecinto("recinfo/" + ref.split(":").join("/")).then(function (r) {
+        if (!r || r.sigpac.ref !== ref || !r.sigpac.contorno) return t("sig_nada_c");
+        var q = parcelas.filter(function (x) { return x.id === p.id; })[0];
+        if (!q || !q.sigpac || q.sigpac.ref !== ref) return "";
+        q.sigpac = r.sigpac;
+        return guardar() ? t("sig_contorno_ok") : t("no_guarda");
+      }).catch(function () { return t("sig_error_c"); }).then(function (x) { if (location.hash === clave) { aviso = x; pintar(); } });
     },
     sigpunto: function () { var b = borrador.parcela; sigpac("recinfobypoint/4326/" + b.lon.toFixed(5) + "/" + b.lat.toFixed(5), [b.lat, b.lon]); },
     sigcodigo: function () {

@@ -24,6 +24,12 @@ button { cursor: pointer; }
 .tarjeta { display: flex; flex-direction: column; gap: .65rem; padding: 1.1rem; border-radius: 14px; background: #fff; color: var(--tinta); text-decoration: none; }
 .tarjeta.riega { background: var(--agua); color: #fff; }
 .tarjeta .nom { font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
+.cima { display: flex; justify-content: space-between; align-items: center; gap: .9rem; }
+.tarjeta .cima > span { display: flex; flex-direction: column; min-width: 0; }
+.silueta { flex: none; }
+.silueta polygon { fill: var(--agua-c); stroke: var(--agua); stroke-width: 2; stroke-linejoin: round; }
+.riega .silueta polygon, .heroe .silueta polygon { fill: #ffffff33; stroke: #fff; }
+.ver-mapa { flex: none; display: flex; flex-direction: column; align-items: center; gap: .3rem; color: #fff; font-size: .88rem; }
 .tarjeta .fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem .75rem; }
 .tarjeta .fila + .fila { border-top: 1px solid #ffffff4d; padding-top: .6rem; }
 .tarjeta:not(.riega) .fila + .fila { border-color: var(--linea); }
