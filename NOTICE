@@ -20,6 +20,10 @@ Apache 2.0 (LICENCIAS/Apache-2.0.txt). Copiado el 28-12-2026 del commit 720d62d:
   tests/test_prototipo_web_1c.py). Copiado del commit 94deecf.
 - tests/muestra/: extracto de los datos publicados y del estudio 05.
 
+site/polygon-clipping.js: polygon-clipping 0.15.7, de Mike Fogel y otros, con
+licencia MIT (LICENCIAS/polygon-clipping-MIT.txt). Sin cambios, salvo la última
+línea, que apuntaba a un mapa de fuentes.
+
 Tipografía Archivo (Omnibus-Type): SIL OFL 1.1 (site/fuentes/ARCHIVO-OFL.txt).
 
 Datos de tests/muestra/: SiAR (Ministerio de Agricultura, Pesca y Alimentación)

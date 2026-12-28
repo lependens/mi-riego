@@ -9,7 +9,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 ## Qué hace
 
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
-- Si hay varios cultivos, divides la parcela en zonas con el dedo, sobre la foto aérea, o partes de lo declarado en SIGPAC. El dibujo dice con color y texto dónde toca regar hoy.
+- Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.

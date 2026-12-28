@@ -12,7 +12,7 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), Z=require('./zonas.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
@@ -145,6 +145,42 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.geo("S.cortar(U,pt(55,60),pt(95,60)).partes.map(n).sort((a,b)=>a-b)"), [1200, 5700])
         # el nombre cae dentro de la zona, no en el hueco
         self.assertTrue(self.geo("(q=>{const x=(q[1]-2.9)/K*100,y=(q[0]-39.6)/.000009;return y<30||x<30||x>60})(S.interior(U))"))
+
+    def test_unir_dos_zonas(self):
+        # el caso real: se corta, y una parte se vuelve a cortar; la esquina de ese corte cae en medio del borde de la primera zona
+        d = "const t=S.cortar(R,pt(-5,30),pt(55,45)).partes.map(c=>({c:S.contorno(c)})), g=t[0].c.some(q=>q[0]>39.6008)?t[0]:t[1], a=t.find(z=>z!==g), [x,y]=Z.cortar(g,pt(-5,70),pt(25,20)).partes.map(z=>({c:S.contorno(z.c)}));"
+        z = lambda e: self.js(f"(()=>{{{self.GEO}{d}return {e}}})()")
+        self.assertEqual(z("[n(Z.unir(x,y).c)===n(g.c), 'h' in Z.unir(x,y), n(Z.unir(Z.unir(x,y),a).c)]"), [True, False, 5000])
+        # valen las que ya estan guardadas con unos centimetros de diferencia; no, las separadas ni las que solo se tocan en una esquina
+        c = "(x0,y0,x1,y1)=>({c:[pt(x0,y0),pt(x1,y0),pt(x1,y1),pt(x0,y1),pt(x0,y0)]})"
+        self.assertEqual(self.geo(f"(c=>[n(Z.unir(c(0,0,50,40),c(0,40.3,50,100)).c), Z.unir(c(0,0,50,40),c(0,45,50,100)), Z.unir(c(0,0,20,40),c(20,40,50,100))])({c})"), [5000, None, None])
+
+    def test_recinto_con_puntos(self):
+        pr = "const q=(x0,y0,x1,y1)=>[pt(x0,y0),pt(x1,y0),pt(x1,y1),pt(x0,y1)], m=z=>Math.round(Z.m2(z)/50)*50;"
+        x = lambda e: self.js(f"(()=>{{{self.GEO}{pr}return {e}}})()")
+        # dentro, sin tocar el linde: la zona de alrededor queda con un hueco y entre las dos suman lo de antes
+        r = "Z.recinto(R,[{c:R,v:'s:a'}],q(10,20,30,60))"
+        self.assertEqual(x(f"(r=>[m(r.nueva),r.zonas.map(z=>[m(z),z.v,z.h.length])])({r})"), [800, [[4200, "s:a", 1]]])
+        # el hueco se guarda, y al unirlas desaparece. El nombre no cae dentro del hueco
+        self.assertEqual(x(f"(r=>[S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({{id:'a'}},s)],sigpac:{{ref:'7:1',contorno:R}},zonas:[{{c:r.nueva.c,s:''}},{{c:r.zonas[0].c,h:r.zonas[0].h,s:'a'}}]}}]}})[0].zonas.map(z=>[z.s,'h' in z,m(z)]), m(Z.unir(r.nueva,r.zonas[0])), 'h' in Z.unir(r.nueva,r.zonas[0])])({r})"),
+                         [[["", False, 800], ["a", True, 4200]], 5000, False])
+        self.assertTrue(x(f"(r=>{{const [a,b]=S.interior(r.zonas[0].c,r.zonas[0].h),X=(b-2.9)/K*100,Y=(a-39.6)/.000009;return X<10||X>30||Y<20||Y>60}})({r})"))
+        # a caballo de dos zonas y saliendose de la parcela: solo cuenta lo de dentro, y se quita de las dos
+        self.assertEqual(x("(r=>[m(r.nueva),r.zonas.map(z=>[m(z),z.v])])(Z.recinto(R,[{c:q(0,0,50,50),v:'a'},{c:q(0,50,50,100),v:'b'}],q(-10,40,20,60)))"), [400, [[2300, "a"], [2300, "b"]]])
+        # cruzado, fuera, minimo o en dos trozos: no vale
+        for malo in ("[pt(10,10),pt(40,40),pt(40,10),pt(10,40)]", "q(60,0,80,20)", "q(10,10,12,12)", "[pt(1,1),pt(9,9)]"):
+            self.assertIsNone(x(f"Z.recinto(R,[{{c:R}}],{malo})"), malo)
+        self.assertIsNone(x("Z.recinto(U,[{c:U}],q(-5,60,95,80))"))
+
+    def test_cortar_alrededor_de_un_recinto(self):
+        x = lambda a, b: self.geo(f"(r=>[r.nueva,r.zonas[0]].map(z=>(y=>y&&y.partes.map(z=>Math.round(Z.m2(z)/10)*10).sort((a,b)=>a-b))(Z.cortar(z,{a},{b}))))(Z.recinto(R,[{{c:R}}],[pt(5,20),pt(45,20),pt(45,60),pt(5,60)]))")
+        self.assertEqual(x("pt(3,40)", "pt(47,40)"), [[800, 800], None])                 # solo por el recinto: se parte el recinto
+        self.assertEqual(x("pt(-5,80)", "pt(55,80)"), [None, [1000, 2400]])              # por fuera: el recinto queda entero
+        self.assertEqual(x("pt(-5,40)", "pt(55,40)")[1], [1200, 2200])
+
+    def test_punto_pegado_al_linde(self):
+        x = lambda p, m: self.geo(f"(q=>[Math.round((q[1]-2.9)/K*100),Math.round((q[0]-39.6)/.000009)])(Z.pegar([{{c:R}}],{p},{m}))")
+        self.assertEqual([x("pt(48,30)", 3), x("pt(49,98)", 3), x("pt(40,30)", 3)], [[50, 30], [50, 100], [40, 30]])
 
     def test_sectores_sobrantes(self):
         # el caso real: olivo y almendro ya estaban y, al dividir, se crearon otra vez
