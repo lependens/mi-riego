@@ -532,19 +532,33 @@
       '<p class="suave peq">' + t("go_guarda") + '</p><p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-a="goteros_ok">' + t("go_ok") + "</button>" +
       '<button type="button" class="boton plano rojo" id="g_vaciar" data-a="goteros_vaciar"' + (s.mide ? "" : " hidden") + ">" + t("go_vaciar") + "</button>";
   }
+  function lh(v) { return v.toLocaleString(lang === "ca" ? "ca-ES" : "es-ES", { maximumFractionDigits: 2 }) + "\u00a0L/h"; }
+  // Pasar el caudal medido a la instalacion cambia las horas: antes se ensena cuanto, y despues se puede volver al que habia
+  function usarHTML(p, s, u, q, bien) {
+    if (q.igual) return "<p>" + t("go_igual") + "</p>" + (u.q && u.q !== s.q ? '<button type="button" class="boton" data-a="goteros_volver">' + t("go_volver", { q: lh(u.q) }) + "</button>" : "");
+    if (q.raro) return '<p class="ojo-t">' + t("go_raro") + "</p>";
+    var a = planDe(p, s), b = planDe(p, Object.assign({}, s, { q: q.v })), semana = a.estado === "riega" && b.estado === "riega" && titular(a) !== titular(b);
+    return (q.dif ? "<p>" + t(q.dif < 0 ? "go_menos" : "go_mas", { d: Math.abs(q.dif) }) + "</p>" : "") +
+      (q.horas ? "<p>" + t(q.horas > 0 ? "go_mas_h" : "go_menos_h", { d: Math.abs(q.horas) }) + (semana ? " " + t("go_semana", { a: titular(a), b: titular(b) }) : "") + "</p>" : "") + (bien ? "" : '<p class="ojo-t">' + t("go_antes_arregla") + "</p>") +
+      '<button type="button" class="boton" data-a="goteros_usar">' + t("go_usar", { q: lh(q.v) }) + '</button><p class="suave peq">' + t("go_dosis") + "</p>";
+  }
   function verGoteros(r) {
-    var p = r.p, s = p.sectores[r.i], l = s.goteros.slice().reverse(), u = l[0], c = G.calcular(u), h = [], dif = u.q ? Math.round((c.media / u.q - 1) * 100) : 0, bien = c.uniformidad >= 86;
+    var p = r.p, s = p.sectores[r.i], l = s.goteros.slice().reverse(), u = l[0], c = G.calcular(u), h = [], q = G.comparar(c.media, s.q), bien = c.uniformidad >= 86;
     h.push(volver("#/p/" + p.id + "/" + r.i, p.nombre) + "<h1>" + t("go_t") + '</h1><p class="suave">' + esc(p.nombre) + " · " + nombreSector(p, r.i) + " · " + fechaAnio(u.f) + "</p>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
     h.push('<section class="plano-p"><h2>' + t("go_reparto") + '</h2><p class="cifra">' + c.uniformidad + "\u00a0% <span>" + t("go_clases")[c.clase] + "</span></p><p>" + t("go_que", { u: c.uniformidad }) + "</p></section>");
     if (!bien) h.push('<div class="aviso"><p><strong>' + t("go_mal_t") + "</strong></p><p>" + t("go_mal") + "</p></div>");
     h.push("<section><h2>" + t("go_cada") + "</h2>" + dibujoGoteros(c) + (c.iguales ? "" : '<p class="peq"><i class="poco-l"></i>' + t("go_peores", { l: c.peores.map(goteroTxt).join("; ") }) + "</p>") + (c.secos ? '<p class="ojo-t">' + t(c.secos === 1 ? "go_seco" : "go_secos", { n: c.secos }) + "</p>" : "") + "</section>");
-    h.push("<section><h2>" + t("go_caudal") + '</h2><ul class="datos">' + dato(t("go_medido"), fmt(c.media, 1) + "\u00a0L/h") + (u.q ? dato(t("go_puesto"), fmt(u.q, u.q % 1 ? 1 : 0) + "\u00a0L/h") : "") + "</ul>" + (!u.q ? "" : "<p>" + (dif ? t(dif < 0 ? "go_menos" : "go_mas", { d: Math.abs(dif) }) : t("go_igual")) + "</p>") +
-      (dif < -50 || dif > 100 ? '<p class="ojo-t">' + t("go_raro") + "</p>" : "") + '<p class="suave peq">' + t("go_dosis") + "</p></section>");
-    if (l.length > 1) h.push("<section><h2>" + t("go_antes") + '</h2><ul class="datos">' + l.slice(1).map(function (x) { var y = G.calcular(x); return dato(fechaAnio(x.f), uniformidadTxt(y) + " · " + fmt(y.media, 1) + "\u00a0L/h"); }).join("") + "</ul></section>");
+    h.push("<section><h2>" + t("go_caudal") + '</h2><ul class="datos">' + dato(t("go_medido"), lh(q.v)) + (s.q ? dato(t("go_puesto"), lh(s.q)) : "") + "</ul>" + usarHTML(p, s, u, q, c.uniformidad >= 80) + "</section>");
+    if (l.length > 1) h.push("<section><h2>" + t("go_antes") + '</h2><ul class="datos">' + l.slice(1).map(function (x) { var y = G.calcular(x); return dato(fechaAnio(x.f), uniformidadTxt(y) + " · " + lh(G.caudal(y.media))); }).join("") + "</ul></section>");
     h.push("<details><summary>" + t("go_como") + '</summary><div class="peq"><p>' + t("go_metodo") + '</p><p><a href="' + FUENTE_GOTEROS + '">' + t("go_fuente") + "</a></p></div></details>");
     h.push('<a class="boton" href="#/p/' + p.id + "/goteros/" + r.i + '/nueva">' + t(s.mide ? "go_seguir" : "go_otra") + '</a><button type="button" class="boton plano rojo" data-a="goteros_borrar" data-k="gb">' + t(armado === "gb" ? "go_borrar_si" : "go_borrar") + "</button>");
     app.innerHTML = h.join("");
+  }
+  function cambiarCaudal(f) {
+    var s = ruta().p.sectores[ruta().i];
+    s.q = f(s.goteros[s.goteros.length - 1]);
+    aviso = guardar() ? t("go_usado", { q: lh(s.q) }) : t("no_guarda"); pintar(); window.scrollTo(0, 0);
   }
   // Cada casilla se guarda al escribirla: medir 16 goteros lleva un rato y el movil puede cerrar la app
   function leerGotero(e) {
@@ -1230,6 +1244,8 @@
       ir("#/p/" + r.p.id + "/goteros/" + r.i, true); if (!ok) { aviso = t("no_guarda"); pintar(); }
       window.scrollTo(0, 0);
     },
+    goteros_usar: function () { cambiarCaudal(function (u) { return G.caudal(G.calcular(u).media); }); },
+    goteros_volver: function () { cambiarCaudal(function (u) { return u.q; }); },
     goteros_vaciar: function (e) {
       if (armado !== "gv") { armado = "gv"; e.textContent = t("go_vaciar_si"); e.classList.add("seguro"); return; }
       armado = null; delete ruta().p.sectores[ruta().i].mide; guardar(); pintar(); window.scrollTo(0, 0);
