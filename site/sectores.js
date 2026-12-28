@@ -108,15 +108,16 @@
     return Cultivos.kcSerie(cu, dias, s.inicio);
   }
 
-  /* Agua que falta en la semana (mm netos) si el suelo no puede guardar mas que raw[dia]. Se lleva la cuenta dia a dia: lo que sobra
-   * por encima del tope se pierde; lo que falta queda pendiente y lo puede cubrir una lluvia posterior. Sin llegar al tope da lo mismo que balance.js */
-  function faltaConTope(sobrante, kc, et0, lluvia, pasados, raw) {
+  /* Cuenta del agua dia a dia (mm netos): lo que gasta el cultivo, la lluvia que cuenta y lo que queda al acabar el dia (negativo = falta).
+   * Con `raw` el suelo no puede guardar mas que raw[dia]: lo que sobra por encima se pierde; lo que falta queda pendiente y lo puede cubrir una
+   * lluvia posterior. Sin tope, o sin llegar a el, el ultimo dia da lo mismo que balance.js */
+  function diario(sobrante, kc, et0, lluvia, pasados, raw) {
     var s = sobrante;
-    for (var i = 0; i < 7; i++) {
-      var l = pasados[i] && lluvia[i] >= Balance.UMBRAL_LLUVIA * et0[i] ? lluvia[i] : 0;
-      s = Math.min(raw[i], s + l - (kc[i] || 0) * Math.max(et0[i], 0));
-    }
-    return Math.max(0, -s);
+    return et0.map(function (e, i) {
+      var l = pasados[i] && lluvia[i] > 0 && lluvia[i] >= Balance.UMBRAL_LLUVIA * e ? lluvia[i] : 0, g = (kc[i] || 0) * Math.max(e, 0);
+      s = Math.min(raw ? raw[i] : Infinity, s + l - g);
+      return { gasta: g, lluvia: l, queda: s };
+    });
   }
 
   // La lluvia de SiAR (S) u Open-Meteo (O) solo es provisional donde despues llega la de AEMET (A, E)
@@ -165,10 +166,13 @@
       pasados: pasados, eficiencia: ef, superficieM2: inst.m2
     });
     if (r.neta === null) { out.estado = r.lluviaDesconocida ? "sin_lluvia" : "incompleto"; return out; }
+    out.sobrante = r.sobrante; out.diario = diario(r.sobrante, kn, p.semana_hoy, lluvia, pasados, raws);
     if (raws) {
-      r.neta = faltaConTope(r.sobrante, kn, p.semana_hoy, lluvia, pasados, raws);
+      r.neta = Math.max(0, -out.diario[6].queda);
       r.bruta = r.neta / ef;
     }
+    var puesto = 0;                                          // lo regado se suma aparte: asi, al acabar la semana falta justo lo que pide la app
+    out.diario.forEach(function (x, i) { x.riego = hecho && hecho.mm ? hecho.mm[i] * ef : 0; puesto += x.riego; x.queda += puesto; });
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
     out.lluvia = r.etcSemana - r.neta;                       // la parte de la lluvia que el cultivo aprovecha esta semana
     if (r.bruta < MM_MINIMO) { out.estado = "nada"; return out; }
