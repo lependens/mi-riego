@@ -127,6 +127,12 @@ section { display: flex; flex-direction: column; gap: .65rem; margin-top: .5rem;
 .leyenda li { display: flex; align-items: center; gap: .4rem; }
 .leyenda i { width: 14px; height: 14px; border-radius: 4px; }
 .leyenda .raya { height: 3px; border-radius: 2px; background: var(--tinta); }
+.finca { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .75rem; margin-top: .5rem; }
+.finca h2 { font-size: 1.3rem; overflow-wrap: anywhere; }
+.hoja-r ul { list-style: none; margin: 0; padding: 0; }
+.hoja-r li { padding: .6rem 0; border-top: 1px solid var(--linea); font-size: 1.08rem; overflow-wrap: anywhere; }
+.hoja-r .casilla { display: flex; gap: .7rem; font-weight: 600; }
+.hoja-r .casilla::before { content: ""; flex: none; width: 1.2rem; height: 1.2rem; border: 2px solid var(--suave); border-radius: 4px; }
 .sello { display: flex; gap: .75rem; align-items: flex-start; border-radius: 12px; padding: .9rem; background: #eef6ee; }
 .sello svg { flex: none; }
 .sello.ojo { background: #fff3d6; }
@@ -180,4 +186,4 @@ a.op, .plano-p a.op { display: flex; align-items: center; justify-content: cente
 .oculto { position: absolute; width: 1px; height: 1px; opacity: 0; }
 label.boton:focus-within { outline: 3px solid var(--sol); outline-offset: 2px; }
 label.boton { cursor: pointer; }
-@media print { #barra, .no-papel, footer { display: none !important; } body { background: #fff; padding: 0; } main { max-width: none; } .apuntes li { break-inside: avoid; } }
+@media print { #barra, .no-papel, .volver, footer { display: none !important; } body { background: #fff; padding: 0; } main { max-width: none; } .apuntes li { break-inside: avoid; } }

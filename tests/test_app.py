@@ -315,6 +315,22 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("(S.plan(d,R,p,s,{hoy:2,mm:r(0),lluvia:{'2027-06-14':10}}),S.lluviaDatos(d,R,p))")["2027-06-14"], 3)
         self.assertEqual(self.js("(()=>{const x=S.lluviaDatos(d,R,p);return [Object.keys(x).length,x['2027-06-13'],x['2027-06-16']]})()"), [14, 0, None])
 
+    def test_fincas(self):
+        self.assertEqual(self.js("S.fincas([{id:1},{id:2,finca:'B'},{id:3,finca:'A'},{id:4,finca:'B'}]).map(g=>[g.nombre,g.parcelas.map(p=>p.id)])"), [["B", [2, 4]], ["A", [3]], ["", [1]]])
+        P = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[],finca:%s}]})[0].finca||0"
+        self.assertEqual([self.js(P % v) for v in ("' Son X '", "'  '", "7", "undefined")], ["Son X", 0, 0, 0])
+
+    def test_hoja_de_riego(self):
+        def h(hoy, mm="r(0)", datos=""):
+            return self.js(f"(()=>{{{datos}const e={{hoy:{hoy},mm:{mm}}};return S.hoja([{{id:'x',s,hecho:e,r:S.plan(d,R,p,s,e)}}])}})()")
+        x = h(3)                                                                    # s riega L, M, J, V y D; es jueves y no hay nada apuntado
+        self.assertEqual([len(q) for q in x["dias"]], [0, 0, 0, 1, 1, 0, 1])
+        self.assertEqual((x["dias"][3][0]["min"], x["pasados"], x["sinDia"], x["no"]), (150, [{"id": "x", "dias": [0, 1]}], [], []))
+        x = h(3, "[4,4,0,4,0,0,0]")                                                 # hoy ya se ha regado: quedan viernes y domingo
+        self.assertEqual(([len(q) for q in x["dias"]], x["pasados"]), ([0, 0, 0, 0, 1, 0, 1], []))
+        self.assertEqual(h(6, "[4,0,0,0,0,0,4]")["sinDia"][0]["id"], "x")           # falta agua y no quedan dias
+        self.assertEqual(h(0, datos="d.puntos[0].semana_hoy=r(1);")["no"], [{"id": "x"}])
+
     def test_zonas_declaradas(self):
         G = ("const q=(k,x,t)=>({properties:{parc_producto:k},geometry:{type:t||'Polygon',coordinates:t?[[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]]:[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]}});"
              "const g={features:[q(101,2.9),q(null,2.9),q(5,2.91),q(206,2.92,'MultiPolygon'),q(104,20)]};")

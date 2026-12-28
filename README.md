@@ -13,6 +13,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.
 - Apuntas lo que riegas, con un toque desde el inicio, y te dice lo que falta. También suma el agua del año y, si tienes un límite, la que te queda. El cuaderno se descarga para Excel; no es el cuaderno oficial.
+- Agrupas las parcelas por finca y sacas una hoja con lo que toca cada día, para enviarla a quien riega o imprimirla.
 - Se instala en el móvil y abre sin cobertura con los últimos datos. Si no son de esta semana, no da ninguna cantidad. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
 
 ## Errores medidos
