@@ -1,6 +1,7 @@
-/* Balance semanal de riego del prototipo web (se ejecuta en el navegador y en los tests con node).
+/* Balance semanal de riego (se ejecuta en el navegador y en los tests con node).
+ * Copiado de Capitulo-2 el 28-12-2026 (Apache 2.0, ver NOTICE); desde entonces es de esta app y puede cambiar.
  *
- * Reglas (documentadas en prototipo_web/README.md):
+ * Reglas:
  *  - ETc = suma diaria de Kc x ET0 (Kc del calendario FAO-56 del estudio 05 o de la fase elegida).
  *  - Lluvia efectiva: la lluvia de un dia cuenta si es >= 0,2 x ET0 de ese dia; por debajo se evapora
  *    (FAO-56, cap. 8: «precipitation less than about 0.2 ETo is normally entirely evaporated»).

@@ -6,13 +6,18 @@ Este programa es software libre: AGPL, versión 3 (fichero LICENSE).
 Parte de Capitulo-2 (https://github.com/lependens/Capitulo-2), con licencia
 Apache 2.0 (LICENCIAS/Apache-2.0.txt). Copiado el 28-12-2026 del commit 720d62d:
 
-- site/balance.js: sin cambios (prototipo_web/site/balance.js).
+- site/balance.js: cambia el comentario inicial (prototipo_web/site/balance.js).
+- site/cultivos.js: modificado; incluye los valores de los seis cultivos del
+  estudio 05 (config/thresholds_v5.json).
 - site/app.js, app.css, index.html, sectores.js, sw.js: modificados; cambian las
   rutas, el origen de los datos y el nombre de la copia sin cobertura
   (prototipo_web/site/app/).
-- site/cultivos.js, cuaderno.js, textos.js, app.webmanifest e iconos: sin cambios
-  al copiarlos (prototipo_web/site/app/).
+- site/textos.js: modificado (prototipo_web/site/app/).
+- site/cuaderno.js, app.webmanifest e iconos: sin cambios al copiarlos
+  (prototipo_web/site/app/).
 - tests/test_app.py: modificado (tests/test_prototipo_web_parcelas.py).
+- tests/test_balance.py: modificado (tests/test_prototipo_web.py y
+  tests/test_prototipo_web_1c.py). Copiado del commit 94deecf.
 - tests/muestra/: extracto de los datos publicados y del estudio 05.
 
 Tipografía Archivo (Omnibus-Type): SIL OFL 1.1 (site/fuentes/ARCHIVO-OFL.txt).

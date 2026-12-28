@@ -4,8 +4,8 @@
 // La app antigua (/Capitulo-2/app/) esta en el mismo dominio y borra toda copia que empiece por "riego-": aqui, otro prefijo,
 // y solo se borran y se leen las propias.
 var PROPIAS = "mi-riego-";
-var CACHE = "mi-riego-v1";
-var BASE = ["./", "app.css?v=2", "balance.js?v=1", "cultivos.js?v=2", "sectores.js?v=3", "cuaderno.js?v=1", "textos.js?v=3", "app.js?v=4",
+var CACHE = "mi-riego-v2";
+var BASE = ["./", "app.css?v=2", "balance.js?v=2", "cultivos.js?v=3", "sectores.js?v=4", "cuaderno.js?v=1", "textos.js?v=5", "app.js?v=6",
   "fuentes/archivo.woff2", "app.webmanifest", "icono-192.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {

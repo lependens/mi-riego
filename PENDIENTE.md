@@ -8,6 +8,10 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Probar la app nueva en un móvil real: instalar, sin cobertura, mapa, descargas y recuperar una copia. Android y iPhone.
 - [ ] Avisar en la app antigua de que hay que guardar una copia, y después redirigirla aquí.
 
+## Independencia de Capitulo-2
+- [x] Datos solo del contrato v1; cálculo, cultivos, tests y pendientes propios (28-12, PR #6).
+- [ ] Los lunes, hasta que Capitulo-2 publica la semana nueva, la app no da cantidades. Adelantar esa hora depende de Capitulo-2.
+
 ## Cálculo
 - [x] **Raíces de los cultivos recién sembrados** (28-12, PR #3): 15 cm en la fase inicial y crecen en la de desarrollo (FAO-56, anexo 8). La lluvia de esta semana tiene el mismo límite que la de la anterior.
 - [ ] El límite a la lluvia de esta semana solo se aplica a los anuales. En árboles, viña, césped y alfalfa, una lluvia muy fuerte puede contar de más.
@@ -15,6 +19,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Kc inicial con goteo en hortalizas: puede pedir agua de más.
 - [ ] Viña joven: ni se ajusta por copa ni se avisa.
 - [ ] Riego de la semana pasada: si faltó agua, el déficit no pasa a esta semana.
+- [ ] Fin de ciclo y cambio de fase dentro de una semana: revisar (C6 de la auditoría 10 de Capitulo-2).
 - [ ] Revisión de un agrónomo antes de un piloto: raíces, copa, cultivos añadidos y marcos de partida.
 
 ## Funciones
@@ -24,5 +29,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Revisión de goteros: caudal real y uniformidad.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.
 - [ ] Lluvia de Andalucía y Extremadura: esperar al estudio 05.3 de Capitulo-2.
-- [ ] Más regiones: ninguna se sirve sin comprobarla con sus propias estaciones.
+- [ ] Usar la superficie de SIGPAC para dar los m³ de toda la parcela.
+- [ ] Ver las parcelas en varios dispositivos: decidir el servicio y ampliar la política de privacidad.
+- [ ] Fitosanitarios y SIEX: no empezar sin confirmar los requisitos con un técnico.
+- [ ] Más regiones: las decide Capitulo-2 y aparecen solas al entrar en su índice.
 - [ ] Agua regenerada y sales, con un agrónomo.

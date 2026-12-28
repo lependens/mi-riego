@@ -17,15 +17,13 @@
 })(typeof self !== "undefined" ? self : this, function (Balance, Cultivos) {
   "use strict";
 
-  // Datos semanales ya publicados por Capitulo-2: no se copian aqui. Campos que se usan: DATOS.md
-  var DATOS = "https://lependens.github.io/Capitulo-2/data/";
-  var REGIONES = {
-    baleares: { bbox: { oeste: 1.1, sur: 38.6, este: 4.4, norte: 40.15 }, maxKm: 4.5, dir: DATOS },
-    peninsula: { bbox: { oeste: -7.7, sur: 35.8, este: -1.4, norte: 40.6 }, maxKm: 8.0, dir: DATOS + "peninsula/" }
-  };
+  // Datos semanales de Capitulo-2, contrato v1 (prototipo_web/CONTRATO_DATOS.md de ese repo). Las regiones, sus limites y sus
+  // errores salen de indice.json: aqui no se copian. «region», en todo el fichero, es una entrada de esa lista.
+  var DATOS = "https://lependens.github.io/Capitulo-2/data/v1/", CONTRATO = 1;
+  // Solo para descartar coordenadas imposibles al leer lo guardado: no dice donde hay datos
+  var ESPANA = { oeste: -19, sur: 27, este: 5, norte: 44.5 };
   var KM_ESTACION = 1.0;
   var MM_MINIMO = 1;            // por debajo de 1 mm en toda la semana no se piden riegos
-  var CON_ERROR = { dentro: 1, sobre_800: 1, alto_cerca: 1 };
   // Dias que se marcan al elegir cuantos riegos se dan (lunes = 0)
   var REPARTO = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 5], 5: [0, 1, 3, 4, 6], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
   // Marcos e instalaciones de partida: solo rellenan el formulario; cada usuario pone los suyos
@@ -47,12 +45,31 @@
     return 2 * 6371 * Math.asin(Math.sqrt(a));
   }
 
-  function regionDe(lat, lon) {
-    for (var k in REGIONES) {
-      var b = REGIONES[k].bbox;
-      if (lat >= b.sur && lat <= b.norte && lon >= b.oeste && lon <= b.este) return k;
-    }
-    return null;
+  function dentro(b, lat, lon) { return lat >= b.sur && lat <= b.norte && lon >= b.oeste && lon <= b.este; }
+  function enEspana(lat, lon) { return dentro(ESPANA, lat, lon); }
+  // Si dos cajas se solapan, gana la primera (contrato)
+  function regionDe(regiones, lat, lon) { return regiones.filter(function (r) { return dentro(r.bbox, lat, lon); })[0] || null; }
+
+  // indice.json: null si no es de este contrato. Una region sin limites o sin fichero no se puede usar y se descarta
+  function indice(x) {
+    if (!x || x.contrato !== CONTRATO || !Array.isArray(x.regiones)) return null;
+    var l = x.regiones.filter(function (r) {
+      return r && r.bbox && ["oeste", "sur", "este", "norte"].every(function (k) { return typeof r.bbox[k] === "number"; }) && r.max_km > 0 && /^[\w-]+\.json$/.test(r.fichero);
+    });
+    return l.length ? Object.assign({}, x, { regiones: l }) : null;
+  }
+  function datosOk(d, region) {
+    return !!d && d.contrato === CONTRATO && d.region === region.id && Array.isArray(d.dias_semana) && d.dias_semana.length === 7 && Array.isArray(d.puntos) && !!d.estaciones && !!d.suelos;
+  }
+  /* Por que no se puede dar una cantidad, o null si se puede. hoy: AAAA-MM-DD en Madrid.
+   * fuera | sin_region | cargando | error | espera (aun no han salido los de esta semana) | caducado (de hace mas de una semana) */
+  function sinDatos(region, d, hoy) {
+    if (!region) return "fuera";
+    if (region.disponible !== true) return "sin_region";
+    if (!d) return "cargando";
+    if (d === "error") return "error";
+    if (d.dias_semana.indexOf(hoy) >= 0) return null;
+    return Date.parse(hoy) - Date.parse(d.dias_semana[6]) > 7 * 864e5 ? "caducado" : "espera";
   }
 
   // El mismo criterio que la pagina de detalle: la estacion SiAR a menos de 1 km; si no, el punto de rejilla mas cercano
@@ -64,7 +81,7 @@
       var d = km(lat, lon, p.lat, p.lon); if (d < bd) { bd = d; best = p; }
     });
     if (est) return est;
-    return bd <= REGIONES[region].maxKm ? best : null;
+    return bd <= region.max_km ? best : null;
   }
 
   function num(x) { var v = parseFloat(String(x).replace(",", ".")); return isFinite(v) && v > 0 ? v : 0; }
@@ -78,11 +95,11 @@
     return { m2: num(s.a) * num(s.b), lh: (s.sistema === "goteo" ? num(s.g) : 1) * num(s.q) };
   }
 
-  function cultivoDe(datos, s) {
-    var base = propia(Cultivos.EXTRA, s.cultivo) ? Cultivos.EXTRA[s.cultivo] : datos.cultivos[s.cultivo];
+  function cultivoDe(s) {
+    var base = propia(Cultivos.EXTRA, s.cultivo) ? Cultivos.EXTRA[s.cultivo] : propia(Cultivos.ESTUDIADOS, s.cultivo) ? Cultivos.ESTUDIADOS[s.cultivo] : null;
     return base && Cultivos.conCopa(s.cultivo, base, s.copa);
   }
-  function kcs(datos, s, cu, dias) {
+  function kcs(s, cu, dias) {
     if (s.fase && s.fase !== "calendario") {
       var k = Balance.kcDeFase(cu, s.fase);
       return [k, k, k, k, k, k, k];
@@ -101,19 +118,24 @@
     return Math.max(0, -s);
   }
 
+  // La lluvia de SiAR (S) u Open-Meteo (O) solo es provisional donde despues llega la de AEMET (A, E)
+  function conAemet(datos) {
+    return datos.puntos.some(function (p) { return (p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []).some(function (c) { return c === "A" || c === "E"; }); });
+  }
+
   /* estado: fuera | sin_fecha | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana } o nada */
   function plan(datos, region, parcela, s, hecho) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon);
     if (!p) return { estado: "fuera" };
-    var out = { punto: p, conError: !!CON_ERROR[p.dominio], estado: "incompleto", n: (s.dias || []).filter(Boolean).length };
+    var out = { punto: p, conError: (region.dominios_con_error || []).indexOf(p.dominio) >= 0, estado: "incompleto", n: (s.dias || []).filter(Boolean).length };
     var siar = datos.estaciones[p.id] && p.siar_pasada && p.siar_pasada.completa ? p.siar_pasada : null;
-    var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(datos, s);
+    var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(s);
     if (!cu) return out;
     if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && (!s.fase || s.fase === "calendario")) { out.estado = "sin_fecha"; return out; }
     out.adulto = propia(Cultivos.ARBOLES, s.cultivo) && !(s.copa > 0);
-    var kn = kcs(datos, s, cu, datos.dias_semana);
-    out.provisional = ((siar ? [] : p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []))
+    var kn = kcs(s, cu, datos.dias_semana);
+    out.provisional = conAemet(datos) && ((siar ? [] : p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []))
       .some(function (c) { return c === "S" || c === "O"; });
     if (!kn.some(function (k) { return k !== null; })) { out.estado = "sin_cultivo"; return out; }
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
@@ -122,7 +144,7 @@
       return Balance.raw(Object.assign({}, cu, { Zr_m: z }), suelo);
     });
     var r = Balance.semanaEnCurso({
-      et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: siar ? siar.lluvia : p.lluvia_pasada, kcPasada: kcs(datos, s, cu, datos.dias_pasada),
+      et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: siar ? siar.lluvia : p.lluvia_pasada, kcPasada: kcs(s, cu, datos.dias_pasada),
       raw: raws ? raws[0] : Balance.raw(cu, suelo),
       et0Semana: p.semana_hoy, kcSemana: kn, lluviaSemana: p.lluvia_semana,
       pasados: pasados, eficiencia: ef, superficieM2: inst.m2
@@ -176,7 +198,7 @@
     var c = [];
     for (var i = 0; i < x.length; i++) {
       var q = x[i];
-      if (!Array.isArray(q) || typeof q[0] !== "number" || typeof q[1] !== "number" || !regionDe(q[0], q[1])) return null;
+      if (!Array.isArray(q) || typeof q[0] !== "number" || typeof q[1] !== "number" || !enEspana(q[0], q[1])) return null;
       c.push([Math.round(q[0] * 1e6) / 1e6, Math.round(q[1] * 1e6) / 1e6]);
     }
     return c;
@@ -198,11 +220,12 @@
 
   function propia(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
-  // Lee lo guardado sin fiarse de ello: descarta lo que no tenga forma de parcela
+  // Lee lo guardado sin fiarse de ello: descarta lo que no tenga forma de parcela.
+  // No mira las regiones: si una deja de servirse o el indice no carga, la parcela se conserva
   function limpiar(x) {
     if (!x || !Array.isArray(x.parcelas)) return [];
     return x.parcelas.filter(function (p) {
-      return p && typeof p.id === "string" && /^[a-z0-9]+$/.test(p.id) && isFinite(p.lat) && isFinite(p.lon) && regionDe(+p.lat, +p.lon) && Array.isArray(p.sectores);
+      return p && typeof p.id === "string" && /^[a-z0-9]+$/.test(p.id) && isFinite(p.lat) && isFinite(p.lon) && enEspana(+p.lat, +p.lon) && Array.isArray(p.sectores);
     }).map(function (p) {
       return { id: p.id, nombre: String(p.nombre || "").slice(0, 40), lat: +p.lat, lon: +p.lon,
         sigpac: p.sigpac && /^[\d:]+$/.test(p.sigpac.ref) ? { ref: p.sigpac.ref, ha: +p.sigpac.ha || 0, uso: String(p.sigpac.uso || "").slice(0, 4), contorno: contorno(p.sigpac.contorno) } : null,
@@ -218,6 +241,6 @@
     });
   }
 
-  return { REGIONES: REGIONES, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, silueta: silueta,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, silueta: silueta,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

@@ -1,6 +1,6 @@
 name: tests
 
-# En cada PR y una vez al dia: si Capitulo-2 cambia los datos o balance.js, el aviso llega sin tocar este repo.
+# En cada PR y una vez al dia: si los datos de Capitulo-2 dejan de cumplir el contrato v1, el aviso llega sin tocar este repo.
 on:
   pull_request:
   schedule:

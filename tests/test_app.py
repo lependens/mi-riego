@@ -12,13 +12,14 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), Q=require('./cuaderno.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
- cultivos:{citricos:{Kc_ini:.5,Kc_mid:.5,Kc_end:.5,fases_dias:[60,90,120,95],inicio:'01-01',Kc_fuera_temporada:null,Zr_m:1.2,p:.5}},
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
  puntos:[{id:'P',lat:39.6,lon:2.9,alt:50,dominio:'dentro',et0_pasada:r(6),lluvia_pasada:r(0),semana_hoy:r(6),
           semana_hoy_tipo:['est','est','prev','prev','prev','prev','prev'],lluvia_semana:[3,0,null,null,null,null,null]}]};
+Object.assign(C.ESTUDIADOS.citricos,{Kc_ini:.5,Kc_mid:.5,Kc_end:.5});     // numeros redondos para hacer las cuentas a mano
+const I=S.indice(require('../tests/muestra/indice.json')), R=I.regiones[0];
 const p={lat:39.61,lon:2.91}, s={cultivo:'citricos',sistema:'goteo',a:5,b:4,g:8,q:4,sup:0,dias:[true,true,false,true,true,false,true]};
 """
 
@@ -31,7 +32,7 @@ class Calculo(unittest.TestCase):
         return json.loads(o.stdout)
 
     def test_horas_por_riego(self):
-        r = self.js("S.plan(d,'baleares',p,s)")
+        r = self.js("S.plan(d,R,p,s)")
         # ETc 21 mm - lluvia 3 mm = 18 netos; /0,9 = 20 mm; x 20 m2 = 400 L; / 32 L/h = 12,5 h; / 5 riegos = 2 h 30
         self.assertEqual(r["estado"], "riega")
         self.assertAlmostEqual(r["neta"], 18)
@@ -40,8 +41,8 @@ class Calculo(unittest.TestCase):
         self.assertEqual((r["n"], r["minutos"]), (5, 150))
 
     def test_mismo_balance_que_la_pagina_de_detalle(self):
-        a, b = self.js("""[S.plan(d,'baleares',p,s).bruta, B.semanaEnCurso({et0Pasada:r(6),kcPasada:r(.5),lluviaPasada:r(0),
-          raw:B.raw(d.cultivos.citricos,d.suelos.franco_arenoso),et0Semana:r(6),kcSemana:r(.5),lluviaSemana:d.puntos[0].lluvia_semana,
+        a, b = self.js("""[S.plan(d,R,p,s).bruta, B.semanaEnCurso({et0Pasada:r(6),kcPasada:r(.5),lluviaPasada:r(0),
+          raw:B.raw(C.ESTUDIADOS.citricos,d.suelos.franco_arenoso),et0Semana:r(6),kcSemana:r(.5),lluviaSemana:d.puntos[0].lluvia_semana,
           pasados:[true,true,false,false,false,false,false],eficiencia:.9,superficieM2:20}).bruta]""")
         self.assertEqual(a, b)
 
@@ -50,15 +51,47 @@ class Calculo(unittest.TestCase):
         self.assertEqual(i, [{"m2": 144, "lh": 1500}, {"m2": 1000, "lh": 20000}])
 
     def test_lluvia_que_falta_no_es_cero(self):
-        self.assertEqual(self.js("(d.puntos[0].lluvia_semana=[3,null,null,null,null,null,null],S.plan(d,'baleares',p,s).estado)"), "sin_lluvia")
+        self.assertEqual(self.js("(d.puntos[0].lluvia_semana=[3,null,null,null,null,null,null],S.plan(d,R,p,s).estado)"), "sin_lluvia")
 
     def test_poca_agua_y_sin_caudal(self):
-        self.assertEqual(self.js("(d.puntos[0].semana_hoy=r(1),S.plan(d,'baleares',p,s).estado)"), "nada")
-        self.assertEqual(self.js("S.plan(d,'baleares',p,Object.assign({},s,{q:0})).estado"), "sin_caudal")
-        self.assertEqual(self.js("S.plan(d,'baleares',{lat:39.0,lon:1.2},s).estado"), "fuera")
+        self.assertEqual(self.js("(d.puntos[0].semana_hoy=r(1),S.plan(d,R,p,s).estado)"), "nada")
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign({},s,{q:0})).estado"), "sin_caudal")
+        self.assertEqual(self.js("S.plan(d,R,{lat:39.0,lon:1.2},s).estado"), "fuera")
 
     def test_regiones(self):
-        self.assertEqual(self.js("[S.regionDe(39.6,2.9),S.regionDe(37.4,-6),S.regionDe(41.4,2.1)]"), ["baleares", "peninsula", None])
+        self.assertEqual(self.js("[[39.6,2.9],[37.4,-6],[41.4,2.1]].map(q=>(S.regionDe(I.regiones,...q)||{id:null}).id)"), ["baleares", "peninsula", None])
+
+    def test_region_nueva_o_retirada(self):
+        # una region que se anade al indice funciona sin tocar la app; si dos cajas se solapan, gana la primera
+        nueva = "Object.assign({},R,{id:'nueva',bbox:{oeste:1,sur:38,este:5,norte:42},max_km:20,dominios_con_error:['otro']})"
+        self.assertEqual(self.js(f"[[39.6,2.9],[41.4,2.1]].map(q=>S.regionDe([R,{nueva}],...q).id)"), ["baleares", "nueva"])
+        self.assertEqual(self.js(f"(x=>[x.estado,x.conError])(S.plan(d,{nueva},p,s))"), ["riega", False])
+        # y si se retira, las parcelas guardadas no se pierden
+        self.assertEqual(self.js("S.limpiar({parcelas:[{id:'a',lat:41.4,lon:2.1,sectores:[s]}]}).length"), 1)
+
+    def test_indice_que_no_vale(self):
+        self.assertEqual(self.js("[null,{},{contrato:2,regiones:I.regiones},{contrato:1,regiones:[]},{contrato:1,regiones:[{id:'x',fichero:'x.json'}]},"
+                                 "{contrato:1,regiones:[Object.assign({},R,{fichero:'../../x.json'})]}].map(S.indice)"), [None] * 6)
+
+    def test_cuando_no_se_dan_cantidades(self):
+        # semana del 14 al 20 de junio
+        e = lambda region, datos, hoy: self.js(f"S.sinDatos({region},{datos},'{hoy}')")          # noqa: E731
+        self.assertIsNone(e("R", "d", "2027-06-14"))
+        self.assertIsNone(e("R", "d", "2027-06-20"))
+        self.assertEqual(e("R", "d", "2027-06-21"), "espera")          # lunes, antes de que salgan los nuevos
+        self.assertEqual(e("R", "d", "2027-06-28"), "caducado")
+        self.assertEqual(e("Object.assign({},R,{disponible:false})", "d", "2027-06-16"), "sin_region")
+        self.assertEqual(e("null", "null", "2027-06-16"), "fuera")
+        self.assertEqual(e("R", "undefined", "2027-06-16"), "cargando")
+        self.assertEqual(e("R", "'error'", "2027-06-16"), "error")
+
+    def test_lluvia_provisional(self):
+        # S y O solo son provisionales donde llega AEMET; en una region que siempre usa Open-Meteo, no
+        x = "(d.puntos[0].lluvia_pasada_fuente=%s,S.plan(d,R,p,s).provisional)"
+        self.assertTrue(self.js(x % "['A','A','A','A','A','S','O']"))
+        self.assertFalse(self.js(x % "r('A')"))
+        self.assertFalse(self.js(x % "r('O')"))
+        self.assertFalse(self.js(x % "null"))
 
     def test_wkt_sigpac(self):
         w = self.js("S.wkt('POLYGON((2 39,2.02 39,2.02 39.01,2 39.01,2 39),(2.001 39.001,2.002 39.001,2.002 39.002,2.001 39.001))')")
@@ -94,21 +127,20 @@ class Calculo(unittest.TestCase):
     def test_kc_igual_que_los_datos_semanales(self):
         # el calendario de la app reproduce el Kc que Capitulo-2 publica con los datos de la semana
         n = 0
-        for f in sorted(MUESTRA.glob("*.json")):
+        for f in (MUESTRA / "baleares.json", MUESTRA / "peninsula.json"):
             u = json.loads(f.read_text(encoding="utf-8"))
-            for c, k in u["kc"].items() if "cultivos" in u else ():
+            for c, k in u["kc"].items():
                 for lado, ds in (("pasada", "dias_pasada"), ("proxima", "dias_semana")):
-                    self.casi_iguales(self.js(f"C.kcSerie({json.dumps(u['cultivos'][c])},{json.dumps(u[ds])},'')"), k[lado], 3, c)
+                    self.casi_iguales(self.js(f"C.kcSerie(ORIG['{c}'],{json.dumps(u[ds])},'')"), k[lado], 3, c)
                     n += 1
         self.assertEqual(n, 24)
 
     def test_kc_todo_el_anio_igual_que_el_05(self):
         # muestra de balance.kc_series (estudio 05 de Capitulo-2): dos anios, uno bisiesto
         m = json.loads((MUESTRA / "kc_estudio05.json").read_text(encoding="utf-8"))
-        cultivos = json.loads((MUESTRA / "baleares.json").read_text(encoding="utf-8"))["cultivos"]
-        self.assertEqual(sorted(m["kc"]), sorted(cultivos))
+        self.assertEqual(sorted(m["kc"]), self.js("Object.keys(C.ESTUDIADOS).sort()"))
         for c, kc in m["kc"].items():
-            self.casi_iguales(self.js(f"C.kcSerie({json.dumps(cultivos[c])},{json.dumps(m['dias'])},'')"), kc, 8, c)
+            self.casi_iguales(self.js(f"C.kcSerie(ORIG['{c}'],{json.dumps(m['dias'])},'')"), kc, 8, c)
 
     def casi_iguales(self, a, b, places, msg):
         self.assertEqual(len(a), len(b), msg)
@@ -126,29 +158,28 @@ class Calculo(unittest.TestCase):
         self.assertEqual(alm[1:], sorted(alm[1:]))
         self.assertAlmostEqual(alm[1], .15 + .75 * .4 / .7 ** (1 / 6))   # ec. 98: 2 x 0,2 frente a 0,7^(1/6)
         self.assertEqual(self.js("C.conCopa('maiz',{Kc_mid:1.2},20).Kc_mid"), 1.2)
-        self.assertEqual(self.js("[S.plan(d,'baleares',p,s).adulto,S.plan(d,'baleares',p,Object.assign({},s,{copa:50})).adulto]"), [True, False])
+        self.assertEqual(self.js("[S.plan(d,R,p,s).adulto,S.plan(d,R,p,Object.assign({},s,{copa:50})).adulto]"), [True, False])
 
     def test_riego_hecho(self):
         # 20 mm brutos en la semana, 5 riegos (L, M, J, V, D); el miercoles, con 8 mm regados, faltan 12 en 3 dias
-        r = self.js("S.plan(d,'baleares',p,s,{hoy:2,mm:[4,4,0,0,0,0,0]})")
+        r = self.js("S.plan(d,R,p,s,{hoy:2,mm:[4,4,0,0,0,0,0]})")
         self.assertAlmostEqual(r["falta"], 12)
         self.assertEqual((r["estado"], r["n"], r["minutos"]), ("riega", 3, 150))
         # si hoy ya se ha regado, hoy no cuenta
-        self.assertEqual(self.js("S.plan(d,'baleares',p,s,{hoy:3,mm:[4,4,0,4,0,0,0]}).n"), 2)
-        self.assertEqual(self.js("S.plan(d,'baleares',p,s,{hoy:3,mm:[10,10,0,0,0,0,0]}).estado"), "hecho")
-        self.assertTrue(self.js("S.plan(d,'baleares',p,s,{hoy:6,mm:[4,0,0,0,0,0,4]}).sinDias"))
+        self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:3,mm:[4,4,0,4,0,0,0]}).n"), 2)
+        self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:3,mm:[10,10,0,0,0,0,0]}).estado"), "hecho")
+        self.assertTrue(self.js("S.plan(d,R,p,s,{hoy:6,mm:[4,0,0,0,0,0,4]}).sinDias"))
         # sin apuntes, o con datos de otra semana, el plan no cambia
-        self.assertEqual(self.js("S.plan(d,'baleares',p,s,{hoy:3,mm:[0,0,0,0,0,0,0]})"), self.js("S.plan(d,'baleares',p,s)"))
-        self.assertEqual(self.js("S.plan(d,'baleares',p,s,{hoy:-1,mm:[4,4,0,0,0,0,0]}).n"), 5)
+        self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:3,mm:[0,0,0,0,0,0,0]})"), self.js("S.plan(d,R,p,s)"))
+        self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:-1,mm:[4,4,0,0,0,0,0]}).n"), 5)
         self.assertAlmostEqual(self.js("Q.mm(S.instalacion(s),150)"), 4)
 
     def test_cultivos_nuevos(self):
-        self.assertEqual(self.js("S.plan(d,'baleares',p,Object.assign(S.sectorNuevo('maiz'),{inicio:''})).estado"), "sin_fecha")
-        r = self.js("S.plan(d,'baleares',p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2027-04-01'}))")   # dia 75: Kc medio 1,2
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:''})).estado"), "sin_fecha")
+        r = self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2027-04-01'}))")   # dia 75: Kc medio 1,2
         self.assertAlmostEqual(r["etc"], 1.2 * 42)
-        self.assertEqual(self.js("S.plan(d,'baleares',p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2026-04-01'})).estado"), "sin_cultivo")
-        self.assertEqual(self.js("Object.keys(S.PARTIDA).filter(c=>!C.EXTRA[c]).sort()"), ["almendro", "cesped", "citricos", "olivo", "tomate_verano", "vina"])
-        self.assertEqual(self.js("Object.keys(C.EXTRA).filter(c=>!S.PARTIDA[c])"), [])
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2026-04-01'})).estado"), "sin_cultivo")
+        self.assertEqual(self.js("Object.keys(C.EXTRA).concat(Object.keys(C.ESTUDIADOS)).sort()"), self.js("Object.keys(S.PARTIDA).sort()"))
 
     def test_raices_de_los_anuales(self):
         # patata: fases 25 + 30; raiz de 0,15 m el dia 25, a medio camino el 40 y adulta (0,4 m) desde el 55
@@ -163,7 +194,7 @@ class Calculo(unittest.TestCase):
         # ET0 de 4 mm/dia, sembrado hace 10 dias, 40 mm el domingo pasado o este lunes y el resto seco
         def neta(cultivo, inicio, pasada="[0,0,0,0,0,0,40]", semana="[0,0,null,null,null,null,null]"):
             return self.js(f"(Object.assign(d.puntos[0],{{et0_pasada:r(4),semana_hoy:r(4),lluvia_pasada:{pasada},lluvia_semana:{semana}}}),"
-                           f"S.plan(d,'baleares',p,Object.assign(S.sectorNuevo('{cultivo}'),{{inicio:'{inicio}'}})).neta)")
+                           f"S.plan(d,R,p,Object.assign(S.sectorNuevo('{cultivo}'),{{inicio:'{inicio}'}})).neta)")
         lunes = ("[0,0,0,0,0,0,0]", "[40,0,null,null,null,null,null]")
         # lechuga: ETc 0,7 x 28 = 19,6; reserva con 15 cm = 0,3 x 130 x 0,15 = 5,85 mm (antes, 11,7)
         self.assertAlmostEqual(neta("lechuga", "2027-06-05"), 19.6 - 5.85)
@@ -179,17 +210,17 @@ class Calculo(unittest.TestCase):
         self.assertAlmostEqual(neta("lechuga", "2027-06-05", "[0,0,0,0,0,0,0]", "[0,5,null,null,null,null,null]"), 19.6 - 5)
 
     def test_sin_tope_en_los_permanentes(self):
-        self.assertAlmostEqual(self.js("(d.puntos[0].lluvia_semana=[20,0,null,null,null,null,null],S.plan(d,'baleares',p,s).neta)"), 1)
+        self.assertAlmostEqual(self.js("(d.puntos[0].lluvia_semana=[20,0,null,null,null,null,null],S.plan(d,R,p,s).neta)"), 1)
 
     def test_eficiencia_propia(self):
-        self.assertAlmostEqual(self.js("S.plan(d,'baleares',p,Object.assign({},s,{ef:80})).bruta"), 22.5)
+        self.assertAlmostEqual(self.js("S.plan(d,R,p,Object.assign({},s,{ef:80})).bruta"), 22.5)
         # «0,9» en vez de 90 pedia cien veces mas agua: fuera de 30-100 se usa la habitual (90 %)
-        self.assertEqual(self.js("[.9,9,120].map(x=>S.plan(d,'baleares',p,Object.assign({},s,{ef:x})).minutos)"), [150] * 3)
+        self.assertEqual(self.js("[.9,9,120].map(x=>S.plan(d,R,p,Object.assign({},s,{ef:x})).minutos)"), [150] * 3)
         self.assertEqual(self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{ef:.9})]}]})[0].sectores[0].ef"), 0)
 
     def test_riegos_cortos_al_minuto(self):
         # 20 mm en 0,15 m2 = 3 L; con un gotero de 10 L/h son 18 min en 5 riegos: 4 min cada uno, no 5
-        self.assertEqual(self.js("S.plan(d,'baleares',p,Object.assign({},s,{a:.5,b:.3,g:1,q:10})).minutos"), 4)
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign({},s,{a:.5,b:.3,g:1,q:10})).minutos"), 4)
 
     def test_cuaderno(self):
         a = "{id:'a',tipo:'riego',fecha:'2027-06-14',p:'p1',s:'s0',parcela:'=X;1',cultivo:'citricos',sigpac:'7:1',min:150,mm:4}"
@@ -219,15 +250,26 @@ class Pagina(unittest.TestCase):
         self.assertEqual({k for k in re.findall(r'\bt\("(\w+)"[,)]', self.ui) if k not in claves}, set())
 
     def test_errores_publicados(self):
-        for x in ("7,4 %", "6,1 %", "8,6 %", "3,6 mm", "4,5 mm", "9 %"):
-            self.assertEqual(self.tx.count(x), 2, x)
+        # las cifras, las regiones y la atribucion salen del indice de Capitulo-2: en el codigo no hay ninguna copia
+        codigo = self.tx + "".join((SITE / f).read_text(encoding="utf-8") for f in ("app.js", "sectores.js"))
+        ix = json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))
+        for r in ix["regiones"]:
+            self.assertNotIn(f'"{r["id"]}"', codigo)
+            for e in r["errores"]:
+                for l in ("es", "ca"):
+                    self.assertNotIn(e["texto"][l], codigo)
+                if e["valor"] is not None:
+                    v = str(e["valor"]).replace(".", ",") + (" %" if e["unidad"] == "%" else " mm")
+                    self.assertNotIn(v, codigo)
+        self.assertNotIn("AEMET y Open-Meteo", codigo)
+        self.assertNotIn("ultimo.json", codigo)
 
     def test_sin_cookies_ni_envios(self):
         txt = self.ui + self.idx + self.tx
         for x in ("document.cookie", "XMLHttpRequest", "sendBeacon", "googletagmanager", "fonts.googleapis", "<form", "POST"):
             self.assertNotIn(x, txt)
-        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["S.REGIONES[r].dir", "SIG", "SIG"])
-        self.assertIn("© AEMET", self.tx)
+        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["S.DATOS", "SIG", "SIG"])
+        self.assertIn("indice.atribucion", self.ui)
 
     def test_app_sin_cobertura(self):
         sw = (SITE / "sw.js").read_text(encoding="utf-8")
@@ -249,7 +291,7 @@ class Pagina(unittest.TestCase):
     def test_datos_guardados_desde_la_primera_apertura(self):
         escucha = self.ui.index('addEventListener("controllerchange", cargarDatos)')
         self.assertLess(escucha, self.ui.index('serviceWorker.register("sw.js")'))
-        self.assertIn('datos[r] = datos[r] || "error"', self.ui)      # si la segunda peticion falla, valen los de la primera
+        self.assertIn('datos[r.id] = datos[r.id] || "error"', self.ui)      # si la segunda peticion falla, valen los de la primera
 
     def test_mismas_claves_que_la_app_antigua(self):
         # si cambian, quien ya tenia parcelas en este navegador deja de verlas

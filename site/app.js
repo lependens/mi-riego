@@ -6,9 +6,12 @@
   var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, T = window.TEXTOS_PARCELAS;
   var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
-  var PROV = { 7: "Illes Balears", 4: "Almería", 6: "Badajoz", 10: "Cáceres", 11: "Cádiz", 14: "Córdoba", 18: "Granada", 21: "Huelva", 23: "Jaén", 29: "Málaga", 41: "Sevilla" };
+  // Provincias de SIGPAC por codigo (1 a 50). Estan todas: donde hay datos lo dice el indice, no esta lista
+  var PROV = ("Álava,Albacete,Alicante,Almería,Ávila,Badajoz,Illes Balears,Barcelona,Burgos,Cáceres,Cádiz,Castellón,Ciudad Real,Córdoba,A Coruña,Cuenca,Girona,Granada,Guadalajara,Gipuzkoa," +
+    "Huelva,Huesca,Jaén,León,Lleida,La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,Santa Cruz de Tenerife,Cantabria,Segovia,Sevilla,Soria," +
+    "Tarragona,Teruel,Toledo,Valencia,Valladolid,Bizkaia,Zamora,Zaragoza").split(",").map(function (n, i) { return { codigo: i + 1, nombre: n }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
   var app = document.getElementById("app"), pie = document.getElementById("pie"), barra = document.getElementById("barra");
-  var datos = {}, parcelas = [], apuntes = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, rutaAnt = null;
+  var indice = null, datos = {}, parcelas = [], apuntes = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, rutaAnt = null;
 
   function t(k, v) {
     var s = T[lang][k];
@@ -44,15 +47,32 @@
   }
   function diaHoy(d) { return d.dias_semana.indexOf(hoyMadrid()); }      // -1: los datos son de otra semana
 
-  // Sin cobertura se abre lo ultimo descargado: si la semana acabo hace mas de 7 dias, no se da ninguna cantidad
-  function caducado(d) { return Date.parse(hoyMadrid()) - Date.parse(d.dias_semana[6]) > 7 * 864e5; }
+  // ------------------------------------------------------------ indice de Capitulo-2: regiones, errores, avisos y atribucion
+  function regiones() { return indice && indice !== "error" ? indice.regiones : null; }
+  function regionDe(p) { return regiones() && S.regionDe(regiones(), p.lat, p.lon); }
+  function delIndice(x) { return x ? esc(x[lang] || x.es || "").replace(/ %/g, "\u00a0%") : ""; }
+  function errores(reg, magnitud) { return (reg.errores || []).filter(function (e) { return e.magnitud === magnitud; }).map(function (e) { return delIndice(e.texto); }).join(" "); }
+  function zonas() {
+    var l = regiones(); if (!l) return "";
+    return [["zonas", true], ["zonas_prueba", false]].map(function (x) {
+      var n = l.filter(function (r) { return (r.estado === "comprobada") === x[1]; }).map(function (r) { return delIndice(r.nombre); }).join(", ");
+      return n ? t(x[0], { z: n }) : "";
+    }).join(" ").trim();
+  }
+  function fuentes() { return "<p>" + (regiones() ? delIndice(indice.atribucion) + " " : "") + t("pie_fuentes") + "</p>"; }
+  // El de los errores va junto a ellos, en «¿Cómo lo calculamos?»; uno nuevo se ensena arriba, a la vista
+  function avisosIndice(junto) {
+    return !regiones() ? "" : (indice.avisos || []).filter(function (a) { return (a.id === "error_no_es_riego") === junto; }).map(function (a) { return '<p class="' + (junto ? "" : "aviso peq") + '">' + delIndice(a.texto) + "</p>"; }).join("");
+  }
 
   // ------------------------------------------------------------ calculo y textos del resultado
+  function sinDatos(p) {
+    if (!regiones()) return indice ? "error" : "cargando";
+    var r = regionDe(p); return S.sinDatos(r, r && datos[r.id], hoyMadrid());
+  }
   function planDe(p, s) {
-    var r = S.regionDe(p.lat, p.lon), d = datos[r];
-    if (!d) return { estado: "cargando" };
-    if (d === "error") return { estado: "error" };
-    if (caducado(d)) return { estado: "caducado" };
+    var no = sinDatos(p); if (no) return { estado: no };
+    var r = regionDe(p), d = datos[r.id];
     return S.plan(d, r, p, s, { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0] });
   }
   function horas(m) {
@@ -76,9 +96,8 @@
     return r.minutos > 8 * 60 && r.n < 7 ? t("largo") : "";
   }
   function proximo(p, rs) {
-    var d = datos[S.regionDe(p.lat, p.lon)];
-    if (!d || d === "error") return "";
-    var h = diaHoy(d); if (h < 0) return "";
+    if (sinDatos(p)) return "";
+    var d = datos[regionDe(p).id], h = diaHoy(d);
     var mejor = 99;
     p.sectores.forEach(function (s, i) {
       if (rs[i].estado !== "riega") return;
@@ -127,7 +146,7 @@
 
   function pintarPie(r) {
     pie.className = r.v === "casa" ? "casa" : "";
-    pie.innerHTML = r.v === "casa" ? "<p>" + t(guarda ? "guardado" : "no_guarda") + "</p>" : r.v === "ver" ? "<p>" + t("pie_fuentes") + "</p>" : r.v === "parcela" ? "<p>" + t("pie_priv_txt") + "</p>" : "";
+    pie.innerHTML = r.v === "casa" ? "<p>" + t(guarda ? "guardado" : "no_guarda") + "</p>" : r.v === "ver" ? fuentes() : r.v === "parcela" ? "<p>" + t("pie_priv_txt") + "</p>" : "";
   }
   function pintarBarra(r) {
     var act = r.v === "cuaderno" || (r.v === "formApunte" && !r.p) ? "cuaderno" : r.v === "mas" ? "mas" : "riego";
@@ -151,11 +170,13 @@
   function casa() {
     var h = ['<div class="cab"><h1>' + t(parcelas.length ? "titulo" : "vacio_t") + '</h1><button type="button" class="idioma" data-a="idioma" data-k="idioma" lang="' + (lang === "es" ? "ca" : "es") + '">' + t("otro_idioma") + "</button></div>"];
     if (!parcelas.length) {
-      h.push("<p>" + t("vacio") + '</p><a class="boton lleno" href="#/nueva">' + t("anadir") + '</a><p class="suave peq">' + t("vacio_zona") + "</p>");
+      h.push("<p>" + t("vacio") + '</p><a class="boton lleno" href="#/nueva">' + t("anadir") + '</a><p class="suave peq">' + zonas() + "</p>");
       app.innerHTML = h.join(""); return;
     }
-    var d = parcelas.map(function (p) { return datos[S.regionDe(p.lat, p.lon)]; }).filter(function (x) { return x && x !== "error"; })[0];
-    if (d) h.push('<p class="suave">' + rango(d) + "</p>" + (diaHoy(d) < 0 ? '<p class="aviso peq">' + t(caducado(d) ? "muy_viejo" : "viejo") + "</p>" : ""));
+    var con = parcelas.filter(function (p) { return !sinDatos(p); })[0], sin = parcelas.map(sinDatos);
+    if (con) h.push('<p class="suave">' + rango(datos[regionDe(con).id]) + "</p>");
+    ["espera", "caducado", "sin_region"].forEach(function (k) { if (sin.indexOf(k) >= 0) h.push('<p class="aviso peq">' + t(k + "_det") + "</p>"); });
+    h.push(avisosIndice(false));
     h.push('<div class="lista">');
     parcelas.forEach(function (p) {
       var rs = p.sectores.map(function (s) { return planDe(p, s); });
@@ -175,8 +196,7 @@
   function ver(r) {
     var p = r.p, i = r.i, s = p.sectores[i], h = [];
     if (!s) return ir("#/p/" + p.id + "/sector/nuevo", true);
-    var x = planDe(p, s), reg = S.regionDe(p.lat, p.lon), d = datos[reg];
-    var ok = d && d !== "error";
+    var x = planDe(p, s), ok = !sinDatos(p), reg = regionDe(p), d = ok && datos[reg.id];
     h.push('<div class="heroe">' + volver("#/", t("mis")));
     if (p.sectores.length > 1) {
       h.push('<div class="sectores">' + p.sectores.map(function (q, j) {
@@ -185,11 +205,11 @@
       }).join("") + "</div>");
     }
     h.push('<div class="cima"><h1>' + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + T[lang].cultivos[s.cultivo]) + (ok ? "<br>" + rango(d) : "") + (superficie(p) ? "<br>" + superficie(p) : "") + "</h1>" + (p.sigpac && p.sigpac.contorno ? '<a class="ver-mapa" href="#/p/' + p.id + '/editar">' + silueta(p, 84) + "<span>" + t("ver_mapa") + "</span></a>" : "") + '</div><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + titular(x) + "</p><p>" + cantidad(x, s) + "</p></div>");
-    if (ok && diaHoy(d) < 0) h.push('<p class="aviso peq">' + t(caducado(d) ? "muy_viejo" : "viejo") + "</p>");
+    h.push(avisosIndice(false));
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
     if (x.adulto) h.push('<p class="aviso peq"><strong>' + t("adulto_t") + "</strong> " + t("adulto") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("adulto_ir") + "</a></p>");
-    if (ok && diaHoy(d) >= 0) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
+    if (ok) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
     if (x.estado === "riega" || x.estado === "sin_caudal" || x.estado === "hecho") {
       h.push("<section><h2>" + t("dias_t") + '</h2><div class="semana">' + s.dias.map(function (on, j) {
         return '<button type="button" data-a="dia" data-i="' + j + '" data-k="d' + j + '" aria-pressed="' + on + '" aria-label="' + t("dias")[j] + '"><span>' + t("letras")[j] +
@@ -202,12 +222,12 @@
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
     }
     if (x.punto) {
-      var tipo = !x.conError ? "ojo" : reg === "peninsula" ? "exp" : "ok";
+      var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
-        '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + t(tipo, { a: fmt(x.punto.alt, 0) }) + "</p></div>");
-      h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + t(reg === "peninsula" ? "como_pen" : "como_bal").map(function (q) { return "<p>" + q.replace(/ %/g, "\u00a0%") + "</p>"; }).join("") +
-        (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (S.PARTIDA[s.cultivo] && C.EXTRA[s.cultivo] ? "<p>" + t("como_extra") + "</p>" : "") + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (reg === "baleares" && x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
-        '</p><p><a href="' + WEB + '?lang=' + lang + (reg === "peninsula" ? "&region=peninsula" : "") + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
+        '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + (tipo === "exp" ? errores(reg, "et0_prevista") : t(tipo, { a: fmt(x.punto.alt, 0) })) + "</p></div>");
+      h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errores(reg, "et0_estimada"), errores(reg, "et0_prevista"), errores(reg, "lluvia")].map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
+        (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (S.PARTIDA[s.cultivo] && C.EXTRA[s.cultivo] ? "<p>" + t("como_extra") + "</p>" : "") + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
+        '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
     h.push('<a class="boton" href="#/p/' + p.id + "/sector/" + i + '">' + t("cambiar") + '</a><a class="boton plano" href="#/p/' + p.id + '/sector/nuevo">' + t("otro") + '</a><a class="boton plano" href="#/p/' + p.id + '/editar">' + t("editar") + "</a>");
     if (p.sigpac && !p.sigpac.contorno) h.push('<button type="button" class="boton plano" data-a="contorno" data-k="contorno">' + t("sig_contorno") + "</button>");
@@ -245,7 +265,7 @@
       "<section><h2>" + t("donde") + '</h2><p class="suave peq">' + t("mapa_ayuda") + '</p><div id="mapa" role="application" aria-label="' + t("mapa_aria") + '"></div><p id="lugar" class="peq" aria-live="polite"></p>' +
       '<button type="button" class="boton" data-a="gps">' + t("ubicacion") + '</button><button type="button" class="boton plano" id="b_sig" data-a="sigpunto" hidden>' + t("sig_buscar") + "</button>" +
       "<details><summary>" + t("sig_codigo") + '</summary><div><label class="campo" for="s_prov">' + t("provincia") + '<select id="s_prov"><option value=""></option>' +
-      Object.keys(PROV).map(function (k) { return '<option value="' + k + '">' + PROV[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="s_mun">' + t("municipio") + '<select id="s_mun" disabled></select></label><div class="tres">' +
+      PROV.map(function (x) { return '<option value="' + x.codigo + '">' + x.nombre + "</option>"; }).join("") + '</select></label><label class="campo" for="s_mun">' + t("municipio") + '<select id="s_mun" disabled></select></label><div class="tres">' +
       campo("s_pol", t("poligono"), 'inputmode="numeric"') + campo("s_par", t("parcela"), 'inputmode="numeric"') + campo("s_rec", t("recinto"), 'inputmode="numeric" value="1"') +
       '</div><button type="button" class="boton" data-a="sigcodigo">' + t("buscar") + "</button></div></details>" +
       "<details><summary>" + t("coords") + '</summary><div><div class="dos">' + campo("lat", t("lat"), 'inputmode="text" placeholder="39.55"') + campo("lon", t("lon"), 'inputmode="text" placeholder="2.73"') +
@@ -263,7 +283,10 @@
   function hacerMapa(caja) {
     var L = window.L, b = borrador.parcela;
     marca = null; contorno = null;
-    mapa = L.map(caja).setView(b.lat === null ? [38.6, -1.7] : [b.lat, b.lon], b.lat === null ? 5 : 16);
+    mapa = L.map(caja);
+    if (b.lat !== null) mapa.setView([b.lat, b.lon], 16);
+    else if (regiones()) mapa.fitBounds(regiones().reduce(function (l, r) { return l.concat([[r.bbox.sur, r.bbox.oeste], [r.bbox.norte, r.bbox.este]]); }, []));
+    else mapa.setView([40, -3.7], 5);
     var osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
     var foto = L.tileLayer("https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}",
       { maxZoom: 19, attribution: "PNOA &copy; IGN, CC BY 4.0" });
@@ -290,7 +313,7 @@
     $("b_sig").hidden = b.lat === null || !!b.sigpac;
   }
   function situar(lat, lon, sigpac, poligono, sinMover) {
-    if (!S.regionDe(lat, lon)) { lugar(t(poligono ? "sig_fuera" : "fuera_zona")); return false; }
+    if (regiones() ? !regionDe({ lat: lat, lon: lon }) : !S.enEspana(lat, lon)) { lugar(t(poligono ? "sig_fuera" : "fuera_zona")); return false; }
     var b = borrador.parcela;
     b.lat = Math.round(lat * 1e5) / 1e5; b.lon = Math.round(lon * 1e5) / 1e5; b.sigpac = sigpac || null;
     $("falta").textContent = "";
@@ -427,7 +450,7 @@
       (puesta ? "" : "<section><h2>" + t("instalar_t") + "</h2><p>" + t(ios ? "instalar_ios" : "instalar") + "</p>" + (instalar ? '<button type="button" class="boton" data-a="instalar">' + t("instalar_b") + "</button>" : "") + "</section>") +
       "<section><h2>" + t("copia_t") + "</h2><p>" + t("copia") + '</p><button type="button" class="boton" data-a="copia">' + t("copia_b") + '</button><label class="boton plano" for="restaura">' + t("copia_r") + '<input type="file" id="restaura" accept=".json,application/json" class="oculto"></label></section>' +
       '<section class="enlaces"><h2>' + t("info_t") + '</h2><a href="' + WEB + q + '">' + t("pie_datos") + '</a><a href="' + WEB + q + '#marcador">' + t("pie_acierto") + '</a><a href="' + WEB + q + '#boletin">' + t("pie_boletin") + '</a><a href="privacidad.html' + q + '">' + t("pie_priv") + "</a></section>" +
-      '<p class="suave peq">' + t("pie_priv_txt") + '</p><p class="suave peq">' + t("pie_fuentes") + "</p>";
+      '<p class="suave peq">' + t("pie_priv_txt") + '</p><div class="suave peq">' + fuentes() + "</div>";
   }
   var instalar = null;
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); instalar = e; if (ruta().v === "mas") pintar(); });
@@ -592,11 +615,17 @@
   });
 
   function cargarDatos() {
-    Object.keys(S.REGIONES).forEach(function (r) {
-      fetch(S.REGIONES[r].dir + "ultimo.json", { credentials: "omit", cache: "no-cache" })
-        .then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); })
-        .then(function (d) { datos[r] = d; }, function () { datos[r] = datos[r] || "error"; })
-        .then(function () { var v = ruta().v; if (v === "casa" || v === "ver") pintar(); else if (v === "sector") previo(); });
+    function pedir(f) {
+      return fetch(S.DATOS + f, { credentials: "omit", cache: "no-cache" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); });
+    }
+    function listo() { var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas") pintar(); else if (v === "sector") previo(); }
+    pedir("indice.json").then(function (x) { indice = S.indice(x) || "error"; }, function () { indice = indice || "error"; }).then(function () {
+      listo();
+      (regiones() || []).forEach(function (r) {
+        if (r.disponible !== true) return;
+        pedir(r.fichero).then(function (d) { if (!S.datosOk(d, r)) throw new Error("contrato"); datos[r.id] = d; })
+          .catch(function () { datos[r.id] = datos[r.id] || "error"; }).then(listo);
+      });
     });
   }
 
