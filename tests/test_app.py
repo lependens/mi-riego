@@ -566,6 +566,19 @@ class Calculo(unittest.TestCase):
         self.assertEqual(js("S.unirSectores({id:'p',sectores:[]},Object.assign({},s,{id:'a',goteros:[%s]}),Object.assign({},s,{id:'b'}),[]).sectores.length" % rev), 0)
         self.assertEqual(js("(a=>S.unirSectores({id:'p',sectores:[a,Object.assign({},s,{id:'b'})]},a,Object.assign({},s,{id:'b'}),[]).sectores[0].goteros.length)(Object.assign({},s,{id:'a',goteros:[%s]}))" % rev), 1)
 
+    def test_usar_el_caudal_medido(self):
+        def js(x):
+            return json.loads(subprocess.run([NODE, "-e", DATOS + f"const G=require('./goteros.js');console.log(JSON.stringify({x}))"], cwd=SITE, capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(js("[3.456,0.567,2,0.001].map(G.caudal)"), [3.5, .57, 2, .01])
+        # 3,2 en vez de 4 L/h: 20 % menos de agua y 25 % mas de horas
+        self.assertEqual(js("G.comparar(3.2,4)"), {"v": 3.2, "igual": False, "dif": -20, "horas": 25, "raro": False})
+        self.assertTrue(js("G.comparar(4.04,4)")["igual"])
+        self.assertEqual(js("[1.9,2,8,8.1].map(m=>G.comparar(m,4).raro)"), [True, False, False, True])
+        # y es lo que hace plan(): 12,5 h con 4 L/h pasan a 15,6 h, con los mismos litros
+        a, b = js("[4,3.2].map(q=>S.plan(d,R,p,Object.assign({},s,{q})))")
+        self.assertAlmostEqual(b["minutosSemana"] / a["minutosSemana"], 1.25)
+        self.assertAlmostEqual(a["litros"], b["litros"])
+
     def test_cuaderno(self):
         a = "{id:'a',tipo:'riego',fecha:'2027-06-14',p:'p1',s:'s0',parcela:'=X;1',cultivo:'citricos',sigpac:'7:1',min:150,mm:4}"
         self.assertEqual(self.js(f"Q.semana([{a}],'p1','s0',d.dias_semana)"), [4, 0, 0, 0, 0, 0, 0])

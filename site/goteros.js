@@ -1,4 +1,5 @@
-/* Revision de goteros: caudal real y uniformidad con 16 goteros. Sin interfaz: se prueba con node. No cambia la dosis de riego.
+/* Revision de goteros: caudal real y uniformidad con 16 goteros. Sin interfaz: se prueba con node.
+ * No cambia la dosis de riego: solo cambia si el usuario pulsa el boton para que la app use el caudal medido.
  * Metodo de Merriam y Keller (1978), como lo usan el IFAPA y el Servicio de Asesoramiento al Regante de Andalucia:
  *  - 4 lineas (la mas cercana a la toma, a 1/3, a 2/3 y la mas lejana) y 4 goteros en cada una, con el mismo criterio.
  *  - Uniformidad = 100 x media de los 4 que menos dan / media de los 16.
@@ -31,6 +32,16 @@
     return { lh: lh, media: m, uniformidad: u, clase: clase(u), peores: peores, iguales: lh[orden[0]] === lh[orden[N - 1]], secos: lh.filter(function (v) { return v === 0; }).length };
   }
 
+  // El caudal medido, tal como se ensena y se guarda en la instalacion: una cifra decimal, o dos por debajo de 1 L/h
+  function caudal(m) { var k = m < 1 ? 100 : 10; return Math.max(Math.round(m * k), 1) / k; }
+  /* Caudal medido frente al que usa ahora la app (q). dif: % que dan de mas o de menos los goteros; horas: % que cambiarian las horas al usarlo.
+   * raro: menos de la mitad o mas del doble; casi siempre es un fallo al medir y no se ofrece usarlo */
+  function comparar(media, q) {
+    var v = caudal(media);
+    if (!(q > 0)) return { v: v, igual: false, dif: 0, horas: 0, raro: false };
+    return { v: v, igual: v === q, dif: Math.round((v / q - 1) * 100), horas: Math.round((q / v - 1) * 100), raro: v < q / 2 || v > q * 2 };
+  }
+
   function minutos(x) { return MINUTOS.indexOf(x) >= 0 ? x : PARTIDA; }
   // La que esta a medias: { min, ml: [16, con null en los que faltan] }, o null si no hay nada escrito
   function medias(x) {
@@ -44,5 +55,5 @@
       .map(function (r) { return { f: r.f, min: r.min, ml: r.ml.slice(), q: r.q > 0 && isFinite(r.q) ? +r.q : 0 }; })
       .sort(function (a, b) { return a.f < b.f ? -1 : a.f > b.f ? 1 : 0; }).slice(-MAX);
   }
-  return { N: N, MINUTOS: MINUTOS, PARTIDA: PARTIDA, ml: ml, clase: clase, calcular: calcular, medias: medias, limpiar: limpiar };
+  return { N: N, MINUTOS: MINUTOS, PARTIDA: PARTIDA, ml: ml, clase: clase, calcular: calcular, caudal: caudal, comparar: comparar, medias: medias, limpiar: limpiar };
 });

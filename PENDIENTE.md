@@ -41,8 +41,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Resumen de cada finca: riego de hoy, ET0, lluvia caída y, si se activa, previsión de Open-Meteo con avisos de helada, lluvia y viento (28-12).
 - [ ] Umbrales de los avisos del tiempo (2 °C, 15 km/h, 5 mm): revisarlos con un técnico.
 - [ ] El contador va de enero a diciembre: valorar el año hidrológico (de octubre a septiembre) si alguien lo pide.
-- [x] Revisión de goteros: caudal real y uniformidad con 16 goteros (IFAPA, según Merriam y Keller). Solo informa (28-12).
-- [ ] Decidir si el caudal medido puede pasar a la instalación con un botón: cambiaría la dosis.
+- [x] Revisión de goteros: caudal real y uniformidad con 16 goteros (IFAPA, según Merriam y Keller). (28-12, PR #23).
+- [x] Botón para calcular el riego con el caudal medido: enseña antes cuánto cambian las horas y se puede volver atrás (28-12).
 - [ ] Probar la revisión de goteros en una finca, y sus límites con un técnico.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.
 - [ ] Lluvia de Andalucía y Extremadura: esperar al estudio 05.3 de Capitulo-2.
