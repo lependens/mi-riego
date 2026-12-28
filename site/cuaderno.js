@@ -30,6 +30,14 @@
     });
   }
 
+  /* Agua regada en un anio natural, por sector: [{ s, mm, m3 }]. `area(s)` da los m2 regados del sector, o 0 si no se saben: entonces m3 es null.
+   * Se usa la superficie de ahora, tambien para lo ya apuntado: si se corrige el dibujo, se corrige la cuenta */
+  function anual(apuntes, p, anio, area) {
+    var m = {};
+    apuntes.forEach(function (a) { if (a.tipo === "riego" && a.p === p && a.fecha.slice(0, 4) === anio) m[a.s] = (m[a.s] || 0) + a.mm; });
+    return Object.keys(m).map(function (s) { var x = area(s); return { s: s, mm: m[s], m3: x > 0 ? m[s] * x / 1000 : null }; });
+  }
+
   // El ultimo riego apuntado de un sector, o null
   function ultimo(apuntes, p, s) { return ordenar(apuntes.filter(function (a) { return a.tipo === "riego" && a.p === p && a.s === s; }))[0] || null; }
 
@@ -49,5 +57,5 @@
     }));
     return "\ufeff" + f.map(function (l) { return l.map(celda).join(";"); }).join("\r\n") + "\r\n";
   }
-  return { mm: mm, limpiar: limpiar, semana: semana, ultimo: ultimo, ordenar: ordenar, csv: csv, fechaOk: fechaOk };
+  return { mm: mm, limpiar: limpiar, semana: semana, anual: anual, ultimo: ultimo, ordenar: ordenar, csv: csv, fechaOk: fechaOk };
 });

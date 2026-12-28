@@ -335,6 +335,7 @@
             fase: ["calendario", "inicial", "desarrollo", "media", "final", "fuera"].indexOf(s.fase) >= 0 ? s.fase : "calendario",
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
         }) };
+      if (num(p.limite)) q.limite = Math.min(num(p.limite), 1e8);      // m3 al anio, si el usuario lo pone
       q.zonas = q.sigpac && q.sigpac.contorno ? zonas(p.zonas, q.sectores) : [];
       return q;
     });

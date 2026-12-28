@@ -296,6 +296,14 @@ class Calculo(unittest.TestCase):
         self.assertEqual(x("Q.ultimo(a,'x','s0').id"), "b")        # ni notas, ni otro sector, ni otra parcela
         self.assertIsNone(x("Q.ultimo(a,'x','s9')"))
 
+    def test_agua_del_anio(self):
+        A = ("const a=[['s0','2027-01-01',10],['s0','2027-12-31',5],['s0','2026-12-31',99],['s1','2027-06-01',20]].map((v,i)=>({id:'a'+i,tipo:'riego',p:'x',s:v[0],fecha:v[1],mm:v[2]}))"
+             ".concat([{id:'n',tipo:'nota',p:'x',s:'s0',fecha:'2027-06-01',mm:0},{id:'o',tipo:'riego',p:'y',s:'s0',fecha:'2027-06-01',mm:7}]);")
+        # 15 mm en 2.000 m2 = 30 m3; sin superficie no se inventan los m3
+        self.assertEqual(self.js(f"(()=>{{{A}return Q.anual(a,'x','2027',s=>s==='s0'?2000:0)}})()"), [{"s": "s0", "mm": 15, "m3": 30}, {"s": "s1", "mm": 20, "m3": None}])
+        P = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[],limite:%s}]})[0].limite||0"
+        self.assertEqual([self.js(P % v) for v in ("5000", "'x'", "-3", "undefined")], [5000, 0, 0, 0])
+
     def test_cuaderno(self):
         a = "{id:'a',tipo:'riego',fecha:'2027-06-14',p:'p1',s:'s0',parcela:'=X;1',cultivo:'citricos',sigpac:'7:1',min:150,mm:4}"
         self.assertEqual(self.js(f"Q.semana([{a}],'p1','s0',d.dias_semana)"), [4, 0, 0, 0, 0, 0, 0])
