@@ -4,9 +4,10 @@
  * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, T = window.TEXTOS_PARCELAS;
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, T = window.TEXTOS_PARCELAS;
   var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
+  var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
   // Provincias de SIGPAC por codigo (1 a 50). Estan todas: donde hay datos lo dice el indice, no esta lista
   var PROV = ("Álava,Albacete,Alicante,Almería,Ávila,Badajoz,Illes Balears,Barcelona,Burgos,Cáceres,Cádiz,Castellón,Ciudad Real,Córdoba,A Coruña,Cuenca,Girona,Granada,Guadalajara,Gipuzkoa," +
     "Huelva,Huesca,Jaén,León,Lleida,La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,Santa Cruz de Tenerife,Cantabria,Segovia,Sevilla,Soria," +
@@ -143,6 +144,7 @@
     if (m[2] === "lluvia") return { v: "lluvia", p: p };
     if (m[2] === "editar") return { v: "parcela", p: p };
     if (m[2] === "regado" && p.sectores[+m[3] || 0]) return { v: "formApunte", tipo: "riego", p: p, i: +m[3] || 0 };
+    if (m[2] === "goteros" && p.sectores[+m[3] || 0] && p.sectores[+m[3] || 0].sistema === "goteo") return { v: m[4] === "nueva" || !p.sectores[+m[3] || 0].goteros ? "formGoteros" : "goteros", p: p, i: +m[3] || 0 };
     if (m[2] === "sector") return { v: "sector", p: p, i: m[3] === "nuevo" ? p.sectores.length : +m[3] || 0 };
     return { v: "ver", p: p, i: Math.min(+m[2] || 0, Math.max(0, p.sectores.length - 1)) };
   }
@@ -160,7 +162,7 @@
     if (cambia) { aviso = ""; recien = null; }
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
-    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, hoja: hoja, resumen: resumen, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
+    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, mas: mas })[r.v](r);
     pintarPie(r); pintarBarra(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
     if (cambia && rutaAnt !== null) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
@@ -495,6 +497,65 @@
   }
   function fechaAnio(f) { return f.split("-").reverse().map(Number).join("/"); }
 
+  // ------------------------------------------------------------ revision de goteros
+  // Las 4 lineas y los 4 goteros de cada una. Sin `r`, donde medir; con `r`, lo que da cada uno y en naranja los que menos
+  function dibujoGoteros(r) {
+    var g = '<path d="M34 6V214"/>';
+    [0, 1, 2, 3].forEach(function (i) {
+      var y = 26 + i * 56;
+      g += '<path d="M34 ' + y + 'H322"/><text class="linea" x="14" y="' + (y + 5) + '">' + (i + 1) + "</text>";
+      [0, 1, 2, 3].forEach(function (j) {
+        var n = i * 4 + j, x = 64 + j * 82, mal = r && !r.iguales && r.peores.indexOf(n) >= 0;
+        g += '<circle class="' + (mal ? "poco" : "") + '" cx="' + x + '" cy="' + y + '" r="' + (mal ? 11 : 8) + '"/>' + (r ? '<text x="' + x + '" y="' + (y + 28) + '">' + fmt(r.lh[n], 1) + "</text>" : "");
+      });
+    });
+    return '<svg class="goteros" viewBox="0 0 340 ' + (r ? 228 : 214) + '" aria-hidden="true">' + g + "</svg>";
+  }
+  function goteroTxt(n) { return t("go_uno", { l: Math.floor(n / 4) + 1, g: t("go_pos")[n % 4].toLowerCase() }); }
+  function uniformidadTxt(c) { return t("go_u", { u: c.uniformidad }) + ": " + t("go_clases")[c.clase]; }
+  function goterosHTML(p, i) {
+    var s = p.sectores[i], l = s.goteros || [], u = l[l.length - 1];
+    if (s.sistema !== "goteo" || !S.instalacion(s).lh) return "";
+    return "<section><h2>" + t("go_t") + "</h2><p>" + (u ? "<strong>" + uniformidadTxt(G.calcular(u)) + "</strong><br>" + fechaAnio(u.f) : t("go_invita")) + '</p><a class="boton" href="#/p/' + p.id + "/goteros/" + i + (s.mide ? "/nueva" : "") + '">' + t(s.mide ? "go_seguir" : u ? "go_ver" : "go_empezar") + "</a></section>";
+  }
+  function formGoteros(r) {
+    var p = r.p, s = p.sectores[r.i], m = s.mide || { min: G.PARTIDA, ml: [] }, hay = (s.goteros || []).length;
+    app.innerHTML = volver("#/p/" + p.id + (hay ? "/goteros/" : "/") + r.i, hay ? t("go_t") : p.nombre) + "<h1>" + t("go_empezar") + '</h1><p class="suave">' + esc(p.nombre) + " · " + nombreSector(p, r.i) + "</p>" +
+      '<ol class="pasos">' + t("go_pasos").map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol>" + dibujoGoteros() + '<p class="suave peq">' + t("go_pocas") + "</p>" +
+      '<label class="campo" for="g_min">' + t("go_min") + '<select id="g_min" data-g="min">' + G.MINUTOS.map(function (x) { return '<option value="' + x + '"' + (x === m.min ? " selected" : "") + ">" + t("min", { m: x }) + "</option>"; }).join("") + "</select></label>" +
+      t("go_lineas").map(function (x, i) {
+        return '<fieldset class="linea-g"><legend>' + (i + 1) + ". " + x + '</legend><div class="dos">' + t("go_pos").map(function (y, j) {
+          var n = i * 4 + j, v = m.ml[n];
+          return '<label class="campo" for="g_' + n + '">' + y + '<span class="mide"><input id="g_' + n + '" data-g="' + n + '" inputmode="decimal" autocomplete="off" value="' + (typeof v === "number" ? String(v).replace(".", ",") : "") + '"> ml</span></label>';
+        }).join("") + "</div></fieldset>";
+      }).join("") +
+      '<p class="suave peq">' + t("go_guarda") + '</p><p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-a="goteros_ok">' + t("go_ok") + "</button>" +
+      '<button type="button" class="boton plano rojo" id="g_vaciar" data-a="goteros_vaciar"' + (s.mide ? "" : " hidden") + ">" + t("go_vaciar") + "</button>";
+  }
+  function verGoteros(r) {
+    var p = r.p, s = p.sectores[r.i], l = s.goteros.slice().reverse(), u = l[0], c = G.calcular(u), h = [], dif = u.q ? Math.round((c.media / u.q - 1) * 100) : 0, bien = c.uniformidad >= 86;
+    h.push(volver("#/p/" + p.id + "/" + r.i, p.nombre) + "<h1>" + t("go_t") + '</h1><p class="suave">' + esc(p.nombre) + " · " + nombreSector(p, r.i) + " · " + fechaAnio(u.f) + "</p>");
+    if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
+    h.push('<section class="plano-p"><h2>' + t("go_reparto") + '</h2><p class="cifra">' + c.uniformidad + "\u00a0% <span>" + t("go_clases")[c.clase] + "</span></p><p>" + t("go_que", { u: c.uniformidad }) + "</p></section>");
+    if (!bien) h.push('<div class="aviso"><p><strong>' + t("go_mal_t") + "</strong></p><p>" + t("go_mal") + "</p></div>");
+    h.push("<section><h2>" + t("go_cada") + "</h2>" + dibujoGoteros(c) + (c.iguales ? "" : '<p class="peq"><i class="poco-l"></i>' + t("go_peores", { l: c.peores.map(goteroTxt).join("; ") }) + "</p>") + (c.secos ? '<p class="ojo-t">' + t(c.secos === 1 ? "go_seco" : "go_secos", { n: c.secos }) + "</p>" : "") + "</section>");
+    h.push("<section><h2>" + t("go_caudal") + '</h2><ul class="datos">' + dato(t("go_medido"), fmt(c.media, 1) + "\u00a0L/h") + (u.q ? dato(t("go_puesto"), fmt(u.q, u.q % 1 ? 1 : 0) + "\u00a0L/h") : "") + "</ul>" + (!u.q ? "" : "<p>" + (dif ? t(dif < 0 ? "go_menos" : "go_mas", { d: Math.abs(dif) }) : t("go_igual")) + "</p>") +
+      (dif < -50 || dif > 100 ? '<p class="ojo-t">' + t("go_raro") + "</p>" : "") + '<p class="suave peq">' + t("go_dosis") + "</p></section>");
+    if (l.length > 1) h.push("<section><h2>" + t("go_antes") + '</h2><ul class="datos">' + l.slice(1).map(function (x) { var y = G.calcular(x); return dato(fechaAnio(x.f), uniformidadTxt(y) + " · " + fmt(y.media, 1) + "\u00a0L/h"); }).join("") + "</ul></section>");
+    h.push("<details><summary>" + t("go_como") + '</summary><div class="peq"><p>' + t("go_metodo") + '</p><p><a href="' + FUENTE_GOTEROS + '">' + t("go_fuente") + "</a></p></div></details>");
+    h.push('<a class="boton" href="#/p/' + p.id + "/goteros/" + r.i + '/nueva">' + t(s.mide ? "go_seguir" : "go_otra") + '</a><button type="button" class="boton plano rojo" data-a="goteros_borrar" data-k="gb">' + t(armado === "gb" ? "go_borrar_si" : "go_borrar") + "</button>");
+    app.innerHTML = h.join("");
+  }
+  // Cada casilla se guarda al escribirla: medir 16 goteros lleva un rato y el movil puede cerrar la app
+  function leerGotero(e) {
+    var r = ruta(), s = r.p.sectores[r.i], f = e.getAttribute("data-g"), m = s.mide || { min: +$("g_min").value, ml: [] };
+    for (var i = 0; i < G.N; i++) if (m.ml[i] === undefined) m.ml[i] = null;
+    if (f === "min") m.min = +e.value; else m.ml[+f] = G.ml(e.value);
+    if (G.medias(m)) s.mide = m; else delete s.mide;
+    $("g_vaciar").hidden = !s.mide;
+    if (!guardar()) $("falta").textContent = t("no_guarda");
+  }
+
   // ------------------------------------------------------------ una parcela
   function ver(r) {
     var p = r.p, i = r.i, s = p.sectores[i], h = [];
@@ -533,7 +594,7 @@
     }
     if (x.diario) h.push(sueloHTML(x, diaHoy(d), d));
     if (ok && x.punto) h.push('<a class="boton" href="#/p/' + p.id + '/lluvia">' + t(x.lluviaPropia ? "llu_ver" : "llu_ir") + "</a>");
-    h.push(aguaHTML(p));
+    h.push(aguaHTML(p), goterosHTML(p, i));
     if (x.punto) {
       var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
@@ -1158,6 +1219,27 @@
       var ok = guardarApuntes();
       ir("#/p/" + p.id, true); aviso = t(ok ? "llu_ok" : "no_guarda"); pintar();
     },
+    goteros_ok: function () {
+      var r = ruta(), s = r.p.sectores[r.i], faltan = [], dice = function (x) { $("falta").textContent = x; };
+      for (var i = 0; i < G.N; i++) if (G.ml($("g_" + i).value) === null) faltan.push(i);
+      if (faltan.length) { dice(t(faltan.length === 1 ? "go_falta" : "go_faltan", { n: faltan.length, g: goteroTxt(faltan[0]) })); $("g_" + faltan[0]).focus(); return; }
+      var x = { f: hoyMadrid(), min: s.mide.min, ml: s.mide.ml, q: s.q };
+      if (!G.calcular(x)) return dice(t("go_nada"));
+      s.goteros = G.limpiar((s.goteros || []).concat([x])); delete s.mide;
+      var ok = guardar();
+      ir("#/p/" + r.p.id + "/goteros/" + r.i, true); if (!ok) { aviso = t("no_guarda"); pintar(); }
+      window.scrollTo(0, 0);
+    },
+    goteros_vaciar: function (e) {
+      if (armado !== "gv") { armado = "gv"; e.textContent = t("go_vaciar_si"); e.classList.add("seguro"); return; }
+      armado = null; delete ruta().p.sectores[ruta().i].mide; guardar(); pintar(); window.scrollTo(0, 0);
+    },
+    goteros_borrar: function () {
+      if (armado !== "gb") { armado = "gb"; pintar(); return; }
+      var r = ruta(), s = r.p.sectores[r.i]; armado = null; s.goteros.pop(); if (!s.goteros.length) delete s.goteros;
+      aviso = guardar() ? "" : t("no_guarda");
+      if (s.goteros) pintar(); else ir("#/p/" + r.p.id + "/" + r.i, true);
+    },
     // «5.000» son cinco mil: fuera los puntos, y sin decimales
     limite: function () {
       var p = ruta().p, v = +$("limite").value.split(",")[0].replace(/\D/g, "");
@@ -1222,6 +1304,7 @@
     else if (e.id === "restaura") { if (e.files[0]) restaurar(e.files[0]); }
     else if (e.getAttribute("data-z")) { borrador.zonas = borrador.zonas.map(function (z, i) { return i === +e.getAttribute("data-z") ? Object.assign({}, z, { v: e.value }) : z; }); pintarZonas(); listaZonas(); $(e.id).focus(); }
     else if (e.getAttribute("data-f")) leerCampo(e);
+    else if (e.getAttribute("data-g")) leerGotero(e);
   });
 
   function cargarDatos() {
@@ -1249,7 +1332,7 @@
   window.addEventListener("hashchange", pintar);
   // La app instalada puede quedar abierta dias: al volver a ella, la hora y la prevision se ponen al dia
   document.addEventListener("visibilitychange", function () { var v = ruta().v; if (!document.hidden && tiempo.si && (v === "casa" || v === "resumen")) pintar(); });
-  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO) && !borrador && ruta().v !== "formApunte" && ruta().v !== "lluvia") { cargarParcelas(); cargarApuntes(); pintar(); } });
+  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO) && !borrador && ruta().v !== "formApunte" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); pintar(); } });
   pintar();
   cargarDatos();
 })();

@@ -13,9 +13,9 @@
  *    (a 1 minuto si son menos de 30: en riegos cortos, 5 minutos de mas pueden ser el doble de agua).
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./balance.js"), require("./cultivos.js"));
-  else root.Sectores = factory(root.Balance, root.Cultivos);
-})(typeof self !== "undefined" ? self : this, function (Balance, Cultivos) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./balance.js"), require("./cultivos.js"), require("./goteros.js"));
+  else root.Sectores = factory(root.Balance, root.Cultivos, root.Goteros);
+})(typeof self !== "undefined" ? self : this, function (Balance, Cultivos, Goteros) {
   "use strict";
 
   // Datos semanales de Capitulo-2, contrato v1 (prototipo_web/CONTRATO_DATOS.md de ese repo). Las regiones, sus limites y sus
@@ -396,7 +396,8 @@
   function instalacionAlUnir(viejo, dibujado) { var i = instalacion(dibujado); return i.m2 && i.lh ? dibujado : viejo; }
   /* Une dos sectores del mismo cultivo: queda uno, en la zona del dibujado, con todos los apuntes de los dos. Devuelve copias */
   function unirSectores(p, viejo, dibujado, apuntes) {
-    var queda = Object.assign({}, instalacionAlUnir(viejo, dibujado), { id: dibujado.id });
+    var queda = Object.assign({}, instalacionAlUnir(viejo, dibujado), { id: dibujado.id }), rev = Goteros.limpiar((viejo.goteros || []).concat(dibujado.goteros || []));
+    if (rev.length) queda.goteros = rev;
     return {
       sectores: p.sectores.filter(function (s) { return s.id !== viejo.id; }).map(function (s) { return s.id === dibujado.id ? queda : s; }),
       apuntes: apuntes.map(function (a) { return a.p === p.id && a.s === viejo.id ? Object.assign({}, a, { s: dibujado.id }) : a; })
@@ -459,6 +460,9 @@
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
           ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
+          var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);
+          if (rev.length) o.goteros = rev;
+          if (medias) o.mide = medias;
           if (antes.length) o.antes = antes.map(function (x) { return { cultivo: x.cultivo, inicio: fechaOk(x.inicio) ? x.inicio : "", fin: x.fin }; });
           return o;
         }) };

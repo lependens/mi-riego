@@ -542,6 +542,30 @@ class Calculo(unittest.TestCase):
         P = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[],limite:%s}]})[0].limite||0"
         self.assertEqual([self.js(P % v) for v in ("5000", "'x'", "-3", "undefined")], [5000, 0, 0, 0])
 
+    def test_goteros(self):
+        G = "const G=require('./goteros.js');"
+        def js(x):
+            return json.loads(subprocess.run([NODE, "-e", DATOS + G + f"console.log(JSON.stringify({x}))"], cwd=SITE, capture_output=True, text=True, check=True).stdout)
+        # 12 goteros a 200 ml y 4 a 100 ml en 3 min: 4 y 2 L/h; media 3,5; uniformidad 2/3,5 = 57 %
+        c = js("G.calcular({min:3,ml:[200,200,200,100,200,200,200,100,200,200,200,100,200,200,200,100]})")
+        self.assertAlmostEqual(c["media"], 3.5)
+        self.assertEqual((c["uniformidad"], c["clase"], c["peores"]), (57, "inaceptable", [3, 7, 11, 15]))
+        self.assertEqual(js("G.calcular({min:1,ml:Array(16).fill(50)})")["uniformidad"], 100)
+        self.assertEqual(js("[100,95,94,86,85,80,79,70,69,0].map(G.clase)"),
+                         ["excelente"] * 2 + ["buena"] * 2 + ["aceptable"] * 2 + ["pobre"] * 2 + ["inaceptable"] * 2)
+        # un gotero seco cuenta; sin agua en ninguno, o si falta alguno, no hay resultado
+        self.assertEqual(js("G.calcular({min:1,ml:[0].concat(Array(15).fill(60))})")["secos"], 1)
+        self.assertEqual(js("[G.calcular({min:1,ml:Array(16).fill(0)}),G.calcular({min:1,ml:Array(15).fill(60)}),G.calcular({min:1,ml:[null].concat(Array(15).fill(60))})]"), [None] * 3)
+        self.assertEqual(js("['', 'x', '-3', '66,5', '0', '1e3', 1e9].map(G.ml)"), [None, None, None, 66.5, 0, None, None])
+        # se guarda con el sector, tambien a medias, y no cambia la dosis
+        rev = "{f:'2027-06-10',min:3,ml:Array(16).fill(100),q:4}"
+        q = js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{goteros:[%s,{f:'mal'}],mide:{min:7,ml:[5].concat(Array(15).fill(null))}})]}]})[0].sectores[0]" % rev)
+        self.assertEqual((len(q["goteros"]), q["goteros"][0]["q"], q["mide"]["min"], q["mide"]["ml"][:2]), (1, 4, 3, [5, None]))
+        self.assertTrue(js("JSON.stringify(S.plan(d,R,p,s))===JSON.stringify(S.plan(d,R,p,Object.assign({},s,{goteros:[%s]})))" % rev))
+        # al unir dos sectores no se pierde ninguna revision
+        self.assertEqual(js("S.unirSectores({id:'p',sectores:[]},Object.assign({},s,{id:'a',goteros:[%s]}),Object.assign({},s,{id:'b'}),[]).sectores.length" % rev), 0)
+        self.assertEqual(js("(a=>S.unirSectores({id:'p',sectores:[a,Object.assign({},s,{id:'b'})]},a,Object.assign({},s,{id:'b'}),[]).sectores[0].goteros.length)(Object.assign({},s,{id:'a',goteros:[%s]}))" % rev), 1)
+
     def test_cuaderno(self):
         a = "{id:'a',tipo:'riego',fecha:'2027-06-14',p:'p1',s:'s0',parcela:'=X;1',cultivo:'citricos',sigpac:'7:1',min:150,mm:4}"
         self.assertEqual(self.js(f"Q.semana([{a}],'p1','s0',d.dias_semana)"), [4, 0, 0, 0, 0, 0, 0])
