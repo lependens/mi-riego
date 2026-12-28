@@ -38,6 +38,8 @@ button { cursor: pointer; }
 .grande-z text.sel { fill: #fff; stroke: var(--agua); }
 .plano-p { background: var(--fondo); border-radius: 14px; padding: 1rem; }
 #mapa.alto { user-select: none; -webkit-user-select: none; height: min(56vh, 420px); }
+.nom-z span { position: absolute; transform: translate(-50%, -50%); padding: .15rem .5rem; border-radius: 8px; background: #fff; color: var(--tinta); font: 700 .85rem/1.25 Archivo, system-ui, sans-serif; text-align: center; white-space: nowrap; }
+.plano-p .aviso { display: flex; flex-direction: column; gap: .6rem; }
 .num-z { line-height: 28px; text-align: center; border-radius: 14px; background: #fff; color: var(--tinta); font-weight: 750; font-size: 1rem; }
 .tarjeta .fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .1rem .75rem; }
 .tarjeta .fila + .fila { border-top: 1px solid #ffffff4d; padding-top: .6rem; }

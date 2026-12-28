@@ -146,6 +146,23 @@ class Calculo(unittest.TestCase):
         # el nombre cae dentro de la zona, no en el hueco
         self.assertTrue(self.geo("(q=>{const x=(q[1]-2.9)/K*100,y=(q[0]-39.6)/.000009;return y<30||x<30||x>60})(S.interior(U))"))
 
+    def test_sectores_sobrantes(self):
+        # el caso real: olivo y almendro ya estaban y, al dividir, se crearon otra vez
+        P = ("const p={id:'p1',zonas:[{c:[],s:'n1'},{c:[],s:'n2'}],sectores:[{id:'v1',cultivo:'olivo',q:4},{id:'v2',cultivo:'almendro',q:6},"
+             "{id:'n1',cultivo:'almendro',q:0},{id:'n2',cultivo:'olivo',q:2}].map(x=>Object.assign({},s,x))},"
+             "ap=[{id:'a',p:'p1',s:'v1',mm:4},{id:'b',p:'p1',s:'n2',mm:5},{id:'c',p:'otra',s:'v1',mm:6}];")
+        x = lambda e: self.js(f"(()=>{{{P}return {e}}})()")
+        self.assertEqual(x("S.sobrantes(p).map(x=>[x.s.id,x.con.id])"), [["v1", "n2"], ["v2", "n1"]])
+        # queda la instalacion del dibujado; si le falta el caudal, la que ya habia
+        self.assertEqual(x("S.unirSectores(p,p.sectores[0],p.sectores[3],ap).sectores.map(z=>[z.id,z.cultivo,z.q])"), [["v2", "almendro", 6], ["n1", "almendro", 0], ["n2", "olivo", 2]])
+        self.assertEqual(x("S.unirSectores(p,p.sectores[1],p.sectores[2],ap).sectores.map(z=>[z.id,z.q])"), [["v1", 4], ["n1", 6], ["n2", 2]])
+        # ningun apunte se pierde, y los de otra parcela no se tocan
+        self.assertEqual(x("S.unirSectores(p,p.sectores[0],p.sectores[3],ap).apuntes"),
+                         [{"id": "a", "p": "p1", "s": "n2", "mm": 4}, {"id": "b", "p": "p1", "s": "n2", "mm": 5}, {"id": "c", "p": "otra", "s": "v1", "mm": 6}])
+        # con dos zonas del mismo cultivo no se adivina con cual; sin dividir, no sobra ninguno
+        self.assertEqual(x("(p.sectores[2].cultivo='olivo',S.sobrantes(p).map(x=>x.con))"), [None, None])
+        self.assertEqual(x("(p.zonas=[],S.sobrantes(p))"), [])
+
     def test_zonas_guardadas(self):
         def zonas(z, contorno="R"):
             return self.geo(f"S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sigpac:{{ref:'7:1',ha:.5,contorno:{contorno}}},sectores:[Object.assign({{id:'s7'}},s)],zonas:{z}}}]}})[0].zonas.map(x=>[x.s,n(x.c)])")
