@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b5c8a">
+<title>Privacidad · Mi riego</title>
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="app.css?v=1">
+<style>
+  body { padding-bottom: 1rem; background: #fff; }
+  ul { margin: 0; padding-left: 1.2rem; } li + li { margin-top: .4rem; }
+  main a { overflow-wrap: anywhere; }
+  article { display: flex; flex-direction: column; gap: .8rem; } h2 { margin-top: .7rem; }
+  [data-l=ca], body.ca [data-l=es] { display: none; } body.ca [data-l=ca] { display: flex; }
+</style>
+<script>
+function idioma(l) {
+  document.body.className = l === "ca" ? "ca" : "";
+  document.documentElement.lang = l;
+  document.title = l === "ca" ? "Privadesa · El meu reg" : "Privacidad · Mi riego";
+  document.getElementById("volver").href = "./?lang=" + l + "#/mas";
+  document.getElementById("volver").textContent = l === "ca" ? "Més" : "Más";
+  var b = document.getElementById("otro"); b.textContent = l === "ca" ? "Castellano" : "Català"; b.lang = l === "ca" ? "es" : "ca";
+}
+document.addEventListener("DOMContentLoaded", function () {
+  idioma(/[?&]lang=ca(&|$)/.test(location.search) ? "ca" : "es");
+  document.getElementById("otro").addEventListener("click", function () { idioma(document.body.className === "ca" ? "es" : "ca"); });
+});
+</script>
+</head>
+<body>
+<main>
+<div class="cab"><a class="volver" id="volver" href="./#/mas">Más</a><button type="button" class="idioma" id="otro" lang="ca">Català</button></div>
+
+<article data-l="es" lang="es">
+<h1>Política de privacidad</h1>
+<p class="suave peq">Versión 1.0 · diciembre de 2026</p>
+<p><strong>Tus parcelas y tu cuaderno se quedan en tu dispositivo.</strong> No nos llegan. No hay cuentas, cookies, anuncios ni analítica.</p>
+
+<h2>Qué se guarda en tu dispositivo</h2>
+<ul>
+  <li>Las parcelas: nombre, ubicación, código SIGPAC, cultivo e instalación de riego.</li>
+  <li>El cuaderno: riegos, abonados y notas.</li>
+  <li>El idioma, los ficheros de la app y los últimos datos, para abrirla sin cobertura.</li>
+</ul>
+<p>Puedes borrar las parcelas y los apuntes en la app, o todo a la vez borrando los datos del navegador. Si guardas una copia, el archivo queda donde tú lo pongas: contiene la ubicación de tus parcelas.</p>
+
+<h2>Qué sale de tu dispositivo</h2>
+<p>Como en cualquier web, los servicios de los que se descarga algo reciben tu dirección IP:</p>
+<ul>
+  <li><strong>GitHub Pages:</strong> aloja la app y los datos semanales. No recibe tus parcelas.</li>
+  <li><strong>unpkg.com:</strong> el programa que dibuja el mapa, al añadir o editar una parcela.</li>
+  <li><strong>OpenStreetMap e Instituto Geográfico Nacional:</strong> las imágenes del mapa. Pueden saber qué zona estás mirando.</li>
+  <li><strong>FEGA (SIGPAC):</strong> el punto o el código de la parcela, solo si pulsas buscar.</li>
+</ul>
+<p>El enlace «Ver todos los datos de este punto» abre la página informativa con la ubicación en la propia dirección, en una parte que el navegador no envía al servidor.</p>
+
+<h2>El boletín es otro servicio</h2>
+<p>Si te apuntas al correo de los lunes, se aplica la <a href="https://lependens.github.io/Capitulo-2/privacidad.html">política del boletín</a>.</p>
+
+<h2>Responsable y contacto</h2>
+<p>Josep, persona física (proyecto personal sin ánimo de lucro). El correo de contacto está en la <a href="https://lependens.github.io/Capitulo-2/privacidad.html">política del boletín</a>. Como no tenemos tus datos, no podemos verlos, corregirlos ni borrarlos: lo haces tú en tu dispositivo. Si crees que no se han respetado tus derechos, puedes reclamar ante la <a href="https://www.aepd.es" rel="noopener">Agencia Española de Protección de Datos</a>.</p>
+</article>
+
+<article data-l="ca" lang="ca">
+<h1>Política de privadesa</h1>
+<p class="suave peq">Versió 1.0 · desembre de 2026</p>
+<p><strong>Les teves parcel·les i el teu quadern es queden al teu dispositiu.</strong> No ens arriben. No hi ha comptes, galetes, anuncis ni analítica.</p>
+
+<h2>Què es guarda al teu dispositiu</h2>
+<ul>
+  <li>Les parcel·les: nom, ubicació, codi SIGPAC, cultiu i instal·lació de reg.</li>
+  <li>El quadern: regs, adobats i notes.</li>
+  <li>L'idioma, els fitxers de l'app i les darreres dades, per obrir-la sense cobertura.</li>
+</ul>
+<p>Pots esborrar les parcel·les i els apunts a l'app, o tot alhora esborrant les dades del navegador. Si guardes una còpia, el fitxer queda on tu el posis: conté la ubicació de les teves parcel·les.</p>
+
+<h2>Què surt del teu dispositiu</h2>
+<p>Com a qualsevol web, els serveis d'on es descarrega alguna cosa reben la teva adreça IP:</p>
+<ul>
+  <li><strong>GitHub Pages:</strong> allotja l'app i les dades setmanals. No rep les teves parcel·les.</li>
+  <li><strong>unpkg.com:</strong> el programa que dibuixa el mapa, en afegir o editar una parcel·la.</li>
+  <li><strong>OpenStreetMap i Instituto Geográfico Nacional:</strong> les imatges del mapa. Poden saber quina zona estàs mirant.</li>
+  <li><strong>FEGA (SIGPAC):</strong> el punt o el codi de la parcel·la, només si prems cercar.</li>
+</ul>
+<p>L'enllaç «Veure totes les dades d'aquest punt» obre la pàgina informativa amb la ubicació a la mateixa adreça, en una part que el navegador no envia al servidor.</p>
+
+<h2>El butlletí és un altre servei</h2>
+<p>Si t'apuntes al correu dels dilluns, s'aplica la <a href="https://lependens.github.io/Capitulo-2/privacidad.html?lang=ca">política del butlletí</a>.</p>
+
+<h2>Responsable i contacte</h2>
+<p>Josep, persona física (projecte personal sense ànim de lucre). El correu de contacte és a la <a href="https://lependens.github.io/Capitulo-2/privacidad.html?lang=ca">política del butlletí</a>. Com que no tenim les teves dades, no les podem veure, corregir ni esborrar: ho fas tu al teu dispositiu. Si creus que no s'han respectat els teus drets, pots reclamar davant l'<a href="https://www.aepd.es" rel="noopener">Agència Espanyola de Protecció de Dades</a>.</p>
+</article>
+</main>
+</body>
+</html>

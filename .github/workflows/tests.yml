@@ -1,0 +1,22 @@
+name: tests
+
+# En cada PR y una vez al dia: si Capitulo-2 cambia los datos o balance.js, el aviso llega sin tocar este repo.
+on:
+  pull_request:
+  schedule:
+    - cron: "30 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest discover -s tests -v
