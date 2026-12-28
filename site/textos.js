@@ -125,7 +125,7 @@ var TEXTOS_PARCELAS = {
     ti_nota: "Previsión de Open-Meteo.com (CC BY 4.0), pedida el {h}. No hemos medido cuánto acierta y no cambia el riego que te damos.",
     cielos: { sol: "Despejado", noche: "Despejado", claros: "Nubes y claros", nubes: "Nublado", niebla: "Niebla", llovizna: "Llovizna", lluvia: "Lluvia", nieve: "Nieve", tormenta: "Tormenta" }, rumbos: ["N", "NE", "E", "SE", "S", "SO", "O", "NO"],
     lunas: ["Nueva", "Creciente", "Cuarto creciente", "Gibosa creciente", "Llena", "Gibosa menguante", "Cuarto menguante", "Menguante"],
-    pie_boletin: "Recibir el riego por correo los lunes", pie_datos: "Página con el mapa y todos los datos", pie_acierto: "¿Cómo acertamos?", pie_priv: "Privacidad",
+    pie_web: "Cómo funciona y cuánto se equivoca", pie_boletin: "Recibir el riego por correo los lunes", pie_datos: "Página con el mapa y todos los datos", pie_acierto: "¿Cómo acertamos?", pie_priv: "Privacidad",
     pie_fuentes: "Parcelas: SIGPAC (FEGA). Cultivos: FAO-56. Mapas: © OpenStreetMap contributors y PNOA (© Instituto Geográfico Nacional, CC BY 4.0).",
     pie_priv_txt: "Sin cookies, anuncios ni analítica. El mapa se descarga de OpenStreetMap y del IGN. Si buscas en SIGPAC, el punto o el código de la parcela se envía al FEGA. Si activas el tiempo, un punto redondeado a 1 km se envía a Open-Meteo."
   },
@@ -254,7 +254,7 @@ var TEXTOS_PARCELAS = {
     ti_nota: "Previsió d'Open-Meteo.com (CC BY 4.0), demanada el {h}. No hem mesurat quant encerta i no canvia el reg que et donam.",
     cielos: { sol: "Serè", noche: "Serè", claros: "Núvols i clarianes", nubes: "Ennuvolat", niebla: "Boira", llovizna: "Plugim", lluvia: "Pluja", nieve: "Neu", tormenta: "Tempesta" }, rumbos: ["N", "NE", "E", "SE", "S", "SO", "O", "NO"],
     lunas: ["Nova", "Creixent", "Quart creixent", "Gibosa creixent", "Plena", "Gibosa minvant", "Quart minvant", "Minvant"],
-    pie_boletin: "Rebre el reg per correu els dilluns (en castellà)", pie_datos: "Pàgina amb el mapa i totes les dades", pie_acierto: "Com encertam?", pie_priv: "Privadesa",
+    pie_web: "Com funciona i quant s'equivoca", pie_boletin: "Rebre el reg per correu els dilluns (en castellà)", pie_datos: "Pàgina amb el mapa i totes les dades", pie_acierto: "Com encertam?", pie_priv: "Privadesa",
     pie_fuentes: "Parcel·les: SIGPAC (FEGA). Cultius: FAO-56. Mapes: © OpenStreetMap contributors i PNOA (© Instituto Geográfico Nacional, CC BY 4.0).",
     pie_priv_txt: "Sense galetes, anuncis ni analítica. El mapa es descarrega d'OpenStreetMap i de l'IGN. Si cerques al SIGPAC, el punt o el codi de la parcel·la s'envia al FEGA. Si actives el temps, un punt arrodonit a 1 km s'envia a Open-Meteo."
   }
