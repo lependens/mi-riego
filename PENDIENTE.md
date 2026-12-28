@@ -28,7 +28,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Dividir la parcela en zonas de cultivo con el dedo (28-12, PR #7).
 - [x] Al dividir no se duplican los cultivos que ya había, y los sobrantes se pueden unir sin perder apuntes. «Ver en el mapa» enseña las zonas (28-12, PR #8).
 - [x] Colores en el dibujo: toca hoy, al día, completar o sin datos, siempre también con texto (28-12, PR #9).
-- [ ] Parcela visual, siguientes pasos: zonas propuestas con el cultivo declarado en SIGPAC y agrupar parcelas en una finca.
+- [x] Zonas propuestas con el cultivo declarado en SIGPAC, a petición y para revisar (28-12, PR #14).
+- [ ] Agrupar parcelas en una finca.
 - [x] «He regado» desde el inicio con un toque, repitiendo el último riego y con opción de deshacer (28-12, PR #10).
 - [x] Contador de agua del año por parcela y cultivo, con límite opcional en m³ (28-12, PR #11).
 - [x] Corregir la lluvia de cada día con el pluviómetro propio: cambia la dosis (28-12, PR #12).

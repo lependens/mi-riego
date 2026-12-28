@@ -315,6 +315,16 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("(S.plan(d,R,p,s,{hoy:2,mm:r(0),lluvia:{'2027-06-14':10}}),S.lluviaDatos(d,R,p))")["2027-06-14"], 3)
         self.assertEqual(self.js("(()=>{const x=S.lluviaDatos(d,R,p);return [Object.keys(x).length,x['2027-06-13'],x['2027-06-16']]})()"), [14, 0, None])
 
+    def test_zonas_declaradas(self):
+        G = ("const q=(k,x,t)=>({properties:{parc_producto:k},geometry:{type:t||'Polygon',coordinates:t?[[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]]:[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]}});"
+             "const g={features:[q(101,2.9),q(null,2.9),q(5,2.91),q(206,2.92,'MultiPolygon'),q(104,20)]};")
+        x = lambda e: self.js(f"(()=>{{{G}return {e}}})()")
+        # olivo, cebada (la app no la tiene) y naranjo; fuera, la entrada sin producto y la que cae fuera de Espana
+        self.assertEqual(x("S.declaradas(g).map(z=>z.cultivo)"), ["olivo", "", "citricos"])
+        self.assertEqual(x("S.declaradas(g)[0].c[1]"), [39.6, 2.901])
+        self.assertEqual(x("[S.declaradas(null),S.declaradas({}),S.declaradas({features:[null,{}]})]"), [[], [], []])
+        self.assertEqual(x("Object.values(C.DECLARADO).filter(c=>!S.PARTIDA[c])"), [])
+
     def test_agua_del_suelo_dia_a_dia(self):
         def x(e, mm="r(0)", sector="s", datos=""):
             return self.js(f"(()=>{{{datos}const r=S.plan(d,R,p,{sector},{{hoy:2,mm:{mm},lluvia:{{}}}});return {e}}})()".replace("const r=S", "const z=S").replace("return r.", "return z."))
@@ -391,7 +401,7 @@ class Pagina(unittest.TestCase):
         txt = self.ui + self.idx + self.tx
         for x in ("document.cookie", "XMLHttpRequest", "sendBeacon", "googletagmanager", "fonts.googleapis", "<form", "POST"):
             self.assertNotIn(x, txt)
-        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["S.DATOS", "SIG", "SIG"])
+        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["S.DATOS", "SIG", "SIG", "SIG"])
         self.assertIn("indice.atribucion", self.ui)
 
     def test_app_sin_cobertura(self):
