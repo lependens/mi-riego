@@ -28,6 +28,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 ## Qué no está validado
 
 - Nada se ha comprobado todavía en campo, en una finca regada con la app.
+- Duración de los cultivos anuales: la general de la FAO-56 según el mes de siembra. Al acabar, la app pregunta si el cultivo sigue en el campo.
 - Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso los resultados pueden no coincidir con los de la página de Capitulo-2, que lleva su propio cálculo.
 - Ajuste por la copa del árbol, los doce cultivos añadidos con valores de la FAO-56 y el descuento del riego ya hecho.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.

@@ -20,7 +20,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Kc inicial con goteo en hortalizas: puede pedir agua de más.
 - [ ] Viña joven: ni se ajusta por copa ni se avisa.
 - [ ] Riego de la semana pasada: si faltó agua, el déficit no pasa a esta semana.
-- [ ] Fin de ciclo y cambio de fase dentro de una semana: revisar (C6 de la auditoría 10 de Capitulo-2).
+- [x] Duración de los anuales según la época (FAO-56, tabla 11) y pregunta «¿sigue en el campo?» al acabar el ciclo, en vez de dejar de dar riego (28-12, PR #16).
+- [ ] Cambio de fase dentro de una semana: revisar (C6 de la auditoría 10 de Capitulo-2).
 - [ ] Revisión de un agrónomo antes de un piloto: raíces, copa, cultivos añadidos y marcos de partida.
 
 ## Funciones

@@ -98,14 +98,25 @@
 
   function cultivoDe(s) {
     var base = propia(Cultivos.EXTRA, s.cultivo) ? Cultivos.EXTRA[s.cultivo] : propia(Cultivos.ESTUDIADOS, s.cultivo) ? Cultivos.ESTUDIADOS[s.cultivo] : null;
-    return base && Cultivos.conCopa(s.cultivo, base, s.copa);
+    return base && Cultivos.conEpoca(s.cultivo, Cultivos.conCopa(s.cultivo, base, s.copa), s.inicio);
+  }
+  /* Fin del ciclo de los anuales. Las fases son de tabla y el cultivo puede seguir en el campo: no se deja sin dosis sin preguntar.
+   * La semana en que se acaba sigue con el Kc final; desde la siguiente se pregunta, y un «sigue» vale SIGUE_DIAS dias.
+   * s.sigue y s.fin son fechas que pone el usuario. Las anteriores a la siembra son de otro cultivo y no cuentan */
+  var SIGUE_DIAS = 30;
+  function porCalendario(s) { return !s.fase || s.fase === "calendario"; }
+  function pasado(s, cu, d) { return propia(Cultivos.ANUALES, s.cultivo) && Cultivos.diaCiclo(cu, d, s.inicio) > cu.fases_dias.reduce(function (t, v) { return t + v; }, 0); }
+  function posterior(f, s, cu, d) { return !!f && f > (s.inicio || (cu.inicio ? d.slice(0, 4) + "-" + cu.inicio : "")); }
+  function terminado(s, cu, d) { return propia(Cultivos.ANUALES, s.cultivo) && posterior(s.fin, s, cu, d); }
+  function preguntar(s, cu, lunes) {
+    return porCalendario(s) && pasado(s, cu, lunes) && !(posterior(s.sigue, s, cu, lunes) && Date.parse(lunes) - Date.parse(s.sigue) <= SIGUE_DIAS * 864e5);
   }
   function kcs(s, cu, dias) {
-    if (s.fase && s.fase !== "calendario") {
+    if (!porCalendario(s)) {
       var k = Balance.kcDeFase(cu, s.fase);
       return [k, k, k, k, k, k, k];
     }
-    return Cultivos.kcSerie(cu, dias, s.inicio);
+    return Cultivos.kcSerie(cu, dias, s.inicio).map(function (k, i) { return k === null && pasado(s, cu, dias[i]) ? cu.Kc_end : k; });
   }
 
   /* Cuenta del agua dia a dia (mm netos): lo que gasta el cultivo, la lluvia que cuenta y lo que queda al acabar el dia (negativo = falta).
@@ -137,7 +148,7 @@
     return m;
   }
 
-  /* estado: fuera | sin_fecha | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
+  /* estado: fuera | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon);
@@ -147,7 +158,9 @@
     out.lluviaPropia = !!mia && datos.dias_pasada.concat(datos.dias_semana).some(function (d) { return propia(mia, d); });
     var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(s);
     if (!cu) return out;
-    if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && (!s.fase || s.fase === "calendario")) { out.estado = "sin_fecha"; return out; }
+    if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && porCalendario(s)) { out.estado = "sin_fecha"; return out; }
+    if (terminado(s, cu, datos.dias_semana[0])) { out.terminado = true; out.estado = "sin_cultivo"; return out; }
+    if (preguntar(s, cu, datos.dias_semana[0])) { out.estado = "acabado"; return out; }
     out.adulto = propia(Cultivos.ARBOLES, s.cultivo) && !(s.copa > 0);
     var kn = kcs(s, cu, datos.dias_semana);
     out.provisional = conAemet(datos) && ((siar ? [] : p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []))
@@ -202,7 +215,7 @@
     }
     if (r.estado === "nada" || r.estado === "hecho" || r.estado === "sin_cultivo") return { k: "dia" };
     var i = instalacion(s);
-    return { k: r.estado === "sin_fecha" || r.estado === "sin_caudal" || !i.m2 || !i.lh ? "falta" : "sin" };
+    return { k: r.estado === "sin_fecha" || r.estado === "acabado" || r.estado === "sin_caudal" || !i.m2 || !i.lh ? "falta" : "sin" };
   }
 
   // Contorno y centro de un WKT de SIGPAC (POLYGON o MULTIPOLYGON, lon lat): anillo exterior mas largo
@@ -385,11 +398,13 @@
         sectores: p.sectores.filter(function (s) {
           return s && propia(PARTIDA, s.cultivo) && propia(Balance.EFICIENCIAS, s.sistema) && Array.isArray(s.dias) && s.dias.length === 7;
         }).map(function (s, i) {
-          return { id: /^[a-z0-9]{1,20}$/.test(s.id) ? s.id : "s" + i, copa: Cultivos.COPAS.indexOf(+s.copa) >= 0 ? +s.copa : 0,
+          var o = { id: /^[a-z0-9]{1,20}$/.test(s.id) ? s.id : "s" + i, copa: Cultivos.COPAS.indexOf(+s.copa) >= 0 ? +s.copa : 0,
             ef: eficiencia(s.ef), inicio: /^\d{4}-\d\d-\d\d$/.test(s.inicio) && !isNaN(Date.parse(s.inicio)) ? s.inicio : "",
             cultivo: s.cultivo, sistema: s.sistema, a: num(s.a), b: num(s.b), g: num(s.g), q: num(s.q), sup: num(s.sup),
             fase: ["calendario", "inicial", "desarrollo", "media", "final", "fuera"].indexOf(s.fase) >= 0 ? s.fase : "calendario",
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
+          ["sigue", "fin"].forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(s[k]) && !isNaN(Date.parse(s[k]))) o[k] = s[k]; });
+          return o;
         }) };
       if (typeof p.finca === "string" && p.finca.trim()) q.finca = p.finca.trim().slice(0, 40);
       if (num(p.limite)) q.limite = Math.min(num(p.limite), 1e8);      // m3 al anio, si el usuario lo pone
