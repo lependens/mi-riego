@@ -289,6 +289,13 @@ class Calculo(unittest.TestCase):
         # 20 mm en 0,15 m2 = 3 L; con un gotero de 10 L/h son 18 min en 5 riegos: 4 min cada uno, no 5
         self.assertEqual(self.js("S.plan(d,R,p,Object.assign({},s,{a:.5,b:.3,g:1,q:10})).minutos"), 4)
 
+    def test_ultimo_riego(self):
+        A = ("const a=[{id:'a',tipo:'riego',p:'x',s:'s0',fecha:'2027-06-01',min:60},{id:'b',tipo:'riego',p:'x',s:'s0',fecha:'2027-06-03',min:90},"
+             "{id:'c',tipo:'nota',p:'x',s:'s0',fecha:'2027-06-04',min:0},{id:'d',tipo:'riego',p:'x',s:'s1',fecha:'2027-06-05',min:30},{id:'e',tipo:'riego',p:'y',s:'s0',fecha:'2027-06-06',min:10}];")
+        x = lambda e: self.js(f"(()=>{{{A}return {e}}})()")
+        self.assertEqual(x("Q.ultimo(a,'x','s0').id"), "b")        # ni notas, ni otro sector, ni otra parcela
+        self.assertIsNone(x("Q.ultimo(a,'x','s9')"))
+
     def test_cuaderno(self):
         a = "{id:'a',tipo:'riego',fecha:'2027-06-14',p:'p1',s:'s0',parcela:'=X;1',cultivo:'citricos',sigpac:'7:1',min:150,mm:4}"
         self.assertEqual(self.js(f"Q.semana([{a}],'p1','s0',d.dias_semana)"), [4, 0, 0, 0, 0, 0, 0])
