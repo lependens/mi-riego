@@ -15,6 +15,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.
 - Apuntas lo que riegas, con un toque desde el inicio, y te dice lo que falta. También suma el agua del año y, si tienes un límite, la que te queda. El cuaderno se descarga para Excel; no es el cuaderno oficial.
 - Agrupas las parcelas por finca y sacas una hoja con lo que toca cada día, para enviarla a quien riega o imprimirla.
+- Cada finca tiene un resumen con el riego de hoy, la ET0 y la lluvia caída. Si activas el tiempo, añade la previsión por horas y a 7 días, con avisos de helada, lluvia y viento. Es solo informativa: no cambia el riego.
 - Se instala en el móvil y abre sin cobertura con los últimos datos. Si no son de esta semana, no da ninguna cantidad. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
 
 ## Errores medidos
@@ -31,6 +32,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Nada se ha comprobado todavía en campo, en una finca regada con la app.
 - Duración de los cultivos anuales: la general de la FAO-56 según el mes de siembra. Al acabar, la app pregunta si el cultivo sigue en el campo.
 - Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso los resultados pueden no coincidir con los de la página de Capitulo-2, que lleva su propio cálculo.
+- Previsión del tiempo del resumen: viene de Open-Meteo y no hemos medido cuánto acierta. Los umbrales de los avisos (2 °C, 15 km/h, 5 mm) son orientativos.
 - Ajuste por la copa del árbol, los doce cultivos añadidos con valores de la FAO-56 y el descuento del riego ya hecho.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.
 - Limitaciones conocidas del cálculo: [PENDIENTE.md](PENDIENTE.md).
@@ -53,10 +55,13 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `sectores.js` | De la necesidad a las horas de cada sector |
 | `cultivos.js` | Consumo y raíz de cada cultivo, y ajuste por copa (FAO-56) |
 | `cuaderno.js` | Riegos, abonados y notas |
+| `tiempo.js` | Previsión del tiempo y avisos del resumen |
 | `app.js`, `textos.js`, `app.css` | Pantallas y textos |
 | `sw.js` | Apertura sin cobertura |
 
-El cálculo es de este repo y es independiente de Capitulo-2. De allí solo se leen los datos semanales, según su [contrato v1](https://github.com/lependens/Capitulo-2/blob/main/prototipo_web/CONTRATO_DATOS.md): las regiones, sus límites, los errores, los avisos y la atribución salen de `indice.json`, no del código. Una región nueva aparece sola. Un test comprueba cada día lo publicado.
+El cálculo es de este repo y es independiente de Capitulo-2. De allí solo se leen los datos semanales, y son los únicos que entran en el cálculo, según su [contrato v1](https://github.com/lependens/Capitulo-2/blob/main/prototipo_web/CONTRATO_DATOS.md): las regiones, sus límites, los errores, los avisos y la atribución salen de `indice.json`, no del código. Una región nueva aparece sola. Un test comprueba cada día lo publicado.
+
+El tiempo del resumen se pide a [Open-Meteo](https://open-meteo.com/en/terms) desde el móvil, solo si se activa y con el punto redondeado a 1 km. Su API gratuita no admite cobros, suscripciones ni anuncios.
 
 ## Licencia
 

@@ -173,6 +173,14 @@
     return m;
   }
 
+  // ET0 y lluvia de la parcela para el resumen: { et0Pasada, et0Semana, lluviaPasada, lluviaSemana }, 7 dias cada una y null si falta. La lluvia medida manda
+  function clima(datos, region, parcela, mia) {
+    var p = puntoDe(datos, region, parcela.lat, parcela.lon); if (!p) return null;
+    var siar = siarDe(datos, p), l = lluviaDatos(datos, region, parcela);
+    function de(dias) { return lluviaDe(dias, dias.map(function (d) { return l[d]; }), mia); }
+    return { et0Pasada: siar ? siar.et0 : p.et0_pasada, et0Semana: p.semana_hoy, lluviaPasada: de(datos.dias_pasada), lluviaSemana: de(datos.dias_semana) };
+  }
+
   /* estado: fuera | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
@@ -441,6 +449,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, situacion: situacion, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
