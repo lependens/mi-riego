@@ -269,6 +269,37 @@
     return { k: r.estado === "sin_fecha" || r.estado === "acabado" || r.estado === "sin_caudal" || !i.m2 || !i.lh ? "falta" : "sin" };
   }
 
+  // Con ese caudal no caben las horas en el dia o en la semana: seguramente hay un dato mal puesto
+  function imposible(r) { return r.estado === "riega" && (r.minutos > 24 * 60 || r.minutosSemana > 7 * 24 * 60); }
+
+  /* Lo que ensena el inicio. l = [{ id, r: lo que da plan(), s: sector, hecho: lo que se le paso, o null sin datos }]. Devuelve
+   * hoy: [{ id, min, hecho }] los que tocan hoy y los ya regados hoy; prox: { dia: 0..6, l: [{ id, min }] } el siguiente dia de riego de la semana, o null
+   * avisos: [{ id, k }] lo que tiene que mirar el usuario: sin_fecha | acabado | sin_caudal | imposible | sin_dias (falta agua y no quedan dias)
+   * sin: cuantos no tienen datos
+   * estado: toca | hecho (el riego de hoy) | no (hoy no, otro dia si) | sin_dias | sin (nada se sabe) | falta (hay que completar datos) | nada | semana (hecha) | sin_cultivo | ya */
+  function inicio(l) {
+    var o = { hoy: [], prox: null, avisos: [], sin: 0 }, sabe = [];
+    l.forEach(function (x) {
+      var k = situacion(x.r, x.s, x.hecho), h = x.hecho, regado = !!h && h.mm[h.hoy] > 0;
+      if (regado) o.hoy.push({ id: x.id, min: 0, hecho: true });
+      if (k.k === "sin") { o.sin++; return; }
+      if (k.k === "falta") { o.avisos.push({ id: x.id, k: x.r.estado === "sin_fecha" || x.r.estado === "acabado" ? x.r.estado : "sin_caudal" }); return; }
+      sabe.push(x.r.estado);
+      if (imposible(x.r)) o.avisos.push({ id: x.id, k: "imposible" });
+      else if (x.r.sinDias) o.avisos.push({ id: x.id, k: "sin_dias" });
+      else if (k.k === "toca") o.hoy.push({ id: x.id, min: x.r.minutos, hecho: false });
+      else if (k.prox !== undefined && (!o.prox || k.prox <= o.prox.dia)) {
+        if (!o.prox || k.prox < o.prox.dia) o.prox = { dia: k.prox, l: [] };
+        o.prox.l.push({ id: x.id, min: x.r.minutos });
+      }
+    });
+    function todos(e) { return sabe.length === l.length && sabe.every(function (y) { return e.indexOf(y) >= 0; }); }
+    function hay(k) { return o.avisos.some(function (y) { return y.k === k; }); }
+    o.estado = o.hoy.some(function (y) { return !y.hecho; }) ? "toca" : o.hoy.length ? "hecho" : o.prox ? "no" : hay("sin_dias") ? "sin_dias" : hay("imposible") ? "falta" :
+      !sabe.length ? (o.sin ? "sin" : "falta") : todos(["sin_cultivo"]) ? "sin_cultivo" : todos(["nada", "sin_cultivo"]) ? "nada" : todos(["nada", "hecho", "sin_cultivo"]) ? "semana" : "ya";
+    return o;
+  }
+
   // Contorno y centro de un WKT de SIGPAC (POLYGON o MULTIPOLYGON, lon lat): anillo exterior mas largo
   function wkt(txt) {
     var anillos = (String(txt || "").match(/\([^()]+\)/g) || []).map(function (a) {
@@ -473,6 +504,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

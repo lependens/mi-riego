@@ -8,12 +8,13 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 
 ## Qué hace
 
+- El inicio dice de un vistazo qué zonas riegas hoy y cuántas horas; si hoy no toca, cuándo es el próximo riego.
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.
-- Apuntas lo que riegas, con un toque desde el inicio, y te dice lo que falta. También suma el agua del año y, si tienes un límite, la que te queda. El cuaderno se descarga para Excel; no es el cuaderno oficial.
+- Apuntas lo que riegas, con un toque desde el inicio, corriges las horas si han sido otras, y te dice lo que falta. También suma el agua del año y, si tienes un límite, la que te queda. El cuaderno se descarga para Excel; no es el cuaderno oficial.
 - Agrupas las parcelas por finca y sacas una hoja con lo que toca cada día, para enviarla a quien riega o imprimirla.
 - Cada finca tiene un resumen con el riego de hoy, la ET0 y la lluvia caída. Si activas el tiempo, añade la previsión por horas y a 7 días, con avisos de helada, lluvia y viento. Es solo informativa: no cambia el riego.
 - Se instala en el móvil y abre sin cobertura con los últimos datos. Si no son de esta semana, no da ninguna cantidad. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
