@@ -73,6 +73,24 @@ class Calculo(unittest.TestCase):
         self.assertEqual([(q["id"], len(q["sectores"])) for q in n], [("a1", 1)])
         self.assertEqual(self.js("S.limpiar(null)"), [])
 
+    def test_contorno_guardado(self):
+        base = "id:'a',nombre:'X',lat:39.6,lon:2.9,sectores:[s]"
+        c = "[[39.6,2.9],[39.6,2.9012345678],[39.601,2.901],[39.601,2.9],[39.6,2.9]]"
+        def sig(extra):
+            return self.js(f"S.limpiar({{parcelas:[{{{base},sigpac:{{ref:'7:1:0:0:1:2:3',ha:1.2,uso:'CI'{extra}}}}}]}})[0].sigpac")
+        self.assertEqual(sig(f",contorno:{c}")["contorno"][1], [39.6, 2.901235])
+        # parcelas y copias anteriores: sin contorno, y con lo demas intacto
+        self.assertEqual(sig(""), {"ref": "7:1:0:0:1:2:3", "ha": 1.2, "uso": "CI", "contorno": None})
+        for malo in ("'x'", "[[39.6,2.9]]", "[[39.6,2.9],[0,0],[39.6,2.9],[39.6,2.9]]", "[['<b>',2.9],[39.6,2.9],[39.6,2.9],[39.6,2.9]]", "Array(5000).fill([39.6,2.9])"):
+            self.assertIsNone(sig(f",contorno:{malo}")["contorno"], malo)
+        # guardar y volver a leer no lo cambia
+        self.assertTrue(self.js(f"(x=>JSON.stringify(S.contorno(x))===JSON.stringify(x))(S.contorno({c}))"))
+
+    def test_silueta_sin_deformar(self):
+        # 100 m al norte y 50 m al este: el doble de alta que de ancha, con el norte arriba
+        p = self.js("(k=>S.silueta([[39.6,2.9],[39.6,2.9+k],[39.6009,2.9+k],[39.6009,2.9],[39.6,2.9]],100))(.00045/Math.cos(39.6*Math.PI/180))")
+        self.assertEqual(p, "25.0,100.0 75.0,100.0 75.0,0.0 25.0,0.0 25.0,100.0")
+
     def test_kc_igual_que_los_datos_semanales(self):
         # el calendario de la app reproduce el Kc que Capitulo-2 publica con los datos de la semana
         n = 0
