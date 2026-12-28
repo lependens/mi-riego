@@ -62,12 +62,34 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("[[39.6,2.9],[37.4,-6],[41.4,2.1]].map(q=>(S.regionDe(I.regiones,...q)||{id:null}).id)"), ["baleares", "peninsula", None])
 
     def test_region_nueva_o_retirada(self):
-        # una region que se anade al indice funciona sin tocar la app; si dos cajas se solapan, gana la primera
+        # una region que se anade al indice funciona sin tocar la app
         nueva = "Object.assign({},R,{id:'nueva',bbox:{oeste:1,sur:38,este:5,norte:42},max_km:20,dominios_con_error:['otro']})"
-        self.assertEqual(self.js(f"[[39.6,2.9],[41.4,2.1]].map(q=>S.regionDe([R,{nueva}],...q).id)"), ["baleares", "nueva"])
+        self.assertEqual(self.js(f"S.regionDe([R,{nueva}],41.4,2.1).id"), "nueva")
         self.assertEqual(self.js(f"(x=>[x.estado,x.conError])(S.plan(d,{nueva},p,s))"), ["riega", False])
         # y si se retira, las parcelas guardadas no se pierden
         self.assertEqual(self.js("S.limpiar({parcelas:[{id:'a',lat:41.4,lon:2.1,sectores:[s]}]}).length"), 1)
+
+    def test_cajas_que_se_pisan(self):
+        # A y B comparten caja. A: punto en lon 2,0 (max 4,5 km). B: en lon 2,1 (max 8 km). A 39 grados, 0,01 de longitud son 0,86 km
+        def reg(lon, datos="{A:a,B:b}", regiones="[A,B]", x=""):
+            return self.js(f"""(()=>{{const caja={{oeste:1,sur:38,este:3,norte:40}}, A=Object.assign({{}},R,{{id:'A',bbox:caja,max_km:4.5}}), B=Object.assign({{}},R,{{id:'B',bbox:caja,max_km:8}});
+              const f=(lon)=>({{dias_semana:d.dias_semana,estaciones:{{}},puntos:[Object.assign({{}},d.puntos[0],{{lat:39,lon}})]}}), a=f(2), b=f(2.1); {x}
+              const datos={datos}, r=S.regionDe({regiones},39,{lon},datos); return [r.id, S.sinDatos(r,datos[r.id],'2027-06-16'), datos[r.id]&&datos[r.id].puntos?!!S.puntoDe(datos[r.id],r,39,{lon}):null]}})()""")
+        self.assertEqual(reg(2.02), ["A", None, True])
+        self.assertEqual(reg(2.08), ["B", None, True])                              # antes, la primera: A, y fuera de zona
+        self.assertEqual(reg(2.08, regiones="[B,A]"), ["B", None, True])            # el orden del indice da igual
+        self.assertEqual(reg(2.02, regiones="[B,A]"), ["A", None, True])
+        self.assertEqual(reg(2.18), ["B", None, True])                              # 6,9 km: vale el limite de B, no el de A
+        self.assertEqual(reg(2.3), ["B", None, False])                              # 17 km: fuera de zona
+        self.assertEqual(reg(1.94), ["A", None, False])                             # 5,2 km del de A, el mas cercano: fuera
+        # sin todos los ficheros no se elige; una region caida solo cuenta si no hay otra que sirva
+        self.assertEqual(reg(2.08, datos="{B:b}")[:2], ["A", "cargando"])
+        self.assertEqual(reg(2.08, datos="{A:'error',B:b}"), ["B", None, True])
+        self.assertEqual(reg(2.02, datos="{A:'error',B:b}"), ["B", None, True])
+        self.assertEqual(reg(1.95, datos="{A:'error',B:b}")[:2], ["A", "error"])
+        self.assertEqual(reg(1.95, x="A.disponible=false;")[:2], ["A", "sin_region"])
+        # una estacion a menos de 1 km tambien es un punto
+        self.assertEqual(reg(2.02, x="b.estaciones.E={lat:39,lon:2.025};b.puntos.push(Object.assign({},b.puntos[0],{id:'E',lon:2.025}));"), ["B", None, True])
 
     def test_indice_que_no_vale(self):
         self.assertEqual(self.js("[null,{},{contrato:2,regiones:I.regiones},{contrato:1,regiones:[]},{contrato:1,regiones:[{id:'x',fichero:'x.json'}]},"
@@ -546,6 +568,9 @@ class Pagina(unittest.TestCase):
     def test_textos_usados_existen(self):
         claves = set(re.findall(r"\b(\w+):", self.tx))
         self.assertEqual({k for k in re.findall(r'\bt\("(\w+)"[,)]', self.ui) if k not in claves}, set())
+
+    def test_se_ensenan_todos_los_errores(self):      # tambien los de una magnitud que la app no conoce
+        self.assertIn('errores(reg, "lluvia")].concat(otrosErrores(reg))', self.ui)
 
     def test_errores_publicados(self):
         # las cifras, las regiones y la atribucion salen del indice de Capitulo-2: en el codigo no hay ninguna copia

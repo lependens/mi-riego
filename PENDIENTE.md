@@ -48,4 +48,5 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Ver las parcelas en varios dispositivos: decidir el servicio y ampliar la política de privacidad.
 - [ ] Fitosanitarios y SIEX: no empezar sin confirmar los requisitos con un técnico.
 - [ ] Más regiones: las decide Capitulo-2 y aparecen solas al entrar en su índice.
+- [x] Regiones con cajas que se pisan: gana la del punto más cercano, y se enseñan todos los textos de error (28-12, PR #21).
 - [ ] Agua regenerada y sales, con un agrónomo.
