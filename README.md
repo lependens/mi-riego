@@ -8,7 +8,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 
 ## Qué hace
 
-- Sitúas la parcela en el mapa o por SIGPAC, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
+- Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - Apuntas lo que riegas y te dice lo que falta. El cuaderno se descarga para Excel; no es el cuaderno oficial.
 - Se instala en el móvil y abre sin cobertura con los últimos datos. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).

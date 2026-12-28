@@ -169,6 +169,27 @@
     return { contorno: mayor.a, lat: mayor.m.lat, lon: mayor.m.lon };
   }
 
+  // Contorno guardado con la parcela: pares [lat, lon] con 6 decimales (unos 10 cm). Si no tiene forma de contorno, null y la app sigue sin el
+  var MAX_CONTORNO = 3000;
+  function contorno(x) {
+    if (!Array.isArray(x) || x.length < 4 || x.length > MAX_CONTORNO) return null;
+    var c = [];
+    for (var i = 0; i < x.length; i++) {
+      var q = x[i];
+      if (!Array.isArray(q) || typeof q[0] !== "number" || typeof q[1] !== "number" || !regionDe(q[0], q[1])) return null;
+      c.push([Math.round(q[0] * 1e6) / 1e6, Math.round(q[1] * 1e6) / 1e6]);
+    }
+    return c;
+  }
+
+  // Silueta del contorno para dibujarla sin mapa ni internet: norte arriba, sin deformar, centrada en un cuadrado de `lado`
+  function silueta(c, lado) {
+    var k = Math.cos(c[0][0] * Math.PI / 180), xs = c.map(function (q) { return q[1] * k; }), ys = c.map(function (q) { return -q[0]; });
+    var x0 = Math.min.apply(null, xs), y0 = Math.min.apply(null, ys), an = Math.max.apply(null, xs) - x0, al = Math.max.apply(null, ys) - y0;
+    var e = lado / (Math.max(an, al) || 1), dx = (lado - an * e) / 2, dy = (lado - al * e) / 2;
+    return xs.map(function (x, i) { return ((x - x0) * e + dx).toFixed(1) + "," + ((ys[i] - y0) * e + dy).toFixed(1); }).join(" ");
+  }
+
   function dias(n) { var on = REPARTO[n] || REPARTO[3]; return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return on.indexOf(i) >= 0; }); }
 
   function sectorNuevo(cultivo) {
@@ -184,7 +205,7 @@
       return p && typeof p.id === "string" && /^[a-z0-9]+$/.test(p.id) && isFinite(p.lat) && isFinite(p.lon) && regionDe(+p.lat, +p.lon) && Array.isArray(p.sectores);
     }).map(function (p) {
       return { id: p.id, nombre: String(p.nombre || "").slice(0, 40), lat: +p.lat, lon: +p.lon,
-        sigpac: p.sigpac && /^[\d:]+$/.test(p.sigpac.ref) ? { ref: p.sigpac.ref, ha: +p.sigpac.ha || 0, uso: String(p.sigpac.uso || "").slice(0, 4) } : null,
+        sigpac: p.sigpac && /^[\d:]+$/.test(p.sigpac.ref) ? { ref: p.sigpac.ref, ha: +p.sigpac.ha || 0, uso: String(p.sigpac.uso || "").slice(0, 4), contorno: contorno(p.sigpac.contorno) } : null,
         sectores: p.sectores.filter(function (s) {
           return s && propia(PARTIDA, s.cultivo) && propia(Balance.EFICIENCIAS, s.sistema) && Array.isArray(s.dias) && s.dias.length === 7;
         }).map(function (s, i) {
@@ -197,6 +218,6 @@
     });
   }
 
-  return { REGIONES: REGIONES, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt,
+  return { REGIONES: REGIONES, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, silueta: silueta,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
