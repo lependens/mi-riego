@@ -38,6 +38,19 @@
     maiz: c(0.30, 1.20, 0.60, [30, 40, 50, 30], null, null, 1.0, 0.55)
   };
   var ANUALES = { tomate_verano: 1, patata: 1, cebolla: 1, lechuga: 1, pimiento: 1, melon: 1, sandia: 1, calabacin: 1, maiz: 1 };
+  /* Fases segun el mes de siembra o trasplante: otras filas de T11, solo donde la tabla da otra duracion para esa epoca.
+   * De clima mediterraneo si la hay; si no, de clima arido o de California. Los meses sin fila propia usan la de arriba. Son una guia: la FAO pide datos locales */
+  var EPOCAS = {
+    lechuga: [[[11, 12, 1], [30, 40, 25, 10]], [[2], [35, 50, 45, 10]], [[10], [25, 35, 30, 10]]],
+    cebolla: [[[10, 11, 12, 1], [20, 35, 110, 45]]],
+    pimiento: [[[10], [30, 40, 110, 30]]],
+    melon: [[[12, 1], [30, 45, 65, 20]]],
+    tomate_verano: [[[10, 11], [35, 45, 70, 30]]]
+  };
+  function conEpoca(clave, cultivo, inicio) {
+    var mes = inicio ? +inicio.slice(5, 7) : 0, f = (EPOCAS[clave] || []).filter(function (x) { return x[0].indexOf(mes) >= 0; })[0];
+    return f ? Object.assign({}, cultivo, { fases_dias: f[1] }) : cultivo;
+  }
   /* Copa. ref = suelo cubierto al que se refiere el Kc de la tabla; h = altura (T12).
    * Citricos: T12 da Kc y T22 raices (extremo inferior) para 20, 50 y 70 % de copa, y se interpola. El resto: factor de la ec. 98 de FAO-56 relativo al de ref,
    * con Kc minimo 0,15. La ec. 98 es para Kcb; usarla con el Kc unico es una simplificacion de esta app, sin validar en campo. */
@@ -99,5 +112,5 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { DECLARADO: DECLARADO, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, kcSerie: kcSerie, raices: raices };
+  return { DECLARADO: DECLARADO, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });

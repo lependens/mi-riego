@@ -245,8 +245,38 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:''})).estado"), "sin_fecha")
         r = self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2027-04-01'}))")   # dia 75: Kc medio 1,2
         self.assertAlmostEqual(r["etc"], 1.2 * 42)
-        self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2026-04-01'})).estado"), "sin_cultivo")
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2027-07-01'})).estado"), "sin_cultivo")
         self.assertEqual(self.js("Object.keys(C.EXTRA).concat(Object.keys(C.ESTUDIADOS)).sort()"), self.js("Object.keys(S.PARTIDA).sort()"))
+
+    def test_duracion_segun_la_epoca(self):
+        # FAO-56, tabla 11: lechuga, 75 dias en abril, 105 de noviembre a enero y 140 en febrero; cebolla, 150 y 210
+        dura = lambda c, f: self.js(f"C.conEpoca('{c}',C.EXTRA['{c}']||C.ESTUDIADOS['{c}'],'{f}').fases_dias.reduce((a,b)=>a+b)")     # noqa: E731
+        self.assertEqual([dura("lechuga", f"2027-{m}-01") for m in ("01", "02", "04", "10", "11")], [105, 140, 75, 100, 105])
+        self.assertEqual([dura("cebolla", f) for f in ("2027-04-01", "2026-11-01")], [150, 210])
+        self.assertEqual([dura("tomate_verano", f) for f in ("2027-04-15", "")], [145, 145])
+        # lechuga de febrero, 14 de junio: dia 134, todavia con riego (antes, 75 dias y nada)
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('lechuga'),{inicio:'2027-02-01'})).estado"), "riega")
+
+    def test_fin_de_ciclo(self):
+        # lechuga de abril: 75 dias. Semana del 14 al 20 de junio
+        def plan(inicio, mas="{}"):
+            return self.js(f"S.plan(d,R,p,Object.assign(S.sectorNuevo('lechuga'),{{inicio:'{inicio}'}},{mas}))")
+        r = plan("2027-04-03")                                     # se acaba el miercoles 16: esa semana, entera con el Kc final
+        self.assertEqual(r["estado"], "riega")
+        self.assertGreater(r["etc"], .95 * 42 - .01)
+        self.assertEqual(plan("2027-03-31")["estado"], "acabado")  # se acabo el domingo 13: pregunta
+        self.assertEqual(self.js("S.situacion({estado:'acabado'},s,null)"), {"k": "falta"})
+        self.assertAlmostEqual(plan("2027-03-31", "{sigue:'2027-06-14'}")["etc"], .95 * 42)
+        self.assertEqual(plan("2027-03-31", "{sigue:'2027-05-15'}")["estado"], "riega")       # 30 dias
+        self.assertEqual(plan("2027-03-31", "{sigue:'2027-05-14'}")["estado"], "acabado")     # 31: vuelve a preguntar
+        self.assertEqual(plan("2027-05-20", "{fin:'2027-06-14'}")["estado"], "sin_cultivo")   # recogida antes de tiempo
+        self.assertEqual(plan("2027-05-20", "{fin:'2027-05-01'}")["estado"], "riega")         # aquello era el cultivo anterior
+        # tomate sin fecha (15 de abril): lo recogido el anio pasado no cuenta este
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('tomate_verano'),{fin:'2026-09-20'})).estado"), "riega")
+        # con la fase puesta a mano no se pregunta
+        self.assertEqual(plan("2027-01-01", "{fase:'final'}")["estado"], "riega")
+        l = self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{sigue:'2027-06-01',fin:'x'})]}]})[0].sectores[0]")
+        self.assertEqual((l["sigue"], "fin" in l), ("2027-06-01", False))
 
     def test_raices_de_los_anuales(self):
         # patata: fases 25 + 30; raiz de 0,15 m el dia 25, a medio camino el 40 y adulta (0,4 m) desde el 55

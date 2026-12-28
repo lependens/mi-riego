@@ -78,7 +78,7 @@
   function situacion(p, s) {
     var r = planDe(p, s), h = sinDatos(p) ? null : hechoDe(p, s), x = S.situacion(r, s, h);
     x.txt = x.k === "toca" ? t("hoy") : x.prox !== undefined ? (x.prox === h.hoy + 1 ? t("manana") : t("proximo", { d: t("dias")[x.prox] })) :
-      r.estado === "riega" ? t("ya") : x.k === "falta" && r.estado !== "sin_fecha" ? t("sin_caudal") : titular(r);
+      r.estado === "riega" ? t("ya") : x.k === "falta" && r.estado !== "sin_fecha" && r.estado !== "acabado" ? t("sin_caudal") : titular(r);
     return x;
   }
   function planDe(p, s) {
@@ -378,6 +378,8 @@
     h.push(avisosIndice(false));
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
+    if (x.estado === "acabado") h.push('<div class="dos"><button type="button" class="op" data-a="sigue">' + t("si_sigue") + '</button><button type="button" class="op" data-a="recogido">' + t("no_sigue") + "</button></div>");
+    else if (x.terminado) h.push('<button type="button" class="boton" data-a="sigue">' + t("vuelve") + "</button>");
     if (!S.instalacion(s).lh) h.push('<a class="boton lleno" href="#/p/' + p.id + "/sector/" + i + '">' + t("decir") + "</a>");
     else if (ok) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
     h.push('<section class="plano-p"><h2>' + t("tu_parcela") + "</h2>" + (contornoDe(p) ?
@@ -759,7 +761,10 @@
 
   function leerCampo(inp) {
     var f = inp.getAttribute("data-f"), s = borrador.sector;
-    if (f === "suelo" || f === "fase" || f === "inicio") s[f] = inp.value;
+    if (f === "suelo" || f === "fase" || f === "inicio") {
+      s[f] = inp.value;
+      if (f !== "suelo") { delete s.sigue; delete s.fin; }     // otra siembra u otra fase: lo contestado ya no vale
+    }
     else {
       var v = parseFloat(inp.value.replace(",", ".")), max = +inp.getAttribute("data-max");
       v = isFinite(v) && v > 0 ? Math.min(v, max) : 0;
@@ -784,6 +789,9 @@
       if (!s.dias.some(Boolean)) s.dias[j] = true;
       guardar(); pintar();
     },
+    // ¿Sigue en el campo? Dos respuestas, y las dos se pueden cambiar despues
+    sigue: function () { var r = ruta(), s = r.p.sectores[r.i]; delete s.fin; s.sigue = hoyMadrid(); aviso = guardar() ? "" : t("no_guarda"); pintar(); },
+    recogido: function () { var r = ruta(), s = r.p.sectores[r.i]; delete s.sigue; s.fin = hoyMadrid(); aviso = guardar() ? "" : t("no_guarda"); pintar(); },
     gps: function () {
       if (!navigator.geolocation) { lugar(t("ubic_no")); return; }
       navigator.geolocation.getCurrentPosition(function (g) { if ($("lugar")) situar(g.coords.latitude, g.coords.longitude); }, function () { if ($("lugar")) lugar(t("ubic_no")); }, { enableHighAccuracy: true, timeout: 15000 });
@@ -815,7 +823,7 @@
       var c = e.getAttribute("data-c");
       if (borrador.sector && ruta().v === "sector") {
         var nuevo = !borrador.para.sectores[borrador.i];
-        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; }
+        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; delete borrador.sector.sigue; delete borrador.sector.fin; }
         pintar();
       } else {
         borrador.cultivo = c; borrador.sector = null;
