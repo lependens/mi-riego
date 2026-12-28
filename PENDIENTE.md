@@ -5,6 +5,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 ## Traslado desde Capitulo-2
 - [x] Traslado publicado (28-12, PR #1).
 - [x] Guardar los datos de la semana desde la primera apertura: antes hacía falta abrir la app dos veces con internet (28-12, PR #2).
+- [x] Identidad propia al instalar: Chrome tomaba esta app y la antigua por la misma (28-12, PR #4).
 - [ ] Probar la app nueva en un móvil real: instalar, sin cobertura, mapa, descargas y recuperar una copia. Android y iPhone.
 - [ ] Avisar en la app antigua de que hay que guardar una copia, y después redirigirla aquí.
 

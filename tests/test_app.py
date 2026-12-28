@@ -261,6 +261,11 @@ class Pagina(unittest.TestCase):
             if f.suffix in (".js", ".css", ".html", ".webmanifest"):
                 self.assertNotIn("../", f.read_text(encoding="utf-8"), f.name)
 
+    def test_identidad_propia_al_instalar(self):
+        # «id» se resuelve desde el dominio, no desde la carpeta: con "./" esta app y la antigua eran la misma para Chrome
+        m = json.loads((SITE / "app.webmanifest").read_text(encoding="utf-8"))
+        self.assertEqual(m["id"], "/mi-riego/")
+
     def test_licencias(self):
         for f in ("LICENSE", "NOTICE", "LICENCIAS/Apache-2.0.txt", "site/fuentes/ARCHIVO-OFL.txt"):
             self.assertTrue((RAIZ / f).exists(), f)
