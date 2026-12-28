@@ -172,6 +172,20 @@
     return out;
   }
 
+  /* Como esta un sector hoy, para el color del dibujo. r = lo que da plan(); hecho = lo mismo que se le paso.
+   * toca: hoy es dia de riego y no se ha apuntado, o falta agua y no quedan dias | dia: hoy nada; prox = proximo dia de riego de esta semana, si hay
+   * falta: el usuario tiene que completar algo | sin: no hay datos para saberlo */
+  function situacion(r, s, hecho) {
+    if (r.estado === "riega") {
+      if (r.sinDias || (s.dias[hecho.hoy] && !hecho.mm[hecho.hoy])) return { k: "toca" };
+      for (var j = hecho.hoy + 1; j < 7; j++) if (s.dias[j] && !hecho.mm[j]) return { k: "dia", prox: j };
+      return { k: "dia" };
+    }
+    if (r.estado === "nada" || r.estado === "hecho" || r.estado === "sin_cultivo") return { k: "dia" };
+    var i = instalacion(s);
+    return { k: r.estado === "sin_fecha" || r.estado === "sin_caudal" || !i.m2 || !i.lh ? "falta" : "sin" };
+  }
+
   // Contorno y centro de un WKT de SIGPAC (POLYGON o MULTIPOLYGON, lon lat): anillo exterior mas largo
   function wkt(txt) {
     var anillos = (String(txt || "").match(/\([^()]+\)/g) || []).map(function (a) {
@@ -305,6 +319,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, MAX_ZONAS: MAX_ZONAS,
+  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, situacion: situacion, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, MAX_ZONAS: MAX_ZONAS,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

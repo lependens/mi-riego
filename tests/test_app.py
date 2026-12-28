@@ -146,6 +146,22 @@ class Calculo(unittest.TestCase):
         # el nombre cae dentro de la zona, no en el hueco
         self.assertTrue(self.geo("(q=>{const x=(q[1]-2.9)/K*100,y=(q[0]-39.6)/.000009;return y<30||x<30||x>60})(S.interior(U))"))
 
+    def test_situacion_de_hoy(self):
+        # s riega L, M, J, V y D. hoy: lunes = 0
+        def sit(hoy, mm="[0,0,0,0,0,0,0]", sector="s", datos=""):
+            return self.js(f"((h,z)=>({datos}S.situacion(S.plan(d,R,p,z,h),z,h)))({{hoy:{hoy},mm:{mm}}},{sector})")
+        self.assertEqual(sit(0), {"k": "toca"})
+        self.assertEqual(sit(0, "[4,0,0,0,0,0,0]"), {"k": "dia", "prox": 1})        # ya regado hoy
+        self.assertEqual(sit(2), {"k": "dia", "prox": 3})                           # miercoles no toca
+        self.assertEqual(sit(6, "[4,0,0,0,0,0,4]"), {"k": "toca"})                  # falta agua y no quedan dias
+        self.assertEqual(sit(3, "[10,10,0,0,0,0,0]"), {"k": "dia"})                 # semana hecha
+        self.assertEqual(sit(0, datos="d.puntos[0].semana_hoy=r(1),"), {"k": "dia"})    # no hace falta
+        self.assertEqual(sit(0, sector="Object.assign({},s,{q:0})"), {"k": "falta"})
+        self.assertEqual(sit(0, sector="Object.assign(S.sectorNuevo('maiz'),{inicio:''})"), {"k": "falta"})
+        # sin datos nunca sale «al dia»
+        for e in ("cargando", "error", "caducado", "espera", "sin_region", "fuera", "incompleto", "sin_lluvia"):
+            self.assertEqual(self.js(f"S.situacion({{estado:'{e}'}},s,null)"), {"k": "sin"}, e)
+
     def test_zonas_guardadas(self):
         def zonas(z, contorno="R"):
             return self.geo(f"S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sigpac:{{ref:'7:1',ha:.5,contorno:{contorno}}},sectores:[Object.assign({{id:'s7'}},s)],zonas:{z}}}]}})[0].zonas.map(x=>[x.s,n(x.c)])")
