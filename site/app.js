@@ -452,7 +452,7 @@
       o.det = min ? t("ar_total", { h: horas(min), l: fmt(suma, 0) }) : t("ar_total_l", { l: fmt(suma, 0) }); o.corto = t("llu_hoy") + (min ? ", " + horas(min) : "");
     } else if (riega.length) {
       var u = riega.map(function (a) { return a.u; }).sort()[0], f = new Date(Date.parse(u) + x.d * 864e5).toISOString().slice(0, 10), en = AR.hace(hoy, f);
-      o.txt = t("ar_no_toca"); o.det = t("ar_prox", { d: en === 1 ? t("i_manana") : t("i_el", { d: t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7] + " " + fecha(f, en > 6) }) }); o.corto = en === 1 ? mayus(t("i_manana")) : mayus(t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7]);
+      o.txt = t("ar_no_toca"); o.det = t("ar_prox", { d: en === 1 ? t("i_manana") : t("i_el", { d: t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7] + " " + fecha(f, en > 6) }) }); o.corto = en === 1 ? mayus(t("i_manana")) : en > 6 ? fecha(f, true) : mayus(t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7]);
     } else if (x.l.some(function (a) { return o.de[a.n].estado === "nada"; })) { o.nada = true; o.txt = t("ar_no_hace"); o.det = t("ar_no_hace_det"); o.corto = t("ar_nada"); }
     else { o.sin = !x.l.every(function (a) { return ["no", "sin_kc"].indexOf(o.de[a.n].estado) >= 0; }); o.txt = o.corto = cuantos; o.det = o.sin ? t((no || (cl ? "sin_lluvia" : "fuera")) + (no === "cargando" ? "" : "_det")) : ""; }
     return o;
@@ -639,7 +639,8 @@
     if (!guardarArboles()) aviso = t("no_guarda");
     pintar(); window.scrollTo(0, 0);
   }
-  function anotaArbol(x, z) { if (z && z.litros > 0) x.l.forEach(function (a) { if (a.n === z.n) a.u = hoyMadrid(); }); }
+  // Con menos de la mitad de lo que pedia, el arbol sigue tocando
+  function anotaArbol(x, z) { if (z && z.litros > 0 && z.litros >= x.r.l.filter(function (q) { return q[0] === z.n; })[0][1] / 2) x.l.forEach(function (a) { if (a.n === z.n) a.u = hoyMadrid(); }); }
   // Fin de la ruta, entera o a medias: una nota en el cuaderno con lo regado. El arbol en curso cuenta si ya habia salido agua
   function cierraRuta(p) {
     var x = arbolesDe(p), q = x.r; if (!q) return;
