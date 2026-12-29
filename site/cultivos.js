@@ -66,6 +66,24 @@
   };
   // De donde sale el Kc de los que no son de la FAO-56 (textos como_f_*)
   var FUENTE = { granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "no" };
+  /* Riego deficitario: parte de las necesidades que se da en cada epoca, segun ensayos. [desde, hasta, parte], MM-DD incluidos; fuera de ellas, todo.
+   * vina: CICYTEX, Manual practico de riego de vid para vinificacion, tabla 3 (Extremadura): antes y despues del envero. No da fecha: el cambio a 1 de agosto es el de su tabla 4.
+   * almendro: IFAPA, recomendaciones de riego del almendro, estrategia RDC_1: 50 % en el llenado; critico de marzo a mediados de mayo y en septiembre y octubre.
+   * olivo: Alegre et al. (2001), Arbequina en Les Garrigues, en Pastor, Vega e Hidalgo (IFAPA): 50 % de principio de julio a mitad de septiembre, sin perder produccion media.
+   * El Kc de la FAO-56 al que se aplica es de cultivo sin estres, asi que no se resta dos veces. Sin validar en Baleares */
+  var DEFICIT = {
+    vina: { producir: [["04-01", "07-31", 0.7], ["08-01", "10-31", 0.4]], calidad: [["04-01", "07-31", 0.2], ["08-01", "10-31", 0.35]] },
+    almendro: { si: [["05-16", "08-31", 0.5]] },
+    olivo: { si: [["07-01", "09-15", 0.5]] }
+  };
+  var TOPES = [10, 20, 30, 40, 50, 60, 70, 80], TOPE = 50, COPA_JOVEN = 35;      // recorte maximo, en %; la copa de arboles jovenes a los que no se recorta
+  // Parte de las necesidades que se da el dia d. s: { cultivo, rdc, tope, copa }
+  function parte(s, d) {
+    var e = Object.prototype.hasOwnProperty.call(DEFICIT, s.cultivo) && DEFICIT[s.cultivo][s.rdc], m = d.slice(5);
+    if (!e || (s.copa > 0 && s.copa <= COPA_JOVEN)) return 1;
+    var f = e.filter(function (x) { return m >= x[0] && m <= x[1]; })[0];
+    return f ? Math.max(f[2], 1 - (s.tope || TOPE) / 100) : 1;
+  }
   // Orden y grupos de las listas de la app
   var GRUPOS = [["arboles", ["citricos", "almendro", "olivo", "vina", "uva_mesa", "algarrobo", "higuera", "granado", "caqui", "frutal_hueso", "frutal_pepita", "aguacate", "pistacho", "nogal"]],
     ["huerta", ["tomate_verano", "patata", "cebolla", "lechuga", "pimiento", "berenjena", "calabacin", "calabaza", "melon", "sandia", "col", "alcachofa", "haba", "judia", "boniato"]],
@@ -157,5 +175,5 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
+  return { DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });

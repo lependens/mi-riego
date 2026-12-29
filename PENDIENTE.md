@@ -27,7 +27,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Higuera: contrastar con el original de Rodríguez y Valdés (1999) y con el lisímetro del CICYTEX.
 - [ ] Olivo: la nota 24 de la tabla 12 de la FAO-56 da para España 0,45 en verano con un 60 % de copa, y la app usa 0,70. Decidirlo con un agrónomo.
 - [ ] Viña: ajustar el Kc por la copa. El 0,70 de la FAO-56 no incluye estrés, pero las viñas con más o menos copa van de 0,35 a 1,05 (Pereira et al., 2023).
-- [ ] Riego deficitario: propuesta con números, sin construir.
+- [x] Riego deficitario en viña, almendro y olivo, con recorte máximo (29-12).
+- [ ] Riego deficitario: revisarlo con un agrónomo y dejar cambiar la fecha del envero.
 - [ ] Cambio de fase dentro de una semana: revisar (C6 de la auditoría 10 de Capitulo-2).
 - [ ] Revisión de un agrónomo antes de un piloto: raíces, copa, cultivos añadidos y marcos de partida.
 
