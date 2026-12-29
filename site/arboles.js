@@ -24,8 +24,8 @@
   function cultivo(k) { var c = TIPOS[k].cu; return Cultivos.ESTUDIADOS[c] || Cultivos.EXTRA[c]; }
   function m2(d) { return Math.PI * d * d / 4; }
 
-  // ------------------------------------------------------------ guardado: { id de parcela: { l: arboles, d: cada cuantos dias, q: L/min (0 = sin medir), cubo, med, g: grifo, r: ruta a medias } }
-  function vacio() { return { l: [], d: 7, q: 0, cubo: 10, med: [], g: null, r: null }; }
+  // ------------------------------------------------------------ guardado: { id de parcela: { l: arboles, d: cada cuantos dias, q: L/min (0 = sin medir), cubo, med, peso: el cubo se pesa, tara: kg del cubo vacio o null, seg: segundos de un llenado que falta pesar, g: grifo, r: ruta a medias } }
+  function vacio() { return { l: [], d: 7, q: 0, cubo: 10, med: [], peso: false, tara: null, seg: 0, g: null, r: null }; }
   function entre(x, a, b, si) { x = +x; return isFinite(x) && x >= a && x <= b ? x : si; }
   function sitio(x) { return Array.isArray(x) && typeof x[0] === "number" && typeof x[1] === "number" && Math.abs(x[0]) <= 90 && Math.abs(x[1]) <= 180 ? [x[0], x[1]] : null; }
   function fechaOk(f) { return typeof f === "string" && /^\d{4}-\d\d-\d\d$/.test(f) && !isNaN(Date.parse(f)); }
@@ -43,6 +43,7 @@
       });
       v.d = DIAS.indexOf(+y.d) >= 0 ? +y.d : 7; v.q = entre(y.q, .5, 200, 0); v.cubo = entre(y.cubo, 1, 200, 10); v.g = sitio(y.g);
       v.med = (Array.isArray(y.med) ? y.med : []).filter(function (q) { return entre(q, .5, 200, 0) > 0; }).slice(-3);
+      v.peso = y.peso === true; v.tara = typeof y.tara === "number" ? entre(y.tara, 0, 50, null) : null; v.seg = entre(y.seg, MIN_CUBO, 86400, 0);
       var r = y.r;
       if (r && Array.isArray(r.l) && r.h && typeof r.h === "object") {
         var l = r.l.filter(function (q) { return Array.isArray(q) && ids[q[0]] && isFinite(q[1]) && q[1] >= 0; }).map(function (q) { return [+q[0], +q[1]]; }), h = {};
@@ -91,6 +92,8 @@
   // ------------------------------------------------------------ manguera
   // L/min de llenar un cubo; 0 si ha sido demasiado corto para fiarse o no es posible
   function caudal(litros, s) { return s >= MIN_CUBO && litros > 0 ? entre(litros / s * 60, .5, 200, 0) : 0; }
+  // Litros de un cubo pesado: un kilo de agua es un litro. null si falta un peso o queda menos de 1 kg de agua, poco para una balanza de casa
+  function pesado(lleno, vacio) { return vacio >= 0 && lleno <= 250 && lleno - vacio >= 1 ? Math.round((lleno - vacio) * 100) / 100 : null; }
   function media(l) { return l.length ? Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length * 10) / 10 : 0; }
 
   // ------------------------------------------------------------ a quien le toca y en que orden
@@ -120,6 +123,6 @@
     return { n: r.l[i][0], litros: l };
   }
 
-  return { TIPOS: TIPOS, DIAS: DIAS, MAX: MAX, MIN_CUBO: MIN_CUBO, vacio: vacio, limpiar: limpiar, nuevo: nuevo, cultivo: cultivo, coef: coef, dosis: dosis, verano: verano, m2: m2, caudal: caudal, media: media,
+  return { TIPOS: TIPOS, DIAS: DIAS, MAX: MAX, MIN_CUBO: MIN_CUBO, vacio: vacio, limpiar: limpiar, nuevo: nuevo, cultivo: cultivo, coef: coef, dosis: dosis, verano: verano, m2: m2, caudal: caudal, pesado: pesado, media: media,
            toca: toca, hace: hace, orden: orden, metros: metros, empezar: empezar, actual: actual, segundos: segundos, reloj: reloj, cerrar: cerrar };
 });

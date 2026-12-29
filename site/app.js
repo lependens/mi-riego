@@ -598,10 +598,15 @@
 
   function verManguera(r) {
     var p = r.p, x = arbolesDe(p);
-    app.innerHTML = volver("#/p/" + p.id + "/arboles", t("ar_t")) + "<h1>" + t("ar_m_t") + "</h1>" + (x.q ? '<div class="caja hoy-ar"><p class="gran-ar">' + t("ar_q", { q: fmt(x.q, x.q % 1 ? 1 : 0) }) + "</p>" + (x.med.length > 1 ? '<p class="suave">' + t("ar_m_media", { n: x.med.length, l: x.med.map(function (q) { return fmt(q, 1); }).join(" · ") }) + "</p>" : "") + "</div>" : "") +
-      '<ol class="pasos-ar">' + t("ar_m").map(function (q) { return "<li>" + q + "</li>"; }).join("") + "</ol>" + campo("ar_cubo", t("ar_cubo"), 'inputmode="decimal" value="' + String(x.cubo).replace(".", ",") + '"' + (arCubo ? " disabled" : "")) +
-      (arCubo ? '<p class="crono-m" id="ar_seg" role="timer">0,0 s</p>' : "") + '<p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-a="ar_medir" data-k="ar_medir">' + t(arCubo ? "ar_m_lleno" : x.med.length ? "ar_m_otra" : "ar_m_empezar") + "</button>" +
-      (arCubo ? "" : campo("ar_q", t("ar_m_mano"), 'inputmode="decimal" value="' + (x.q ? String(x.q).replace(".", ",") : "") + '"') + '<button type="button" class="boton" data-a="ar_q">' + t("guardar") + "</button>");
+    var medio = arCubo || x.seg, coma = function (v) { return String(v).replace(".", ","); };
+    app.innerHTML = volver("#/p/" + p.id + "/arboles", t("ar_t")) + "<h1>" + t("ar_m_t") + "</h1>" + (aviso ? '<p class="sello" role="status">' + esc(aviso) + "</p>" : "") + (x.q ? '<div class="caja hoy-ar"><p class="gran-ar">' + t("ar_q", { q: fmt(x.q, x.q % 1 ? 1 : 0) }) + "</p>" + (x.med.length > 1 ? '<p class="suave">' + t("ar_m_media", { n: x.med.length, l: x.med.map(function (q) { return fmt(q, 1); }).join(" · ") }) + "</p>" : "") + "</div>" : "") +
+      (medio ? "" : '<div class="dos">' + [false, true].map(function (k) { return '<button type="button" class="op" data-a="ar_peso" data-k="ar_peso' + +k + '"' + (k ? " data-si" : "") + ' aria-pressed="' + (x.peso === k) + '">' + t(k ? "ar_m_peso" : "ar_m_sabe") + "</button>"; }).join("") + "</div>") +
+      '<ol class="pasos-ar">' + t(x.peso ? "ar_mp" : "ar_m").map(function (q) { return "<li>" + q + "</li>"; }).join("") + "</ol>" +
+      (x.seg ? "<p><strong>" + t("ar_m_seg", { s: fmt(x.seg, 0) }) + '</strong></p><div class="dos">' + campo("ar_lleno", t("ar_m_kg"), 'inputmode="decimal"') + campo("ar_tara", t("ar_m_tara"), 'inputmode="decimal" value="' + (x.tara === null ? "" : coma(x.tara)) + '"') + '</div><p class="suave peq">' + t("ar_m_tara_ay") + "</p>" :
+        x.peso ? "" : campo("ar_cubo", t("ar_cubo"), 'inputmode="decimal" value="' + coma(x.cubo) + '"' + (arCubo ? " disabled" : ""))) +
+      (arCubo ? '<p class="crono-m" id="ar_seg" role="timer">0,0 s</p>' : "") + '<p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-a="' + (x.seg ? "ar_pesar" : "ar_medir") + '" data-k="ar_medir">' + t(x.seg ? "ar_m_calcula" : arCubo ? (x.peso ? "ar_m_quita" : "ar_m_lleno") : x.med.length ? "ar_m_otra" : "ar_m_empezar") + "</button>" +
+      (x.seg ? '<button type="button" class="boton plano" data-a="ar_repite">' + t("ar_m_repite") + "</button>" : "") +
+      (medio ? "" : campo("ar_q", t("ar_m_mano"), 'inputmode="decimal" value="' + (x.q ? String(x.q).replace(".", ",") : "") + '"') + '<button type="button" class="boton" data-a="ar_q">' + t("guardar") + "</button>");
   }
 
   function verRutaArboles(r) {
@@ -1692,7 +1697,12 @@
     },
     ar_medir: function () {
       var p = ruta().p, x = arbolesDe(p), mal = "";
-      if (!arCubo) {
+      aviso = "";
+      if (!arCubo && x.peso) arCubo = Date.now();
+      else if (arCubo && x.peso) {                              // el tiempo se guarda ya: pesar el cubo puede llevar un rato
+        var s = Math.round((Date.now() - arCubo) / 100) / 10; arCubo = 0;
+        if (s >= AR.MIN_CUBO) { x.seg = s; if (!guardarArboles()) mal = "no_guarda"; } else mal = "ar_m_corto";
+      } else if (!arCubo) {
         var l = parseFloat($("ar_cubo").value.replace(",", ".")); if (!(l >= 1 && l <= 200)) { $("falta").textContent = t("ar_m_cubo_mal"); return; }
         x.cubo = l; arCubo = Date.now(); guardarArboles();
       } else {
@@ -1700,6 +1710,16 @@
         if (q) { x.med = x.med.concat(q).slice(-3); x.q = AR.media(x.med); if (!guardarArboles()) mal = "no_guarda"; } else mal = "ar_m_corto";
       }
       pintar(); if (mal) $("falta").textContent = t(mal);
+    },
+    ar_peso: function (e) { var x = arbolesDe(ruta().p); x.peso = e.hasAttribute("data-si"); aviso = guardarArboles() ? "" : t("no_guarda"); pintar(); },
+    ar_repite: function () { var x = arbolesDe(ruta().p); x.seg = 0; guardarArboles(); pintar(); },
+    // Lo que pesa el agua son los litros. Se queda como cubo conocido: llenandolo hasta la misma marca no hay que volver a pesar
+    ar_pesar: function () {
+      var x = arbolesDe(ruta().p), num = function (id) { return $(id).value.trim() ? parseFloat($(id).value.replace(",", ".")) : NaN; }, tara = num("ar_tara"), l = AR.pesado(num("ar_lleno"), tara);
+      if (l === null) { $("falta").textContent = t("ar_m_peso_mal"); return; }
+      var q = AR.caudal(l, x.seg); if (!q) { $("falta").textContent = t("ar_m_raro"); return; }
+      x.tara = tara; x.seg = 0; x.cubo = Math.min(200, Math.round(l * 10) / 10); x.med = x.med.concat(q).slice(-3); x.q = AR.media(x.med);
+      aviso = guardarArboles() ? t("ar_m_pesado", { l: fmt(l, 1) }) : t("no_guarda"); pintar(); window.scrollTo(0, 0);
     },
     ar_q: function () {
       var x = arbolesDe(ruta().p), q = parseFloat($("ar_q").value.replace(",", ".")); if (!(q >= .5 && q <= 200)) { $("falta").textContent = t("ar_m_mal"); return; }

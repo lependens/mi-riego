@@ -11,7 +11,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - El inicio dice de un vistazo qué zonas riegas hoy y cuántas horas; si hoy no toca, cuándo es el próximo riego.
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
-- Si tienes frutales sueltos que riegas con manguera, los marcas en el mapa con su símbolo, mides el caudal de la manguera con un cubo y te dice cuántos minutos necesita cada uno. Un cronómetro te lleva de árbol en árbol, sin alarmas, y lo apunta en el cuaderno.
+- Si tienes frutales sueltos que riegas con manguera, los marcas en el mapa con su símbolo, mides el caudal de la manguera con un cubo (de litros conocidos o pesándolo) y te dice cuántos minutos necesita cada uno. Un cronómetro te lleva de árbol en árbol, sin alarmas, y lo apunta en el cuaderno.
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - En viña, almendro y olivo puedes activar el riego deficitario, con los recortes de ensayos publicados y un máximo que pones tú, o poner las fechas y los recortes que te diga tu técnico.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
