@@ -1372,7 +1372,7 @@
     var ancho = s.sistema === "goteo", vid = s.cultivo === "vina" || s.cultivo === "uva_mesa";
     if (C.ARBOLES[s.cultivo]) h.push("<section><h2>" + t("copa") + "</h2>" + (ancho ? pasoHTML("c", t(vid ? "copa_c_vid" : "copa_c"), s.c || "", .5, S.MAX_COPA) + '<p class="peq" id="cubre" role="status"></p>' : "") + '<p class="suave peq">' + t(!ancho ? "copa_ay" : vid ? "copa_ojo_vid" : "copa_ojo") + '</p><div class="dos" role="group" aria-label="' + t("copa") + '">' + C.COPAS.map(function (k) {
       return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k && !(ancho && s.c)) + '">' + t(k === 20 && vid ? "copa_20_vid" : "copa_" + k) + "</button>";
-    }).join("") + "</div>" + (S.cubre(s) ? "" : '<p class="peq suave">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>");
+    }).join("") + "</div>" + ('<p class="peq suave" id="copa_falta">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>");
   }
   // Si no se ha elegido nunca, el suelo se pregunta a la vista: antes venia puesto «Arenoso»
   function sueloHTMLForm(s) { return campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo, borrador.para); }
@@ -1473,6 +1473,7 @@
   function previo() {
     var el = $("previo"); if (!el) return;
     var s = borrador.sector, r = planDe(borrador.para, s), av = avisoHoras(r);
+    if ($("copa_falta")) $("copa_falta").hidden = S.cubre(s) > 0;
     if ($("cubre")) $("cubre").textContent = s.c ? t("copa_cubre", { p: fmt(S.cubre(s), 0) }) : "";
     if ($("kc_tabla")) $("kc_tabla").innerHTML = tablaKc(s);
     if ($("rd_l")) $("rd_l").innerHTML = listaRecortes(s);
