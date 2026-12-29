@@ -633,7 +633,7 @@
     }
     if (x.etc !== undefined) {
       var barra = function (et, v, c) { return '<div><div class="barra"><span>' + t(et) + "</span><strong>" + fmt(v, 1) + ' mm</strong></div><div style="background:' + c + ";width:" + (x.etc > 0 ? Math.max(0, Math.min(100, v / x.etc * 100)) : 0).toFixed(1) + '%"></div></div>'; };
-      h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra("llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") +
+      h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra("llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") + (x.recorte ? '<p class="peq"><strong>' + recorteTxt(x) + "</strong></p>" : "") +
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
     }
     if (x.diario) h.push(sueloHTML(x, diaHoy(d), d));
@@ -968,7 +968,7 @@
     }).join("") + "</div>");
     if (!s.secano) formRiego(h, s, r, otro);
     if (C.ANUALES[s.cultivo]) h.push('<label class="campo" for="f_inicio">' + t("siembra") + '<input type="date" id="f_inicio" data-f="inicio" value="' + s.inicio + '"></label>' + (s.cultivo === "tomate_verano" ? '<p class="suave peq">' + t("siembra_tomate") + "</p>" : ""));
-    if (!s.secano) formOpciones(h, s);
+    if (!s.secano) { formDeficit(h, s); formOpciones(h, s); }
     h.push('<div class="previo" id="previo" aria-live="polite"></div><button type="button" class="boton lleno" data-a="sector_ok">' + t("guardar") + "</button>");
     if (!r.nueva && !otro && p.sectores.length > 1) h.push('<button type="button" class="boton plano rojo" data-a="quitar" data-k="quitar">' + t("quitar_s") + "</button>");
     app.innerHTML = h.join("");
@@ -991,6 +991,18 @@
       return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k) + '">' + t("copa_" + k) + "</button>";
     }).join("") + "</div>" + (s.copa ? "" : '<p class="peq suave">' + t("copa_no") + "</p>") + "</section>");
   }
+  function formDeficit(h, s) {
+    var e = C.DEFICIT[s.cultivo]; if (!e) return;
+    var l = [""].concat(Object.keys(e));
+    h.push("<section><h2>" + t("rd_t") + '</h2><p class="suave peq">' + t("rd_ay") + '</p><div class="' + (l.length > 2 ? "tres" : "dos") + '" role="group" aria-label="' + t("rd_t") + '">' + l.map(function (k) {
+      return '<button type="button" class="op" data-a="rdc" data-c="' + k + '" data-k="d' + k + '" aria-pressed="' + ((s.rdc || "") === k) + '">' + t("rd_" + (k || "no")) + "</button>";
+    }).join("") + "</div>");
+    if (s.rdc) h.push('<ul class="peq">' + e[s.rdc].map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round((1 - x[2]) * 100) }) + "</li>"; }).join("") + '</ul><label class="campo" for="f_tope">' + t("rd_tope") + '<select id="f_tope" data-f="tope">' +
+      C.TOPES.map(function (k) { return '<option value="' + k + '"' + (k === (s.tope || C.TOPE) ? " selected" : "") + ">" + k + "\u00a0%</option>"; }).join("") + '</select></label><p class="suave peq">' + t("rd_f_" + s.cultivo) + " " + t("rd_ojo") + "</p>" + (s.copa > 0 && s.copa <= C.COPA_JOVEN ? '<p class="ojo-t peq">' + t("rd_joven") + "</p>" : ""));
+    h.push("</section>");
+  }
+  // Lo que cambia el recorte esta semana
+  function recorteTxt(x) { return !x.recorte ? "" : x.recorte.pct ? t("rd_ahora", { p: x.recorte.pct, a: fmt(x.recorte.bruta, 1), b: fmt(x.bruta, 1) }) : t("rd_ahora_no"); }
   function formOpciones(h, s) {
     h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t("opciones") + '</summary><div><label class="campo" for="f_suelo">' + t("suelo") + '<select id="f_suelo" data-f="suelo">' +
       ["franco_arenoso", "franco_arcilloso"].map(function (k) { return '<option value="' + k + '"' + (s.suelo === k ? " selected" : "") + ">" + t(k) + "</option>"; }).join("") +
@@ -999,7 +1011,7 @@
   function previo() {
     var el = $("previo"); if (!el) return;
     var s = borrador.sector, r = planDe(borrador.para, s), av = avisoHoras(r);
-    el.innerHTML = "<span>" + t("te_tocaria") + "</span><strong>" + titular(r) + '</strong><span class="suave">' + (r.estado === "riega" && tandasTxt(r.minutos, r) ? t("cada_tandas", { x: tandasTxt(r.minutos, r) }) + " " : "") + cantidad(r, s) + "</span>" + (av ? '<span class="ojo-t">' + av + "</span>" : "");
+    el.innerHTML = "<span>" + t("te_tocaria") + "</span><strong>" + titular(r) + '</strong><span class="suave">' + (r.estado === "riega" && tandasTxt(r.minutos, r) ? t("cada_tandas", { x: tandasTxt(r.minutos, r) }) + " " : "") + cantidad(r, s) + "</span>" + (r.recorte ? "<span>" + recorteTxt(r) + "</span>" : "") + (av ? '<span class="ojo-t">' + av + "</span>" : "");
   }
 
   // ------------------------------------------------------------ cuaderno
@@ -1212,7 +1224,8 @@
   function olvida(s) { ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { delete s[k]; }); }
   function leerCampo(inp) {
     var f = inp.getAttribute("data-f"), s = borrador.sector;
-    if (f === "suelo" || f === "fase" || f === "inicio") {
+    if (f === "tope") s.tope = +inp.value;
+    else if (f === "suelo" || f === "fase" || f === "inicio") {
       s[f] = inp.value;
       if (f !== "suelo") olvida(s);
     }
@@ -1287,13 +1300,14 @@
       var c = e.getAttribute("data-c");
       if (borrador.sector && ruta().v === "sector") {
         var nuevo = !borrador.para.sectores[borrador.i];
-        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
+        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
         pintar();
       } else {
         borrador.cultivo = c; borrador.sector = null;
         app.querySelectorAll("[data-a=cultivo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === e)); });
       }
     },
+    rdc: function (e) { var s = borrador.sector, k = e.getAttribute("data-c"); if (k) { s.rdc = k; s.tope = s.tope || C.TOPE; } else { delete s.rdc; delete s.tope; } borrador.abierto = $("op_mas").open; pintar(); },
     regimen: function (e) { var s = borrador.sector; if (e.getAttribute("data-c") === "secano") s.secano = true; else delete s.secano; if ($("op_mas")) borrador.abierto = $("op_mas").open; pintar(); },
     sistema: function (e) {
       var k = e.getAttribute("data-c"), s = borrador.sector; if (k === s.sistema) return;

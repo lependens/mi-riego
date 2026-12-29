@@ -161,7 +161,11 @@
   function preguntar(s, cu, lunes) {
     return porCalendario(s) && pasado(s, cu, lunes) && !(posterior(s.sigue, s, cu, lunes) && Date.parse(lunes) - Date.parse(s.sigue) <= SIGUE_DIAS * 864e5);
   }
+  // Con riego deficitario, el Kc ya recortado de cada dia (cultivos.js)
   function kcs(s, cu, dias) {
+    return kcsEnteros(s, cu, dias).map(function (k, i) { return k === null ? k : k * Cultivos.parte(s, dias[i]); });
+  }
+  function kcsEnteros(s, cu, dias) {
     if (!porCalendario(s)) {
       var k = Balance.kcDeFase(cu, s.fase);
       return [k, k, k, k, k, k, k];
@@ -247,6 +251,14 @@
   /* estado: fuera | secano (no se riega: sin dosis) | sin_kc (no hay consumo publicado: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
+    var r = planCon(datos, region, parcela, s, hecho);
+    if (!s.rdc || r.bruta === undefined) return r;
+    // recorte: lo que se quita esta semana, en % del consumo, y los mm brutos que tocarian sin recortar
+    var e = planCon(datos, region, parcela, Object.assign({}, s, { rdc: "" }), hecho);
+    r.recorte = { pct: e.etc > 0 ? Math.round((1 - r.etc / e.etc) * 100) : 0, bruta: e.bruta };
+    return r;
+  }
+  function planCon(datos, region, parcela, s, hecho) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon);
     if (!p) return { estado: "fuera" };
     var out = { punto: p, conError: (region.dominios_con_error || []).indexOf(p.dominio) >= 0, estado: "incompleto", n: (s.dias || []).filter(Boolean).length };
@@ -547,6 +559,7 @@
           ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
           if (TOPES.indexOf(+s.max) >= 0) o.max = +s.max;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
+          if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; }
           if (s.secano === true) o.secano = true;
           var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);
           if (rev.length) o.goteros = rev;

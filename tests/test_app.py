@@ -391,6 +391,23 @@ class Calculo(unittest.TestCase):
         self.assertEqual((x["total"], x["dia"], x["fase"]), (175, 175, 2))
         self.assertEqual(self.js("S.linea({cultivo:'haba',fase:'calendario',inicio:'2026-11-01'},'2027-04-25').fase"), 4)
 
+    def test_riego_deficitario(self):
+        f = lambda c, rdc, d, x="": self.js(f"C.parte({{cultivo:'{c}',rdc:'{rdc}',tope:80{x}}},'2027-{d}')")
+        self.assertEqual([f("vina", "producir", d) for d in ("03-31", "04-01", "07-31", "08-01", "10-31", "11-01")], [1, .7, .7, .4, .4, 1])
+        self.assertAlmostEqual(f("vina", "calidad", "07-01"), .2)
+        self.assertEqual([f("almendro", "si", d) for d in ("05-15", "05-16", "08-31", "09-01")], [1, .5, .5, 1])
+        self.assertEqual([f("olivo", "si", d) for d in ("06-30", "07-01", "09-15", "09-16")], [1, .5, .5, 1])
+        self.assertAlmostEqual(f("vina", "calidad", "07-01", ",tope:30"), .7)                 # manda el maximo del usuario
+        self.assertEqual([f("olivo", "si", "07-01", ",copa:20"), f("olivo", "si", "07-01", ",copa:50"), f("citricos", "si", "07-01")], [1, .5, 1])      # joven, adulto y sin ensayo
+        # olivo, semana del 12 de julio: Kc 0,7 (dia 134), ET0 6, sin lluvia: 29,4 mm netos, 14,7 con recorte y 23,52 con un maximo del 20 %
+        x = lambda o: self.js(f"(()=>{{const e=JSON.parse(JSON.stringify(d));e.dias_pasada=dias('2027-07-05');e.dias_semana=dias('2027-07-12');e.puntos[0].lluvia_semana=[0,0,null,null,null,null,null];const q=S.plan(e,R,p,Object.assign(S.sectorNuevo('olivo'),{o}));return [q.neta,q.recorte||0]}})()")
+        self.assertAlmostEqual(x("{}")[0], 29.4); self.assertEqual(x("{}")[1], 0)
+        n, r = x("{rdc:'si',tope:50}")
+        self.assertAlmostEqual(n, 14.7); self.assertEqual(r["pct"], 50); self.assertAlmostEqual(r["bruta"], 29.4 / .9)
+        self.assertAlmostEqual(x("{rdc:'si',tope:20}")[0], 23.52)
+        g = lambda c, o: self.js(f"(q=>[q.rdc||0,q.tope||0])(S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('{c}'),{o})]}}]}})[0].sectores[0])")
+        self.assertEqual([g("vina", "{rdc:'calidad',tope:30}"), g("vina", "{rdc:'x'}"), g("olivo", "{rdc:'si',tope:99}"), g("citricos", "{rdc:'si'}")], [["calidad", 30], [0, 0], ["si", 50], [0, 0]])
+
     def test_secano_y_sin_consumo_publicado(self):
         plan = lambda x: self.js(f"(r=>[r.estado,r.minutos||0])(S.plan(d,R,p,{x}))")
         self.assertEqual(plan("Object.assign({},s,{secano:true})"), ["secano", 0])

@@ -12,6 +12,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
+- En viña, almendro y olivo puedes activar el riego deficitario, con los recortes de ensayos publicados y un máximo que pones tú.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si un riego es largo, propone repartirlo en más días. También puedes poner cuántas horas seguidas riegas como mucho, y lo parte en tandas. El agua de la semana no cambia.
@@ -41,6 +42,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Ajuste por la copa del árbol, los 25 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
 - Algarrobo: no hemos encontrado ningún consumo publicado, así que la app no da riego. Níspero: no está, por no haber podido leer sus valores.
 - Higuera: valores leídos en un estudio que cita el original, no en el original.
+- Riego deficitario: recortes de ensayos de Extremadura, Andalucía y Cataluña, sin probar en Baleares. El envero se supone a principios de agosto.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.
 - Limitaciones conocidas del cálculo: [PENDIENTE.md](PENDIENTE.md).
 
