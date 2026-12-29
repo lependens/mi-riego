@@ -444,7 +444,8 @@
   function nombreArbol(a) { return T[lang].ar_k[a.k] + " " + a.n; }
   function frutoSVG(k, tam, at) { return '<svg aria-hidden="true" ' + (at || "") + ' width="' + tam + '" height="' + tam + '" viewBox="0 0 24 24">' + FRUTO[k] + "</svg>"; }
   function litrosTxt(p, l) { var q = arbolesDe(p).q, c = t("ar_l", { l: fmt(l, 0) }); return q ? horas(Math.max(1, Math.round(l / q))) + " (" + c + ")" : c; }
-  function sueloArboles(p, d) { return d.suelos[(p.sectores[0] || {}).suelo] || d.suelos.franco_arenoso; }
+  function sueloDeArboles(p) { return arbolesDe(p).s || (p.sectores[0] || {}).suelo || "franco_arenoso"; }
+  function sueloArboles(p, d) { return d.suelos[sueloDeArboles(p)] || d.suelos.franco_arenoso; }
   /* Como estan hoy los arboles de una parcela: toca = los que hay que regar, en orden de ruta (null si ninguno); de = { n: dosis }; txt y det, para el inicio; corto, para la fila */
   function arbolesHoy(p) {
     var x = arbolesDe(p), hoy = hoyMadrid(), no = sinDatos(p), reg = no ? null : regionDe(p), d = reg && datos[reg.id], cl = d && S.climaDias(d, reg, p, Q.lluvias(apuntes, p.id)), o = { de: {}, toca: null, r: x.r, txt: "", det: "", corto: "" };
@@ -513,6 +514,7 @@
   }
   // Lo que toca y la lista: se rehacen solos, sin mover el mapa
   function listaArboles(p) {
+    if (!$("ar_lista")) return;                               // han llegado los datos entre cambiar de direccion y pintar
     var x = arbolesDe(p), y = arbolesHoy(p), base = "#/p/" + p.id + "/arboles", hoy = hoyMadrid(), h = [], cortos = x.l.filter(function (a) { return y.de[a.n].corto; }).length, reg = !sinDatos(p) && regionDe(p);
     if (reg) $("ar_err").innerHTML = t("como_et0") + " " + errores(reg, "et0_estimada") + " " + errores(reg, "lluvia");
     var est = $("mapa") && $("mapa").hidden; if (est) $("ar_plano").innerHTML = dibujoArboles(p);
@@ -524,8 +526,11 @@
     h.push('<ul class="lista-ar">' + x.l.map(function (a) {
       return '<li><a href="' + base + "/" + a.n + '">' + frutoSVG(a.k, 28) + "<span><strong>" + nombreArbol(a) + '</strong><span class="suave peq">' + t("ar_copa_l", { m: fmt(a.c, a.c % 1 ? 1 : 0) + "\u00a0m" }) + (a.u === hoy ? " · " + t("ar_regado") : "") + "</span></span><b>" + estadoArbol(p, a, y.de[a.n]) + "</b></a></li>";
     }).join("") + "</ul>");
+    h.push(campoSuelo("ar_s", 'data-ar="s"', sueloDeArboles(p)) + guiaSuelo(arTacto.p === p.id ? arTacto.k : "", sueloDeArboles(p)));
     $("ar_lista").innerHTML = h.join("");
   }
+  var arTacto = {};                                          // la prueba del suelo hecha en esta pantalla: { p: parcela, k: resultado }
+  function ponSueloArboles(p, suelo, k) { arbolesDe(p).s = suelo; arTacto = { p: p.id, k: k }; hechoArboles(p, ""); }
   function hechoArboles(p, txt) {
     var ok = guardarArboles(); utilArboles(p); listaArboles(p); marcasArboles(p);
     $("ar_aviso").textContent = ok ? txt : t("no_guarda");
@@ -590,6 +595,7 @@
   function leerArbol(e) {
     var r = ruta(), k = e.getAttribute("data-ar"), x = arbolesDe(r.p);
     if (k === "d") { x.d = +e.value; guardarArboles(); listaArboles(r.p); marcasArboles(r.p); $("ar_d").focus({ preventScroll: true }); return; }
+    if (k === "s") { ponSueloArboles(r.p, e.value, ""); $("ar_s").focus({ preventScroll: true }); return; }
     if (!r.a) return;
     if (k === "u") { if (e.value && (!Q.fechaOk(e.value) || e.value > hoyMadrid())) return; r.a.u = e.value; }
     else { r.a[k] = +e.value; $("ar_v" + k).textContent = fmt(+e.value, +e.value % 1 ? 1 : 0) + " m"; }
@@ -1349,10 +1355,25 @@
   }
   // Lo que cambia el recorte esta semana
   function recorteTxt(x) { return !x.recorte ? "" : x.recorte.pct ? t("rd_ahora", { p: x.recorte.pct, a: fmt(x.recorte.bruta, 1), b: fmt(x.bruta, 1) }) : t("rd_ahora_no"); }
+  // Guia para elegir el suelo con la prueba del rollo. Solo dibujos y texto: no guarda mas que el suelo elegido
+  var ROLLO = {
+    bola: '<circle cx="21" cy="27" r="4.500"/><circle cx="32" cy="29" r="5"/><circle cx="43" cy="27" r="4"/><circle cx="27" cy="17" r="3"/><circle cx="38" cy="16" r="2.500"/><circle cx="53" cy="31" r="2"/><circle cx="12" cy="31" r="2"/>',
+    corto: '<path class="r" d="M7 21h15M29 23h9M46 20h11"/>',
+    curva: '<path class="r" d="M9 30C10 19 17 12 26 10M38 10c9 2 16 9 17 20"/>',
+    anillo: '<circle class="r" cx="32" cy="20" r="13"/>'
+  };
+  function campoSuelo(id, at, suelo) {
+    return '<label class="campo" for="' + id + '">' + t("suelo") + '<select id="' + id + '" ' + at + ">" + ["franco_arenoso", "franco_arcilloso"].map(function (k) { return '<option value="' + k + '"' + (suelo === k ? " selected" : "") + ">" + t(k) + "</option>"; }).join("") + "</select></label>";
+  }
+  // k: resultado marcado, si lo hay. Al repintar sigue abierta si lo estaba
+  function guiaSuelo(k, suelo) {
+    var antes = $("op_suelo");
+    return '<details class="guia"' + (antes && antes.open ? " open" : "") + ' id="op_suelo"><summary>' + t("gs_t") + "</summary><div><ol>" + [1, 2, 3].map(function (i) { return "<li>" + t("gs_" + i) + "</li>"; }).join("") + '</ol><p><strong id="gs_que">' + t("gs_que") + '</strong></p><div class="dos" role="group" aria-labelledby="gs_que">' + Object.keys(S.TACTO).map(function (x) {
+      return '<button type="button" class="op rollo" data-a="tacto" data-c="' + x + '" data-k="ts' + x + '" aria-pressed="' + (k === x) + '"><svg aria-hidden="true" viewBox="0 0 64 40">' + ROLLO[x] + "</svg>" + t("gs_" + x) + "</button>";
+    }).join("") + '</div><p id="gs_sale" class="sale" role="status">' + (k ? t("gs_sale", { s: t(suelo) }) + (k === "bola" ? " " + t("gs_arena") : "") : "") + '</p><p class="suave peq">' + t("gs_piedras") + '</p><p class="suave peq">' + t("gs_para") + '</p><p class="suave peq">' + t("gs_fuente") + "</p></div></details>";
+  }
   function formOpciones(h, s) {
-    h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t("opciones") + '</summary><div><label class="campo" for="f_suelo">' + t("suelo") + '<select id="f_suelo" data-f="suelo">' +
-      ["franco_arenoso", "franco_arcilloso"].map(function (k) { return '<option value="' + k + '"' + (s.suelo === k ? " selected" : "") + ">" + t(k) + "</option>"; }).join("") +
-      '</select></label><label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
+    h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t("opciones") + '</summary><div>' + campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo) + '<label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
   }
   function previo() {
     var el = $("previo"); if (!el) return;
@@ -1576,6 +1597,10 @@
     else if (f === "suelo" || f === "fase" || f === "inicio") {
       s[f] = inp.value;
       if (f !== "suelo") olvida(s);
+      else if (borrador.tacto) {                             // elegido a mano: la prueba ya no es lo que manda
+        delete borrador.tacto; $("gs_sale").textContent = "";
+        app.querySelectorAll("[data-a=tacto]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+      }
     }
     else {
       var v = parseFloat(inp.value.replace(",", ".")), max = +inp.getAttribute("data-max");
@@ -1642,6 +1667,11 @@
       var c = ["s_prov", "s_mun", "s_pol", "s_par", "s_rec"].map(function (i) { return parseInt($(i).value, 10); });
       if (c.some(function (n) { return !(n > 0); })) { lugar(t("sig_nada")); return; }
       sigpac("recinfo/" + [c[0], c[1], 0, 0, c[2], c[3], c[4]].join("/"));
+    },
+    tacto: function (e) {
+      var k = e.getAttribute("data-c");
+      if (ruta().v === "arboles") { ponSueloArboles(ruta().p, S.TACTO[k], k); app.querySelector('[data-k="ts' + k + '"]').focus({ preventScroll: true }); return; }
+      borrador.tacto = k; borrador.sector.suelo = S.TACTO[k]; borrador.abierto = true; pintar();
     },
     copa: function (e) { var s = borrador.sector, k = +e.getAttribute("data-c"); s.copa = s.copa === k ? 0 : k; borrador.abierto = $("op_mas").open; pintar(); },
     cultivo: function (e) {

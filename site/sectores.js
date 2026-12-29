@@ -595,6 +595,11 @@
     });
   }
 
-  return { TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  /* Prueba del rollo con la tierra mojada (FAO, metodo del anillo) y el suelo de la app que le toca. Solo hay dos, porque son los que publica
+   * Capitulo-2: el franco y el arcilloso de la FAO-56 (tabla 19) guardan casi lo mismo que el franco arcillo-limoso, y van con el.
+   * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
+  var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
+
+  return { TACTO: TACTO, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

@@ -111,6 +111,9 @@ class Calculo(unittest.TestCase):
         self.assertEqual(x[3], {"abc": {"l": [{"n": 3, "k": "olivo", "lat": 39, "lon": 2, "c": 3.5, "p": 2, "o": "mantener", "u": ""}], "d": 7, "q": 0, "cubo": 10, "med": [15], "peso": False, "tara": None, "seg": 0, "g": None, "r": None}})
         self.assertEqual(self.js("[AR.limpiar(null),AR.limpiar({sueltos:[]}),AR.limpiar({sueltos:{a:1}})]"), [{}, {}, {}])
 
+    def test_arboles_suelo_elegido(self):
+        self.assertEqual(self.js("['franco_arcilloso','franco_arenoso','otro',undefined].map(s=>AR.limpiar({sueltos:{a:Object.assign(AR.vacio(),{s})}}).a.s||'')"), ["franco_arcilloso", "franco_arenoso", "", ""])
+
     def test_mismo_balance_que_la_pagina_de_detalle(self):
         a, b = self.js("""[S.plan(d,R,p,s).bruta, B.semanaEnCurso({et0Pasada:r(6),kcPasada:r(.5),lluviaPasada:r(0),
           raw:B.raw(C.ESTUDIADOS.citricos,d.suelos.franco_arenoso),et0Semana:r(6),kcSemana:r(.5),lluviaSemana:d.puntos[0].lluvia_semana,
@@ -430,6 +433,18 @@ class Calculo(unittest.TestCase):
         m, cabe, mas, n = plan(7, ",q:2,g:6")                                        # con los siete dias puestos, si no cabe, se parte
         self.assertGreater(m, cabe)
         self.assertEqual((mas, n), (None, -(-m // cabe)))
+
+    def test_suelo_con_la_prueba_del_rollo(self):
+        t = self.js("S.TACTO")
+        self.assertEqual(t, {"bola": "franco_arenoso", "corto": "franco_arenoso", "curva": "franco_arcilloso", "anillo": "franco_arcilloso"})
+        self.assertEqual(self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:Object.values(S.TACTO).map(k=>Object.assign({},s,{suelo:k}))}]})[0].sectores.map(x=>x.suelo)"), list(t.values()))
+        # lo que dice la guia: en una semana seca el suelo no cambia el agua; tras una lluvia fuerte, si
+        def netas(lluvia):
+            return self.js(f"(d.suelos.franco_arcilloso={{agua_disponible_mm_por_m:155}},d.puntos[0].lluvia_pasada=[0,0,0,0,0,0,{lluvia}],d.puntos[0].semana_hoy=r(40),['franco_arenoso','franco_arcilloso'].map(k=>S.plan(d,R,p,Object.assign({{}},s,{{suelo:k}})).neta))")
+        a, b = netas(0)
+        self.assertEqual(a, b)
+        a, b = netas(200)
+        self.assertAlmostEqual(a - b, 25 * self.js("C.ESTUDIADOS.citricos.p*C.ESTUDIADOS.citricos.Zr_m"))
 
     def test_maximo_de_horas_guardado(self):
         self.assertEqual(self.js("[4,'4',7,-1,'x'].map(m=>S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{max:m})]}]})[0].sectores[0].max||0)"), [4, 4, 0, 0, 0])
