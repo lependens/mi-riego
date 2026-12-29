@@ -240,12 +240,20 @@
     return m;
   }
 
+  // Dias de esta semana con la lluvia ya caida. Si la ha medido el usuario, tambien
+  function pasadosDe(datos, p, mia) { var tipos = p.semana_hoy_tipo || []; return datos.dias_semana.map(function (d, i) { return tipos[i] === "est" || (!!mia && propia(mia, d)); }); }
   // ET0 y lluvia de la parcela para el resumen: { et0Pasada, et0Semana, lluviaPasada, lluviaSemana }, 7 dias cada una y null si falta. La lluvia medida manda
   function clima(datos, region, parcela, mia) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon); if (!p) return null;
     var siar = siarDe(datos, p), l = lluviaDatos(datos, region, parcela);
     function de(dias) { return lluviaDe(dias, dias.map(function (d) { return l[d]; }), mia); }
     return { et0Pasada: siar ? siar.et0 : p.et0_pasada, et0Semana: p.semana_hoy, lluviaPasada: de(datos.dias_pasada), lluviaSemana: de(datos.dias_semana) };
+  }
+  // Lo mismo con sus fechas y que dias de esta semana ya han pasado: para los arboles sueltos (arboles.js)
+  function climaDias(datos, region, parcela, mia) {
+    var c = clima(datos, region, parcela, mia); if (!c) return null;
+    c.diasPasada = datos.dias_pasada; c.diasSemana = datos.dias_semana; c.pasados = pasadosDe(datos, puntoDe(datos, region, parcela.lat, parcela.lon), mia);
+    return c;
   }
 
   /* estado: fuera | secano (no se riega: sin dosis) | sin_kc (no hay consumo publicado: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
@@ -264,7 +272,7 @@
     var out = { punto: p, conError: (region.dominios_con_error || []).indexOf(p.dominio) >= 0, estado: "incompleto", n: (s.dias || []).filter(Boolean).length };
     var siar = siarDe(datos, p), mia = hecho && hecho.lluvia;
     out.lluviaPropia = !!mia && datos.dias_pasada.concat(datos.dias_semana).some(function (d) { return propia(mia, d); });
-    var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(s, datos.dias_semana[0]);
+    var cu = cultivoDe(s, datos.dias_semana[0]);
     if (!cu) return out;
     if (s.secano || cu.sin_kc) { out.estado = s.secano ? "secano" : "sin_kc"; return out; }
     if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && porCalendario(s)) { out.estado = "sin_fecha"; return out; }
@@ -276,7 +284,7 @@
       .some(function (c) { return c === "S" || c === "O"; });
     if (!kn.some(function (k) { return k !== null; })) { out.estado = "sin_cultivo"; return out; }
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
-    var suelo = datos.suelos[s.suelo || "franco_arenoso"], pasados = datos.dias_semana.map(function (d, i) { return tipos[i] === "est" || (!!mia && propia(mia, d)); });   // si la ha medido, esa lluvia ya ha caido
+    var suelo = datos.suelos[s.suelo || "franco_arenoso"], pasados = pasadosDe(datos, p, mia);
     var lluvia = lluviaDe(datos.dias_semana, p.lluvia_semana, mia);
     var raws = propia(Cultivos.ANUALES, s.cultivo) && Cultivos.raices(cu, datos.dias_semana, s.inicio, s.fase).map(function (z) {
       return Balance.raw(Object.assign({}, cu, { Zr_m: z }), suelo);
@@ -579,6 +587,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

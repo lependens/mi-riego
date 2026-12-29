@@ -12,7 +12,7 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), AR=require('./arboles.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
@@ -39,6 +39,74 @@ class Calculo(unittest.TestCase):
         self.assertAlmostEqual(r["lluvia"], 3)
         self.assertAlmostEqual(r["litros"], 400)
         self.assertEqual((r["n"], r["minutos"]), (5, 150))
+
+    # ---------------------------------------------------- arboles sueltos con manguera
+    ARBOL = "const cl=S.climaDias(d,R,p), su=d.suelos.franco_arenoso, ar=(k,c,o,x)=>AR.dosis({k,c,p:3,o},cl,su,x||1);"
+
+    def ar(self, expr):
+        return self.js("(()=>{" + self.ARBOL + "return " + expr + "})()")
+
+    def test_arbol_suelto_litros(self):
+        # citricos Kc 0,5 -> cosecha 2 x 0,5 = 1: 42 mm - 3 mm de lluvia = 39 mm a la semana; copa de 2 m = 3,1416 m2
+        r = self.ar("ar('limonero',2,'cosecha')")
+        self.assertEqual(r["estado"], "riega")
+        self.assertAlmostEqual(r["dia"], 39 / 7 * 3.14159265, 5)
+        # mantener 0,5: 21 - 3 = 18 mm
+        self.assertAlmostEqual(self.ar("ar('limonero',2,'mantener').dia"), 18 / 7 * 3.14159265, 5)
+        # el doble de copa, cuatro veces mas agua: el arbol vecino no cuenta
+        self.assertAlmostEqual(self.ar("ar('limonero',4,'cosecha').dia/ar('limonero',2,'cosecha').dia"), 4)
+
+    def test_arbol_suelto_mismo_balance_que_un_sector(self):
+        # con el mismo coeficiente, los mm netos son los del sector
+        a, b = self.ar("[ar('limonero',2,'mantener').dia*7/AR.m2(2), S.plan(d,R,p,s).neta]")
+        self.assertAlmostEqual(a, b)
+
+    def test_arbol_suelto_coeficiente(self):
+        self.assertEqual(self.js("[AR.coef(.9,'cosecha'),AR.coef(.6,'cosecha'),AR.coef(.9,'mantener'),AR.coef(.1,'mantener'),AR.coef(null,'cosecha'),AR.coef(0,'mantener')]"), [1.45, 1.2, .5, .2, 0, 0])
+
+    def test_arbol_suelto_lo_que_cabe(self):
+        # citricos: agua facil = p x 130 x raiz, en una poceta de 3 m
+        r = self.ar("[ar('limonero',6,'cosecha',7), C.ESTUDIADOS.citricos.p*130*C.ESTUDIADOS.citricos.Zr_m*AR.m2(3)]")
+        self.assertTrue(r[0]["corto"])
+        self.assertAlmostEqual(r[0]["cabe"], r[1])
+        self.assertLessEqual(r[0]["litros"], r[1] + 2.5)
+        self.assertLessEqual(r[0]["dia"] * r[0]["dias"], r[1] * 1.02)
+        self.assertFalse(self.ar("ar('limonero',2,'cosecha',2)")["corto"])
+
+    def test_arbol_suelto_sin_dosis(self):
+        self.assertEqual(self.ar("[ar('algarrobo',5,'cosecha').estado,ar('olivo',3,'no').estado]"), ["sin_kc", "no"])
+        self.assertEqual(self.js("(d.puntos[0].lluvia_semana=[3,null,null,null,null,null,null],AR.dosis({k:'olivo',c:3,p:2,o:'cosecha'},S.climaDias(d,R,p),d.suelos.franco_arenoso,7).estado)"), "sin_lluvia")
+        self.assertEqual(self.js("(d.puntos[0].lluvia_semana=[60,0,null,null,null,null,null],AR.dosis({k:'olivo',c:3,p:2,o:'cosecha'},S.climaDias(d,R,p),d.suelos.franco_arenoso,7).estado)"), "nada")
+
+    def test_manguera(self):
+        self.assertEqual(self.js("[AR.caudal(10,40),AR.caudal(10,4),AR.caudal(0,40),AR.media([15,16,14.5]),AR.media([])]"), [15, 0, 0, 15.2, 0])
+
+    def test_arboles_a_quien_le_toca(self):
+        self.assertEqual(self.js("['','2027-06-10','2027-06-09','2027-06-16','2027-06-20'].map(u=>AR.toca({u},7,'2027-06-16'))"), [True, False, True, False, True])
+
+    def test_ruta_por_cercania(self):
+        l = "[[1,0],[2,.003],[3,.001],[4,.002]].map(x=>({n:x[0],lat:39,lon:2+x[1]}))"
+        self.assertEqual(self.js(f"[AR.orden({l},null),AR.orden({l},[39,2.0031])].map(o=>o.map(a=>a.n))"), [[1, 3, 4, 2], [2, 4, 3, 1]])
+
+    def test_ruta_cronometro(self):
+        # 60 s, parada, 30 s mas: 1,5 min a 12 L/min = 18 L; el segundo se salta
+        r = self.js("""(()=>{const r=AR.empezar([[7,20],[8,30]]), T=1e12;AR.reloj(r,T);AR.reloj(r,T+60e3);const quieto=AR.segundos(r,T+500e3);AR.reloj(r,T+600e3);
+          const a=AR.cerrar(r,T+630e3,12), b=AR.cerrar(r,T+700e3,12,true);return [quieto,a,b,AR.actual(r),r.h,AR.cerrar(r,T,12)]})()""")
+        self.assertEqual(r, [60, {"n": 7, "litros": 18}, {"n": 8, "litros": 0}, -1, {"7": 18, "8": 0}, None])
+        # un reloj olvidado no suma dias: tres horas como mucho
+        self.assertEqual(self.js("AR.segundos({s:0,t:1},9e8)"), 10800)
+
+    def test_arboles_guardado(self):
+        x = self.js("""(()=>{const v=AR.vacio();AR.nuevo(v,'olivo',39.1234567,2.9);v.l[0].c=5;v.l[0].o='no';const b=AR.nuevo(v,'olivo',39.2,2.9);v.r=AR.empezar([[1,50],[2,60]]);v.r.h[1]=48;
+          const ida=AR.limpiar(JSON.parse(JSON.stringify({sueltos:{abc:v}}))).abc;
+          const mala=AR.limpiar({sueltos:{abc:{l:[{n:1,k:'toString',lat:1,lon:1},{n:2,k:'olivo',lat:'<b>',lon:1},{n:3,k:'olivo',lat:39,lon:2,c:900,p:-1,o:'x',u:'ayer'}],d:99,q:-3,med:['a',15],g:[1],r:{l:[[9,1]],h:{}}},'<x>':{l:[]}}});
+          return [b.c,b.o,JSON.stringify(ida)===JSON.stringify(v),mala]})()""")
+        self.assertEqual(x[:3], [5, "no", True])
+        self.assertEqual(x[3], {"abc": {"l": [{"n": 3, "k": "olivo", "lat": 39, "lon": 2, "c": 3.5, "p": 2, "o": "mantener", "u": ""}], "d": 7, "q": 0, "cubo": 10, "med": [15], "g": None, "r": None}})
+        self.assertEqual(self.js("[AR.limpiar(null),AR.limpiar({sueltos:[]}),AR.limpiar({sueltos:{a:1}})]"), [{}, {}, {}])
+
+    def test_arboles_suelo_elegido(self):
+        self.assertEqual(self.js("['franco_arcilloso','franco_arenoso','otro',undefined].map(s=>AR.limpiar({sueltos:{a:Object.assign(AR.vacio(),{s})}}).a.s||'')"), ["franco_arcilloso", "franco_arenoso", "", ""])
 
     def test_mismo_balance_que_la_pagina_de_detalle(self):
         a, b = self.js("""[S.plan(d,R,p,s).bruta, B.semanaEnCurso({et0Pasada:r(6),kcPasada:r(.5),lluviaPasada:r(0),

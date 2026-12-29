@@ -12,6 +12,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
 - Si no sabes qué suelo tienes, una guía con dibujos te lo dice: mojas un puñado de tierra, haces un rollo y tocas hasta dónde has llegado.
+- Si tienes frutales sueltos que riegas con manguera, los marcas en el mapa con su símbolo, mides el caudal de la manguera con un cubo y te dice cuántos minutos necesita cada uno. Un cronómetro te lleva de árbol en árbol, sin alarmas, y lo apunta en el cuaderno.
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - En viña, almendro y olivo puedes activar el riego deficitario, con los recortes de ensayos publicados y un máximo que pones tú, o poner las fechas y los recortes que te diga tu técnico.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
@@ -38,6 +39,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Nada se ha comprobado todavía en campo, en una finca regada con la app.
 - Duración de los cultivos anuales: la general de la FAO-56 según el mes de siembra. Al acabar, la app pregunta si el cultivo sigue en el campo.
 - Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso los resultados pueden no coincidir con los de la página de Capitulo-2, que lleva su propio cálculo.
+- Árboles sueltos: los litros salen del ancho de la copa, no del marco. El coeficiente de «buena cosecha» (el doble del Kc, máximo 1,45) y el de «mantener» (0,5) vienen de fuentes que no coinciden entre sí, citadas en `arboles.js`; el 1,45 se apoya en un solo melocotonero. Llevar a la manguera lo que cabe en la poceta es decisión nuestra.
 - Horas seguidas de goteo que caben en las raíces: método del IFAPA para aguacate ([Martínez-Ferri y otros, 2021](https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/32ee03ab-2ea6-489b-926f-0bb126945700/download)). En los demás cultivos usamos las raíces de la FAO-56: es una decisión nuestra, y en árboles de raíz profunda puede dar demasiadas horas.
 - Previsión del tiempo del resumen: viene de Open-Meteo y no hemos medido cuánto acierta. Los umbrales de los avisos (2 °C, 15 km/h, 5 mm) son orientativos.
 - Ajuste por la copa del árbol, los 25 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
@@ -66,6 +68,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `sectores.js` | De la necesidad a las horas de cada sector |
 | `cultivos.js` | Consumo y raíz de cada cultivo, y ajuste por copa (FAO-56) |
 | `goteros.js` | Revisión de goteros: caudal real y uniformidad |
+| `arboles.js` | Árboles sueltos: litros, manguera y ruta |
 | `cuaderno.js` | Riegos, abonados, cosechas, tareas y notas |
 | `fotos.js` | Fotos de las tareas: se reducen y se guardan en el navegador |
 | `tiempo.js` | Previsión del tiempo y avisos del resumen |
