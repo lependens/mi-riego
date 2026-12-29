@@ -11,6 +11,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - El inicio dice de un vistazo qué zonas riegas hoy y cuántas horas; si hoy no toca, cuándo es el próximo riego.
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
+- Si no sabes qué suelo tienes, una guía con dibujos te lo dice: mojas un puñado de tierra, haces un rollo y tocas hasta dónde has llegado.
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - En viña, almendro y olivo puedes activar el riego deficitario, con los recortes de ensayos publicados y un máximo que pones tú, o poner las fechas y los recortes que te diga tu técnico.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
@@ -43,6 +44,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Algarrobo: no hemos encontrado ningún consumo publicado, así que la app no da riego. Níspero: no está, por no haber podido leer sus valores.
 - Higuera: valores leídos en un estudio que cita el original, no en el original.
 - Riego deficitario: recortes de ensayos de Extremadura, Andalucía y Cataluña, sin probar en Baleares. El envero se supone a principios de agosto.
+- Tipo de suelo: solo hay dos (franco arenoso y franco arcillo-limoso, de la FAO-56). La guía usa la [prueba del anillo de la FAO](https://www.fao.org/fileadmin/user_upload/GSP/GSDP/Field_exercises/New_Format_ES/P01a-Texture-Ring-ES.pdf); juntar en dos sus resultados es una decisión nuestra. En suelos muy arenosos o con muchas piedras, la app cuenta más agua guardada de la que hay.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.
 - Limitaciones conocidas del cálculo: [PENDIENTE.md](PENDIENTE.md).
 

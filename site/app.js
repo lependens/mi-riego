@@ -1055,10 +1055,23 @@
   }
   // Lo que cambia el recorte esta semana
   function recorteTxt(x) { return !x.recorte ? "" : x.recorte.pct ? t("rd_ahora", { p: x.recorte.pct, a: fmt(x.recorte.bruta, 1), b: fmt(x.bruta, 1) }) : t("rd_ahora_no"); }
+  // Guia para elegir el suelo con la prueba del rollo. Solo dibujos y texto: no guarda mas que el suelo elegido
+  var ROLLO = {
+    bola: '<circle cx="21" cy="27" r="4.500"/><circle cx="32" cy="29" r="5"/><circle cx="43" cy="27" r="4"/><circle cx="27" cy="17" r="3"/><circle cx="38" cy="16" r="2.500"/><circle cx="53" cy="31" r="2"/><circle cx="12" cy="31" r="2"/>',
+    corto: '<path class="r" d="M7 21h15M29 23h9M46 20h11"/>',
+    curva: '<path class="r" d="M9 30C10 19 17 12 26 10M38 10c9 2 16 9 17 20"/>',
+    anillo: '<circle class="r" cx="32" cy="20" r="13"/>'
+  };
+  function guiaSuelo(s) {
+    var k = borrador.tacto;
+    return '<details class="guia"' + (borrador.guia ? " open" : "") + ' id="op_suelo"><summary>' + t("gs_t") + "</summary><div><ol>" + [1, 2, 3].map(function (i) { return "<li>" + t("gs_" + i) + "</li>"; }).join("") + '</ol><p><strong id="gs_que">' + t("gs_que") + '</strong></p><div class="dos" role="group" aria-labelledby="gs_que">' + Object.keys(S.TACTO).map(function (x) {
+      return '<button type="button" class="op rollo" data-a="tacto" data-c="' + x + '" data-k="ts' + x + '" aria-pressed="' + (k === x) + '"><svg aria-hidden="true" viewBox="0 0 64 40">' + ROLLO[x] + "</svg>" + t("gs_" + x) + "</button>";
+    }).join("") + '</div><p id="gs_sale" class="sale" role="status">' + (k ? t("gs_sale", { s: t(s.suelo) }) + (k === "bola" ? " " + t("gs_arena") : "") : "") + '</p><p class="suave peq">' + t("gs_piedras") + '</p><p class="suave peq">' + t("gs_para") + '</p><p class="suave peq">' + t("gs_fuente") + "</p></div></details>";
+  }
   function formOpciones(h, s) {
     h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t("opciones") + '</summary><div><label class="campo" for="f_suelo">' + t("suelo") + '<select id="f_suelo" data-f="suelo">' +
       ["franco_arenoso", "franco_arcilloso"].map(function (k) { return '<option value="' + k + '"' + (s.suelo === k ? " selected" : "") + ">" + t(k) + "</option>"; }).join("") +
-      '</select></label><label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
+      "</select></label>" + guiaSuelo(s) + '<label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
   }
   function previo() {
     var el = $("previo"); if (!el) return;
@@ -1281,6 +1294,10 @@
     else if (f === "suelo" || f === "fase" || f === "inicio") {
       s[f] = inp.value;
       if (f !== "suelo") olvida(s);
+      else if (borrador.tacto) {                             // elegido a mano: la prueba ya no es lo que manda
+        delete borrador.tacto; $("gs_sale").textContent = "";
+        app.querySelectorAll("[data-a=tacto]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+      }
     }
     else {
       var v = parseFloat(inp.value.replace(",", ".")), max = +inp.getAttribute("data-max");
@@ -1348,6 +1365,7 @@
       if (c.some(function (n) { return !(n > 0); })) { lugar(t("sig_nada")); return; }
       sigpac("recinfo/" + [c[0], c[1], 0, 0, c[2], c[3], c[4]].join("/"));
     },
+    tacto: function (e) { borrador.tacto = e.getAttribute("data-c"); borrador.sector.suelo = S.TACTO[borrador.tacto]; borrador.abierto = borrador.guia = true; pintar(); },
     copa: function (e) { var s = borrador.sector, k = +e.getAttribute("data-c"); s.copa = s.copa === k ? 0 : k; borrador.abierto = $("op_mas").open; pintar(); },
     cultivo: function (e) {
       var c = e.getAttribute("data-c");
