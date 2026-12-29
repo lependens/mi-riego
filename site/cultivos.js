@@ -77,9 +77,21 @@
     olivo: { si: [["07-01", "09-15", 0.5]] }
   };
   var TOPES = [10, 20, 30, 40, 50, 60, 70, 80], TOPE = 50, COPA_JOVEN = 35;      // recorte maximo, en %; la copa de arboles jovenes a los que no se recorta
-  // Parte de las necesidades que se da el dia d. s: { cultivo, rdc, tope, copa }
+  /* Epocas puestas por el usuario con su tecnico (s.epocas): [desde, hasta, recorte en %]. Mandan sobre las de los ensayos y no llevan maximo.
+   * epocas() da por buenas las que se pueden usar; si dos se pisan vale la primera, y una que acaba antes de empezar no recorta nada */
+  var DIAS_MES = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], MAX_EPOCAS = 4;
+  function mmdd(m, d) { m = Math.max(1, Math.min(12, m)); d = Math.max(1, Math.min(DIAS_MES[m - 1], d)); return (m < 10 ? "0" : "") + m + "-" + (d < 10 ? "0" : "") + d; }
+  function epocas(l) {
+    var f = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+    return (Array.isArray(l) ? l : []).filter(function (x) { return Array.isArray(x) && f.test(x[0]) && f.test(x[1]) && isFinite(x[2]); }).slice(0, MAX_EPOCAS)
+      .map(function (x) { return [x[0], x[1], Math.round(Math.max(0, Math.min(100, +x[2])))]; });
+  }
+  // Para empezar a ajustar: lo que la app aplica ahora, con su maximo y sin recortar en arboles jovenes
+  function epocasDe(s) { return DEFICIT[s.cultivo][s.rdc].map(function (x) { return [x[0], x[1], Math.round((1 - parte(Object.assign({}, s, { epocas: null }), "2027-" + x[0])) * 100)]; }); }
+  // Parte de las necesidades que se da el dia d. s: { cultivo, rdc, tope, copa, epocas }
   function parte(s, d) {
     var e = Object.prototype.hasOwnProperty.call(DEFICIT, s.cultivo) && DEFICIT[s.cultivo][s.rdc], m = d.slice(5);
+    if (e && s.epocas) { var y = s.epocas.filter(function (x) { return m >= x[0] && m <= x[1]; })[0]; return y ? 1 - y[2] / 100 : 1; }
     if (!e || (s.copa > 0 && s.copa <= COPA_JOVEN)) return 1;
     var f = e.filter(function (x) { return m >= x[0] && m <= x[1]; })[0];
     return f ? Math.max(f[2], 1 - (s.tope || TOPE) / 100) : 1;
@@ -175,5 +187,5 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
+  return { DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });
