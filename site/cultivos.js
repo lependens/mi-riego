@@ -82,7 +82,7 @@
    * almendro: IFAPA, recomendaciones de riego del almendro, estrategia RDC_1: 50 % en el llenado; critico de marzo a mediados de mayo y en septiembre y octubre.
    *   Se aplica al Kc de referencia de ese manual (KC_VINA), no al de la FAO-56, que es mas bajo: si no, se recortaria dos veces.
    * olivo, solo de almazara: Alegre et al. (2001), Arbequina en Les Garrigues, en Pastor, Vega e Hidalgo (IFAPA): 50 % de principio de julio a mitad de septiembre, sin perder produccion media.
-   * Los Kc a los que se aplican son de cultivo sin estres. Sin validar en Baleares */
+   * Los Kc a los que se aplican son de cultivo sin estres. Sin validar en campo con la app */
   var DEFICIT = {
     vina: { producir: [["04-01", "07-31", 0.7], ["08-01", "10-31", 0.4]], calidad: [["04-01", "07-31", 0.2], ["08-01", "10-31", 0.35]] },
     almendro: { si: [["05-16", "08-31", 0.5]] },
