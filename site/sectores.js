@@ -559,7 +559,7 @@
           ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
           if (TOPES.indexOf(+s.max) >= 0) o.max = +s.max;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
-          if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; }
+          if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; var ep = Cultivos.epocas(s.epocas); if (ep.length) o.epocas = ep; }
           if (s.secano === true) o.secano = true;
           var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);
           if (rev.length) o.goteros = rev;

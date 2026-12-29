@@ -243,6 +243,8 @@ label.boton { cursor: pointer; }
 .linea-g { margin: .5rem 0 0; padding: 0; border: 0; min-width: 0; }
 .linea-g legend { padding: 0 0 .5rem; font-weight: 700; font-size: 1.1rem; }
 .linea-g .campo { font-weight: 500; }
+.epoca { margin-top: 1.2rem; }
+.epoca .dos { margin-bottom: .6rem; }
 .linea-g .mide { display: flex; align-items: center; gap: .4rem; }
 .linea-g .mide input { flex: 1; width: 100%; min-width: 0; }
 .vistas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
