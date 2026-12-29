@@ -81,6 +81,12 @@ class Calculo(unittest.TestCase):
     def test_manguera(self):
         self.assertEqual(self.js("[AR.caudal(10,40),AR.caudal(10,4),AR.caudal(0,40),AR.media([15,16,14.5]),AR.media([])]"), [15, 0, 0, 15.2, 0])
 
+    def test_manguera_pesando_el_cubo(self):
+        # 13,2 kg con agua y 1,2 vacio = 12 L; en 48 s, 15 L/min
+        self.assertEqual(self.js("[AR.pesado(13.2,1.2),AR.caudal(AR.pesado(13.2,1.2),48),AR.pesado(12,0)]"), [12, 15, 12])
+        # sin algun peso, al reves o con poca agua no hay litros
+        self.assertEqual(self.js("[AR.pesado(12,NaN),AR.pesado(NaN,1),AR.pesado(1,12),AR.pesado(1.9,1),AR.pesado(12,-1)]"), [None] * 5)
+
     def test_arboles_a_quien_le_toca(self):
         self.assertEqual(self.js("['','2027-06-10','2027-06-09','2027-06-16','2027-06-20'].map(u=>AR.toca({u},7,'2027-06-16'))"), [True, False, True, False, True])
 
@@ -102,7 +108,7 @@ class Calculo(unittest.TestCase):
           const mala=AR.limpiar({sueltos:{abc:{l:[{n:1,k:'toString',lat:1,lon:1},{n:2,k:'olivo',lat:'<b>',lon:1},{n:3,k:'olivo',lat:39,lon:2,c:900,p:-1,o:'x',u:'ayer'}],d:99,q:-3,med:['a',15],g:[1],r:{l:[[9,1]],h:{}}},'<x>':{l:[]}}});
           return [b.c,b.o,JSON.stringify(ida)===JSON.stringify(v),mala]})()""")
         self.assertEqual(x[:3], [5, "no", True])
-        self.assertEqual(x[3], {"abc": {"l": [{"n": 3, "k": "olivo", "lat": 39, "lon": 2, "c": 3.5, "p": 2, "o": "mantener", "u": ""}], "d": 7, "q": 0, "cubo": 10, "med": [15], "g": None, "r": None}})
+        self.assertEqual(x[3], {"abc": {"l": [{"n": 3, "k": "olivo", "lat": 39, "lon": 2, "c": 3.5, "p": 2, "o": "mantener", "u": ""}], "d": 7, "q": 0, "cubo": 10, "med": [15], "peso": False, "tara": None, "seg": 0, "g": None, "r": None}})
         self.assertEqual(self.js("[AR.limpiar(null),AR.limpiar({sueltos:[]}),AR.limpiar({sueltos:{a:1}})]"), [{}, {}, {}])
 
     def test_arboles_suelo_elegido(self):
