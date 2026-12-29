@@ -15,7 +15,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Si tienes frutales sueltos que riegas con manguera, los marcas en el mapa con su símbolo, mides el caudal de la manguera con un cubo (de litros conocidos o pesándolo) y te dice cuántos minutos necesita cada uno. Un cronómetro te lleva de árbol en árbol, sin alarmas, y lo apunta en el cuaderno.
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - «Consumo (Kc)» enseña cómo cambia el Kc con las fechas y dónde estás hoy, y cuánto cambia al marcar la fase o la copa.
-- «Recortes del riego»: en cualquier cultivo de regadío, de qué fecha a qué fecha quieres dar menos agua y qué tanto por ciento. En viña, almendro y olivo hay además recortes de ensayos publicados, con un máximo que pones tú.
+- «Recortes del riego»: en cualquier cultivo de regadío, de qué fecha a qué fecha quieres dar menos agua y qué parte de la necesidad (ETc) cubres. En viña, almendro y olivo hay además recortes de ensayos publicados, con un mínimo que pones tú.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si un riego es largo, propone repartirlo en más días. También puedes poner cuántas horas seguidas riegas como mucho, y lo parte en tandas. El agua de la semana no cambia.

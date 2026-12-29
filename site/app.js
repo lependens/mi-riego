@@ -1476,23 +1476,23 @@
     if (cambia) { var l = [], i0 = Math.max(0, salto), i1 = Math.min(n, salto + a.k.length); for (var i = i0; i < i1; i++) l[i] = a.k[i - salto] * a.p[i - salto]; if (i1 > i0) g += traza(l, i0, i1 - 1, "antes"); }
     g += traza(x.k, 0, n - 1, tr.length ? "nivel fino" : "nivel");
     tr.forEach(function (q) { g += traza(r, q[0], q[1], "nivel corte"); });
-    if (id >= 0) { var cx = X(id + .5); g += '<path class="hoy" d="M' + cx.toFixed(1) + ",16V" + y(0).toFixed(1) + '"/><circle cx="' + cx.toFixed(1) + '" cy="' + y(r[id]).toFixed(1) + '" r="5"/><text class="m fuerte" x="' + Math.max(M + 12, Math.min(W - 14, cx)).toFixed(1) + '" y="11">' + t("kc_hoy_l") + "</text>"; }
-    function de(z) { return z.hoy.k === null ? "—" : fmt(z.hoy.k * z.hoy.p, 2); }
-    function mayor(z) { return fmt(alto(z.k.map(function (q, i) { return q * z.p[i]; })), 2); }
+    if (id >= 0) { var cx = X(id + .5); g += '<path class="hoy" d="M' + cx.toFixed(1) + ",16V" + y(0).toFixed(1) + '"/><circle cx="' + cx.toFixed(1) + '" cy="' + y(x.k[id]).toFixed(1) + '" r="5"/><text class="m fuerte" x="' + Math.max(M + 12, Math.min(W - 14, cx)).toFixed(1) + '" y="11">' + t("kc_hoy_l") + "</text>"; }
+    function de(z) { return z.hoy.k === null ? "—" : fmt(z.hoy.k, 2); }
+    function mayor(z) { return fmt(alto(z.k), 2); }
     var im = x.k.indexOf(alto(x.k)), h = ['<p class="cifra"><span class="suave peq">' + t("kc_hoy") + "</span> " + de(x) + "</p>"];
-    h.push("<p>" + (x.hoy.k === null ? t("kc_nada") : (x.hoy.k ? t("kc_que", { p: Math.round(x.hoy.k * x.hoy.p * 100) }) : t("kc_cero")) + (x.hoy.p < 1 && x.hoy.k ? " " + t("kc_con_corte", { k: fmt(x.hoy.k, 2), p: Math.round((1 - x.hoy.p) * 100) }) : "")) + "</p>");
-    if (cambia) h.push('<p class="sello"><span>' + (de(a) === de(x) ? t("kc_cambia_no") : t("kc_cambia", { a: de(a), b: de(x) })) + (mayor(a) === mayor(x) ? "" : " " + t("kc_cambia_m", { c: mayor(a), d: mayor(x) })) + "</span></p>");
+    h.push("<p>" + (x.hoy.k === null ? t("kc_nada") : (x.hoy.k ? t("kc_que", { p: Math.round(x.hoy.k * 100) }) : t("kc_cero")) + (x.hoy.p < 1 && x.hoy.k ? " " + t("kc_con_corte", { p: Math.round(x.hoy.p * 100) }) : "")) + "</p>");
+    if (cambia) h.push('<p class="sello"><span>' + ([de(a) === de(x) ? "" : t("kc_cambia", { a: de(a), b: de(x) }), mayor(a) === mayor(x) ? "" : t("kc_cambia_m", { c: mayor(a), d: mayor(x) }), a.hoy.p === x.hoy.p ? "" : t("rc_cambia", { a: Math.round(a.hoy.p * 100), b: Math.round(x.hoy.p * 100) })].filter(Boolean).join(" ") || t("kc_cambia_no")) + "</span></p>");
     h.push('<div class="suelo kc-g"><svg aria-hidden="true" viewBox="0 0 ' + W + " " + H + '">' + g + '</svg></div><ul class="leyenda"><li><i class="raya"></i>' + t("kc_l") + "</li>" + (tr.length ? '<li><i class="raya corte"></i>' + t("kc_l_corte") + "</li>" : "") + (cambia ? '<li><i class="raya antes"></i>' + t("kc_l_antes") + "</li>" : "") +
       (x.desde ? t("li_l").map(function (q, j) { return x.desde[j] < x.desde[j + 1] ? '<li><i class="f' + j + '"></i>' + q + "</li>" : ""; }).join("") : "") + "</ul>");
     if (alto(x.k) > 0) h.push('<p class="suave peq">' + t("kc_mayor", { k: fmt(alto(x.k), 2), f: fecha(x.dias[im], true) }) + (anual ? " " + fuenteKc(s) : "") + "</p>");
     return h.join("");
   }
   // Para la ficha de la parcela: el Kc de hoy y el recorte, en pocas palabras
-  function kcResumen(s) { var x = S.serieKc(s, hoyMadrid()); return x && x.hoy.k !== null ? t("kc_corto", { k: fmt(x.hoy.k * x.hoy.p, 2) }) : t("kc_corto_no"); }
+  function kcResumen(s) { var x = S.serieKc(s, hoyMadrid()); return x && x.hoy.k !== null ? t("kc_corto", { k: fmt(x.hoy.k, 2) }) : t("kc_corto_no"); }
   function recorteResumen(s) {
     var hoy = hoyMadrid(), v = Math.round((1 - C.parte(s, hoy)) * 100), a = hoy.slice(0, 4), l;
     if (!s.rdc) return t("rc_no");
-    if (v) return t("rc_hoy", { p: v });
+    if (v) return t("rc_hoy", { p: 100 - v });
     l = (s.epocas || C.recortes(s)).map(function (x) { return x[0]; }).filter(function (d) { return C.parte(s, "2027-" + d) < 1; }).sort();
     return l.length ? t("rc_luego", { f: fecha(a + "-" + (l.filter(function (d) { return d > hoy.slice(5); })[0] || l[0]), true) }) : t("rc_no");
   }
@@ -1606,7 +1606,7 @@
       return "<tr" + (i === hoy ? ' class="es-hoy"' : "") + '><th scope="row">' + m[i] + "</th><td>" + fmt(v || 0, 2) + "</td>" + f.map(function (x) { return "<td>" + fmt(x[1][i] || 0, 2) + "</td>"; }).join("") + "</tr>";
     }).join("") + "</tbody></table>";
   }
-  function listaRecortes(s) { return C.recortes(s).map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round((1 - x[2]) * 100) }) + "</li>"; }).join(""); }
+  function listaRecortes(s) { return C.recortes(s).map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round(x[2] * 100) }) + "</li>"; }).join(""); }
   // Fecha de envero: de partida, la publicada mas cercana o la generica, y siempre se dice cual es
   function formEnvero(s) {
     var p = borrador.para, x = C.envero(p.lat, p.lon), a = hoyMadrid().slice(0, 4);
@@ -1619,7 +1619,7 @@
     }).join("") + "</div>");
     if (s.rdc && s.epocas) formEpocas(h, s);
     else if (s.rdc) h.push(formEnvero(s) + '<ul class="peq" id="rd_l">' + listaRecortes(s) + '</ul><label class="campo" for="f_tope">' + t("rd_tope") + '<select id="f_tope" data-f="tope">' +
-      C.TOPES.map(function (k) { return '<option value="' + k + '"' + (k === (s.tope || C.TOPE) ? " selected" : "") + ">" + k + "\u00a0%</option>"; }).join("") + '</select></label><p class="suave peq">' + t("rd_f_" + s.cultivo) + " " + t("rd_ojo") + "</p>" + (C.joven(s) ? '<p class="ojo-t peq">' + t("rd_joven") + "</p>" : "") + '<button type="button" class="boton" data-a="rd_ajusta" data-k="rda">' + t("rd_ajusta") + "</button>");
+      C.TOPES.map(function (k) { return '<option value="' + k + '"' + (k === (s.tope || C.TOPE) ? " selected" : "") + ">" + (100 - k) + "\u00a0%</option>"; }).join("") + '</select></label><p class="suave peq">' + t("rd_f_" + s.cultivo) + " " + t("rd_ojo") + "</p>" + (C.joven(s) ? '<p class="ojo-t peq">' + t("rd_joven") + "</p>" : "") + '<button type="button" class="boton" data-a="rd_ajusta" data-k="rda">' + t("rd_ajusta") + "</button>");
     h.push("</section>");
   }
   // Fechas y recortes que pone cada uno con su tecnico
@@ -1631,7 +1631,7 @@
     h.push('<p class="peq">' + t(libre ? "rc_tuyo" : "rd_tuyo") + "</p>" + s.epocas.map(function (e, i) {
       var f = function (k, a, b) { return '<div class="dos">' + lista(i, k + "d", t(a), +e[k].slice(3), dias) + lista(i, k + "m", t(b), +e[k].slice(0, 2), meses) + "</div>"; };
       return '<fieldset class="linea-g epoca"><legend>' + t("rd_n", { n: i + 1 }) + "</legend>" + f(0, "rd_de_d", "rd_de_m") + f(1, "rd_a_d", "rd_a_m") +
-        '<label class="campo" for="ep_' + i + 'p">' + t("rd_pct") + '<input id="ep_' + i + 'p" data-f="epoca" data-e="' + i + '" data-x="p" inputmode="numeric" autocomplete="off" value="' + (e[2] || "") + '"></label>' + (s.epocas.length > 1 ? '<button type="button" class="boton plano rojo" data-a="rd_quita" data-i="' + i + '" data-k="rdq' + i + '">' + t("rc_quita", { n: i + 1 }) + "</button>" : "") + "</fieldset>";
+        '<label class="campo" for="ep_' + i + 'p">' + t("rd_pct") + '<input id="ep_' + i + 'p" data-f="epoca" data-e="' + i + '" data-x="p" inputmode="numeric" autocomplete="off" value="' + (e[2] ? 100 - e[2] : "") + '"></label>' + (s.epocas.length > 1 ? '<button type="button" class="boton plano rojo" data-a="rd_quita" data-i="' + i + '" data-k="rdq' + i + '">' + t("rc_quita", { n: i + 1 }) + "</button>" : "") + "</fieldset>";
     }).join("") + '<p id="ep_mal" class="ojo-t peq" role="status">' + epocasMal(s.epocas) + "</p>" +
       (s.epocas.length < C.MAX_EPOCAS ? '<button type="button" class="boton" data-a="rd_mas" data-k="rdm">' + t("rd_mas") + "</button>" : "") + (libre ? "" : '<button type="button" class="boton plano" data-a="rd_vuelve" data-k="rdv">' + t("rd_vuelve") + "</button>") +
       '<p class="aviso peq">' + t("rc_ojo") + (C.joven(s) ? " <strong>" + t("rc_joven") + "</strong>" : "") + "</p>");
@@ -1642,7 +1642,7 @@
   }
   function leerEpoca(e) {
     var x = borrador.sector.epocas[+e.getAttribute("data-e")], k = e.getAttribute("data-x"), j = +k.charAt(0), v = parseFloat(e.value.replace(",", "."));
-    if (k === "p") x[2] = isFinite(v) ? Math.round(Math.max(0, Math.min(100, v))) : 0;
+    if (k === "p") x[2] = isFinite(v) ? 100 - Math.round(Math.max(0, Math.min(100, v))) : 0;      // se escribe lo que se cubre y se guarda lo que falta
     else {
       x[j] = k.charAt(1) === "m" ? C.mmdd(v, +x[j].slice(3)) : C.mmdd(+x[j].slice(0, 2), v);
       $("ep_" + e.getAttribute("data-e") + j + "d").value = +x[j].slice(3);      // 31 de junio no existe: se queda en 30
@@ -1650,7 +1650,7 @@
     $("ep_mal").textContent = epocasMal(borrador.sector.epocas);
   }
   // Lo que cambia el recorte esta semana
-  function recorteTxt(x) { return !x.recorte ? "" : x.recorte.pct ? t("rd_ahora", { p: x.recorte.pct, a: fmt(x.recorte.bruta, 1), b: fmt(x.bruta, 1) }) : t("rd_ahora_no"); }
+  function recorteTxt(x) { return !x.recorte ? "" : x.recorte.pct ? t("rd_ahora", { p: 100 - x.recorte.pct, a: fmt(x.recorte.bruta, 1), b: fmt(x.bruta, 1) }) : t("rd_ahora_no"); }
   // Guia para elegir el suelo con la prueba del rollo. Solo dibujos y texto: no guarda mas que el suelo elegido
   var ROLLO = {
     bola: '<circle cx="21" cy="27" r="4.500"/><circle cx="32" cy="29" r="5"/><circle cx="43" cy="27" r="4"/><circle cx="27" cy="17" r="3"/><circle cx="38" cy="16" r="2.500"/><circle cx="53" cy="31" r="2"/><circle cx="12" cy="31" r="2"/>',
