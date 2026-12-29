@@ -477,8 +477,8 @@
   function nombreArbol(a) { return T[lang].ar_k[a.k] + " " + a.n; }
   function frutoSVG(k, tam, at) { return '<svg aria-hidden="true" ' + (at || "") + ' width="' + tam + '" height="' + tam + '" viewBox="0 0 24 24">' + FRUTO[k] + "</svg>"; }
   function litrosTxt(p, l) { var q = arbolesDe(p).q, c = t("ar_l", { l: fmt(l, 0) }); return q ? horas(Math.max(1, Math.round(l / q))) + " (" + c + ")" : c; }
-  function sueloDeArboles(p) { return arbolesDe(p).s || (p.sectores[0] || {}).suelo || "franco_arenoso"; }
-  function sueloArboles(p, d) { return d.suelos[sueloDeArboles(p)] || d.suelos.franco_arenoso; }
+  function sueloDeArboles(p) { return arbolesDe(p).s || (p.sectores[0] || {}).suelo || ""; }
+  function sueloArboles(p, d) { return d.suelos[S.sueloDe(sueloDeArboles(p))]; }
   /* Como estan hoy los arboles de una parcela: toca = los que hay que regar, en orden de ruta (null si ninguno); de = { n: dosis }; txt y det, para el inicio; corto, para la fila */
   function arbolesHoy(p) {
     var x = arbolesDe(p), hoy = hoyMadrid(), no = sinDatos(p), reg = no ? null : regionDe(p), d = reg && datos[reg.id], cl = d && S.climaDias(d, reg, p, Q.lluvias(apuntes, p.id)), o = { de: {}, toca: null, r: x.r, txt: "", det: "", corto: "" };
@@ -697,7 +697,7 @@
     var l = q.l.filter(function (z) { return q.h[z[0]] > 0; }), suma = l.reduce(function (n, z) { return n + q.h[z[0]]; }, 0), ok = true; x.r = null;
     if (l.length) {
       var a = apunteDe(p, null, "nota", hoyMadrid(), 0), txt = l.map(function (z) { return nombreArbol(x.l.filter(function (b) { return b.n === z[0]; })[0]) + " (" + fmt(q.h[z[0]], 0) + " l)"; }).join(", ");
-      a.texto = t("ar_nota", { l: fmt(suma, 0), x: txt }); if (a.texto.length > 300) a.texto = a.texto.slice(0, 297) + "…";
+      a.litros = suma; a.texto = t("ar_nota", { l: fmt(suma, 0), x: txt }); if (a.texto.length > 300) a.texto = a.texto.slice(0, 297) + "…";
       apuntes = apuntes.concat(Q.limpiar({ apuntes: [a] })); ok = guardarApuntes();
     }
     ok = guardarArboles() && ok; pantallaLibre();
@@ -806,16 +806,16 @@
   function m3(v) { return fmt(v, v < 10 ? 1 : 0) + "\u00a0m³"; }
   function aguaHTML(p) {
     var anio = hoyMadrid().slice(0, 4), l = Q.anual(apuntes, p.id, anio, function (s) { return m2Regados(p, s); }), sin = l.filter(function (x) { return x.m3 === null; }), h = ["<section><h2>" + t("agua_t", { a: anio }) + "</h2>"];
-    var total = l.reduce(function (n, x) { return n + (x.m3 || 0); }, 0), lim = p.limite || 0, queda = lim - total;
-    if (!l.length) h.push('<p class="suave">' + t("agua_nada") + "</p>");
-    else if (sin.length < l.length) h.push('<p class="cifra">' + (sin.length ? '<span class="suave peq">' + t("agua_minimo") + "</span> " : "") + m3(total) + "</p>");
+    var sueltosM3 = Q.deArboles(apuntes, p.id, anio), total = l.reduce(function (n, x) { return n + (x.m3 || 0); }, sueltosM3), hay = l.length || sueltosM3, lim = p.limite || 0, queda = lim - total;
+    if (!hay) h.push('<p class="suave">' + t("agua_nada") + "</p>");
+    else if (sin.length < l.length || sueltosM3) h.push('<p class="cifra">' + (sin.length ? '<span class="suave peq">' + t("agua_minimo") + "</span> " : "") + m3(total) + "</p>");
     if (lim) h.push('<div class="limite' + (queda < 0 ? " pasado" : "") + '"><i style="width:' + Math.min(100, total / lim * 100).toFixed(1) + '%"></i></div><p' + (queda < 0 ? ' class="ojo-t"' : "") + ">" + (queda < 0 ? t("agua_pasado", { x: m3(-queda), l: m3(lim) }) : t(sin.length ? "agua_queda_max" : "agua_queda", { x: m3(queda), l: m3(lim) })) + "</p>");
-    if (l.length) h.push('<ul class="aguas">' + l.map(function (x) {
+    if (hay) h.push('<ul class="aguas">' + l.map(function (x) {
       var i = indiceDe(p, x.s), n = i < 0 ? t("agua_quitado") : nombreSector(p, i) + ((p.sectores[i].antes || []).some(function (y) { return y.fin >= anio; }) ? " " + t("agua_antes") : "");
       return "<li><span>" + n + "</span><span>" + (x.m3 === null ? "" : "<strong>" + m3(x.m3) + "</strong> · ") + fmt(x.mm * 10, 0) + "\u00a0m³/ha</span></li>";
-    }).join("") + "</ul>");
+    }).join("") + (sueltosM3 ? "<li><span>" + t("ar_t") + "</span><span><strong>" + m3(sueltosM3) + "</strong></span></li>" : "") + "</ul>");
     if (sin.some(function (x) { return indiceDe(p, x.s) >= 0; })) h.push('<p class="aviso peq">' + t(contornoDe(p) ? "agua_zonas" : "agua_sigpac") + "</p>");
-    h.push((l.length ? '<p class="suave peq">' + t("agua_nota") + "</p>" : "") + "<details><summary>" + t(lim ? "agua_lim_cambia" : "agua_lim") + '</summary><div>' + campo("limite", t("agua_lim_et"), 'inputmode="numeric" value="' + (lim || "") + '"') +
+    h.push((hay ? '<p class="suave peq">' + t("agua_nota") + (sueltosM3 ? " " + t("agua_arboles") : "") + "</p>" : "") + "<details><summary>" + t(lim ? "agua_lim_cambia" : "agua_lim") + '</summary><div>' + campo("limite", t("agua_lim_et"), 'inputmode="numeric" value="' + (lim || "") + '"') +
       '<button type="button" class="boton" data-a="limite">' + t("guardar") + "</button></div></details></section>");
     return h.join("");
   }
@@ -940,6 +940,7 @@
       '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>" + dibujoArboles(p) + (p.sectores.length > 1 || hayArboles(p) ? listaEstados(p, i) : "")) + "</section>");
     h.push("<section><h2>" + (arb ? t("va_que") : t("reg_de", { c: nombreSector(p, i) })) + "</h2>" + regimenHTML(s, "regimen_ya", true) + '<p class="suave peq">' + t(arb ? "va_ay" : "reg_ay") + "</p></section>");
     if (x.adulto) h.push('<p class="aviso peq"><strong>' + t("adulto_t") + "</strong> " + t("adulto") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("adulto_ir") + "</a></p>");
+    if (x.etc !== undefined && !S.sueloDicho(s)) h.push('<p class="aviso peq">' + t("suelo_nose") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("suelo_ir") + "</a></p>");
     if (x.estado === "riega" || x.estado === "sin_caudal" || x.estado === "hecho") {
       h.push("<section><h2>" + t("dias_t") + '</h2><div class="semana">' + s.dias.map(function (on, j) {
         return '<button type="button" data-a="dia" data-i="' + j + '" data-k="d' + j + '" aria-pressed="' + on + '" aria-label="' + t("dias")[j] + '"><span>' + t("letras")[j] +
@@ -961,8 +962,8 @@
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
         '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + (tipo === "exp" ? errores(reg, "et0_prevista") : t(tipo, { a: fmt(x.punto.alt, 0) })) + "</p></div>");
       h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errores(reg, "et0_estimada"), errores(reg, "et0_prevista"), errores(reg, "lluvia")].concat(otrosErrores(reg)).map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
-        (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (x.cabe ? "<p>" + t(s.cultivo === "aguacate" ? "como_cabe_ag" : "como_cabe", { h: horas(x.cabe) }) + "</p>" : "") + (C.FUENTE[s.cultivo] ? "<p>" + t("como_f_" + C.FUENTE[s.cultivo]) + "</p>" : C.EXTRA[s.cultivo] ? "<p>" + t("como_extra") + "</p>" : "") + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
-        '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
+        (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (x.cabe ? "<p>" + t(s.cultivo === "aguacate" ? "como_cabe_ag" : "como_cabe", { h: horas(x.cabe) }) + "</p>" : "") + "<p>" + fuenteKc(s) + "</p>" + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
+        '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] || s.cultivo === "olivo" ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
     if (!arb) h.push("<section><h2>" + t("ar_t") + "</h2><p>" + (hayArboles(p) ? arbolesHoy(p).txt + "." : t("ar_invita")) + '</p><a class="boton" href="#/p/' + p.id + '/arboles">' + t(hayArboles(p) ? "ar_abrir" : "ar_poner") + "</a></section>");
     h.push('<a class="boton" href="#/p/' + p.id + "/sector/" + i + '">' + t("cambiar") + '</a><a class="boton plano" href="#/p/' + p.id + '/sector/nuevo">' + t("otro") + '</a><a class="boton plano" href="#/p/' + p.id + '/editar">' + t("editar") + "</a>");
@@ -1342,14 +1343,15 @@
     }
     borrador.para = p; borrador.i = r.i;
     var s = borrador.sector, h = [];
+    if (borrador.sueloFuera === undefined) borrador.sueloFuera = !s.suelo;      // sin elegir, a la vista; y ahi se queda hasta guardar
     h.push(volver(r.nueva ? "#/nueva" : "#/p/" + p.id + "/" + (otro ? 0 : r.i), r.nueva ? t("nueva") : p.nombre) + "<h1>" + t("riegas") + '</h1><p class="suave">' + esc(p.nombre) + (r.nueva ? " · " + T[lang].cultivos[s.cultivo] : "") + "</p>");
     if (!r.nueva && !s.varios) h.push("<section><h2>" + t("cultivas") + "</h2>" + cultivosHTML(s.cultivo) + "</section>");
     h.push(regimenHTML(s, "regimen", !r.nueva));
     if (s.varios) h.push('<p class="suave peq">' + t("va_ay") + "</p>");
     else if (!s.secano) formRiego(h, s, r, otro);
     if (C.ANUALES[s.cultivo] && !s.varios) h.push('<label class="campo" for="f_inicio">' + t("siembra") + '<input type="date" id="f_inicio" data-f="inicio" value="' + s.inicio + '"></label>' + (s.cultivo === "tomate_verano" ? '<p class="suave peq">' + t("siembra_tomate") + "</p>" : ""));
-    if (!s.secano && !s.varios) { formDeficit(h, s); formOpciones(h, s); }
-    h.push((s.varios ? "" : '<div class="previo" id="previo" aria-live="polite"></div>') + '<button type="button" class="boton lleno" data-a="sector_ok">' + t("guardar") + "</button>");
+    if (!s.secano && !s.varios) { formSuelo(h, s); formDeficit(h, s); formKc(h, s); formOpciones(h, s); }
+    h.push((s.varios ? "" : '<div class="previo" id="previo" aria-live="polite"></div>') + '<p id="falta" class="ojo-t" role="alert"></p>' + '<button type="button" class="boton lleno" data-a="sector_ok">' + t("guardar") + "</button>");
     if (!r.nueva && !otro && p.sectores.length > 1) h.push('<button type="button" class="boton plano rojo" data-a="quitar" data-k="quitar">' + t("quitar_s") + "</button>");
     app.innerHTML = h.join("");
     previo();
@@ -1367,24 +1369,52 @@
     }
     h.push(pasoHTML("n", t("f_n"), s.dias.filter(Boolean).length || 3, 1, 7) + "</div>");
     if (r.nueva || otro || !s.q) h.push('<p class="suave peq">' + t(s.q ? "partida" : "partida_q") + "</p>");
-    if (C.ARBOLES[s.cultivo]) h.push("<section><h2>" + t("copa") + '</h2><p class="suave peq">' + t("copa_ay") + '</p><div class="dos" role="group" aria-label="' + t("copa") + '">' + C.COPAS.map(function (k) {
-      return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k) + '">' + t("copa_" + k) + "</button>";
-    }).join("") + "</div>" + (s.copa ? "" : '<p class="peq suave">' + t("copa_no") + "</p>") + "</section>");
+    var ancho = s.sistema === "goteo", vid = s.cultivo === "vina" || s.cultivo === "uva_mesa";
+    if (C.ARBOLES[s.cultivo]) h.push("<section><h2>" + t("copa") + "</h2>" + (ancho ? pasoHTML("c", t(vid ? "copa_c_vid" : "copa_c"), s.c || "", .5, S.MAX_COPA) + '<p class="peq" id="cubre" role="status"></p>' : "") + '<p class="suave peq">' + t(!ancho ? "copa_ay" : vid ? "copa_ojo_vid" : "copa_ojo") + '</p><div class="dos" role="group" aria-label="' + t("copa") + '">' + C.COPAS.map(function (k) {
+      return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k && !(ancho && s.c)) + '">' + t(k === 20 && vid ? "copa_20_vid" : "copa_" + k) + "</button>";
+    }).join("") + "</div>" + ('<p class="peq suave" id="copa_falta">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>");
+  }
+  // Si no se ha elegido nunca, el suelo se pregunta a la vista: antes venia puesto «Arenoso»
+  function sueloHTMLForm(s) { return campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo, borrador.para); }
+  function formSuelo(h, s) { if (borrador.sueloFuera) h.push("<section><h2>" + t("suelo") + "</h2>" + sueloHTMLForm(s) + "</section>"); }
+  function fuenteKc(s) { return t(s.kc ? "como_f_tecnico" : s.cultivo === "vina" && s.rdc ? "como_f_vina_rd" : s.cultivo === "vina" && S.cubre(s) ? "como_f_vina" : C.FUENTE[s.cultivo] ? "como_f_" + C.FUENTE[s.cultivo] : C.EXTRA[s.cultivo] ? "como_extra" : "como_f_fao"); }
+  function nombresMes(largo) { return Array.from({ length: 12 }, function (_, i) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { month: largo ? "long" : "short", timeZone: "UTC" }).format(new Date(Date.UTC(2027, i, 15))); }); }
+  // El Kc que se usa cada mes, el de la FAO al lado si es otro, y el del tecnico si lo pone
+  function formKc(h, s) {
+    if (C.ANUALES[s.cultivo] || C.de(s.cultivo).sin_kc) return;
+    var antes = $("op_kc"), m = nombresMes(true);
+    h.push("<details" + (antes && antes.open ? " open" : "") + ' id="op_kc"><summary>' + t("kc_t") + '</summary><div><p class="peq">' + fuenteKc(s) + "</p>" + (s.kc ? '<p class="suave peq">' + t("kc_tuyo") + '</p><div class="dos">' + s.kc.map(function (v, i) {
+      return '<label class="campo" for="kc_' + i + '">' + m[i].charAt(0).toUpperCase() + m[i].slice(1) + '<input id="kc_' + i + '" data-f="kc" data-m="' + i + '" inputmode="decimal" autocomplete="off" value="' + kcTxt(v) + '"></label>';
+    }).join("") + '</div><p id="kc_mal" class="ojo-t peq" role="status"></p><button type="button" class="boton plano" data-a="kc_app" data-k="kca">' + t("kc_app") + "</button>" :
+      '<div id="kc_tabla"></div>' + (C.FAO_MES[s.cultivo] ? '<p class="suave peq">' + t("kc_fao_" + s.cultivo) + "</p>" : "") + '<button type="button" class="boton" data-a="kc_tecnico" data-k="kct">' + t("kc_poner") + "</button>") + "</div></details>");
+  }
+  function kcTxt(v) { return v === null ? "0" : String(Math.round(v * 100) / 100).replace(".", ","); }
+  function tablaKc(s) {
+    var f = C.FAO_MES[s.cultivo], m = nombresMes(true), hoy = +hoyMadrid().slice(5, 7) - 1;
+    return '<table class="tabla-kc"><thead><tr><th scope="col">' + t("kc_mes") + '</th><th scope="col">' + t("kc_usa") + "</th>" + (f ? '<th scope="col">FAO-56</th>' : "") + "</tr></thead><tbody>" + S.kcMeses(s, hoyMadrid().slice(0, 4)).map(function (v, i) {
+      return "<tr" + (i === hoy ? ' class="es-hoy"' : "") + '><th scope="row">' + m[i] + "</th><td>" + fmt(v || 0, 2) + "</td>" + (f ? "<td>" + fmt(f[i], 2) + "</td>" : "") + "</tr>";
+    }).join("") + "</tbody></table>";
+  }
+  function listaRecortes(s) { return C.recortes(s).map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round((1 - x[2]) * 100) }) + "</li>"; }).join(""); }
+  // Fecha de envero: de partida, la publicada mas cercana o la generica, y siempre se dice cual es
+  function formEnvero(s) {
+    var p = borrador.para, x = C.envero(p.lat, p.lon), a = hoyMadrid().slice(0, 4);
+    return s.cultivo !== "vina" ? "" : '<label class="campo" for="f_envero">' + t("env_t") + '<input type="date" id="f_envero" data-f="envero" min="' + a + '-06-02" max="' + a + '-09-30" value="' + a + "-" + (s.envero || C.ENVERO) + '"></label><p class="suave peq">' + t("env_" + (x.k || "gen")) + "</p>";
   }
   function formDeficit(h, s) {
     var e = C.DEFICIT[s.cultivo]; if (!e) return;
     var l = [""].concat(Object.keys(e));
     h.push("<section><h2>" + t("rd_t") + '</h2><p class="suave peq">' + t("rd_ay") + '</p><div class="' + (l.length > 2 ? "tres" : "dos") + '" role="group" aria-label="' + t("rd_t") + '">' + l.map(function (k) {
-      return '<button type="button" class="op" data-a="rdc" data-c="' + k + '" data-k="d' + k + '" aria-pressed="' + ((s.rdc || "") === k) + '">' + t("rd_" + (k || "no")) + "</button>";
+      return '<button type="button" class="op" data-a="rdc" data-c="' + k + '" data-k="d' + k + '" aria-pressed="' + ((s.rdc || "") === k) + '">' + t(k === "si" && s.cultivo === "olivo" ? "rd_almazara" : "rd_" + (k || "no")) + "</button>";
     }).join("") + "</div>");
     if (s.rdc && s.epocas) formEpocas(h, s);
-    else if (s.rdc) h.push('<ul class="peq">' + e[s.rdc].map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round((1 - x[2]) * 100) }) + "</li>"; }).join("") + '</ul><label class="campo" for="f_tope">' + t("rd_tope") + '<select id="f_tope" data-f="tope">' +
-      C.TOPES.map(function (k) { return '<option value="' + k + '"' + (k === (s.tope || C.TOPE) ? " selected" : "") + ">" + k + "\u00a0%</option>"; }).join("") + '</select></label><p class="suave peq">' + t("rd_f_" + s.cultivo) + " " + t("rd_ojo") + "</p>" + (s.copa > 0 && s.copa <= C.COPA_JOVEN ? '<p class="ojo-t peq">' + t("rd_joven") + "</p>" : "") + '<button type="button" class="boton" data-a="rd_ajusta" data-k="rda">' + t("rd_ajusta") + "</button>");
+    else if (s.rdc) h.push(formEnvero(s) + '<ul class="peq" id="rd_l">' + listaRecortes(s) + '</ul><label class="campo" for="f_tope">' + t("rd_tope") + '<select id="f_tope" data-f="tope">' +
+      C.TOPES.map(function (k) { return '<option value="' + k + '"' + (k === (s.tope || C.TOPE) ? " selected" : "") + ">" + k + "\u00a0%</option>"; }).join("") + '</select></label><p class="suave peq">' + t("rd_f_" + s.cultivo) + " " + t("rd_ojo") + "</p>" + (C.joven(s) ? '<p class="ojo-t peq">' + t("rd_joven") + "</p>" : "") + '<button type="button" class="boton" data-a="rd_ajusta" data-k="rda">' + t("rd_ajusta") + "</button>");
     h.push("</section>");
   }
   // Fechas y recortes que pone cada uno con su tecnico
   function formEpocas(h, s) {
-    var meses = Array.from({ length: 12 }, function (_, i) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2027, i, 15))); });
+    var meses = nombresMes(true);
     var lista = function (i, x, et, v, l) { return '<label class="campo" for="ep_' + i + x + '">' + et + '<select id="ep_' + i + x + '" data-f="epoca" data-e="' + i + '" data-x="' + x + '">' + l.map(function (y, j) { return '<option value="' + (j + 1) + '"' + (j + 1 === v ? " selected" : "") + ">" + y + "</option>"; }).join("") + "</select></label>"; };
     var dias = Array.from({ length: 31 }, function (_, i) { return i + 1; });
     h.push('<p class="peq">' + t("rd_tuyo") + "</p>" + s.epocas.map(function (e, i) {
@@ -1417,7 +1447,7 @@
     anillo: '<circle class="r" cx="32" cy="20" r="13"/>'
   };
   function campoSuelo(id, at, suelo) {
-    return '<label class="campo" for="' + id + '">' + t("suelo") + '<select id="' + id + '" ' + at + ">" + ["franco_arenoso", "franco_arcilloso"].map(function (k) { return '<option value="' + k + '"' + (suelo === k ? " selected" : "") + ">" + t(k) + "</option>"; }).join("") + "</select></label>";
+    return '<label class="campo" for="' + id + '">' + t("suelo") + '<select id="' + id + '" ' + at + ">" + (suelo ? "" : '<option value="" selected>' + t("suelo_elige") + "</option>") + ["franco_arenoso", "franco_arcilloso", "nose"].map(function (k) { return '<option value="' + k + '"' + (suelo === k ? " selected" : "") + ">" + t(k) + "</option>"; }).join("") + "</select></label>";
   }
   // Lo que se ha analizado cerca, con su fuente. Propone, pero no elige: el boton lo hace el usuario
   function zonaSuelo(p, suelo) {
@@ -1438,11 +1468,15 @@
     }).join("") + '</div><p id="gs_sale" class="sale" role="status">' + (k ? t("gs_sale", { s: t(suelo) }) + (k === "bola" ? " " + t("gs_arena") : "") : "") + '</p><p class="suave peq">' + t("gs_piedras") + '</p><p class="suave peq">' + t("gs_para") + '</p><p class="suave peq">' + t("gs_fuente") + "</p></div></details>";
   }
   function formOpciones(h, s) {
-    h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t("opciones") + '</summary><div>' + campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo, borrador.para) + '<label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
+    h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t(borrador.sueloFuera ? "opciones_f" : "opciones") + '</summary><div>' + (borrador.sueloFuera ? "" : sueloHTMLForm(s)) + '<label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
   }
   function previo() {
     var el = $("previo"); if (!el) return;
     var s = borrador.sector, r = planDe(borrador.para, s), av = avisoHoras(r);
+    if ($("copa_falta")) $("copa_falta").hidden = S.cubre(s) > 0;
+    if ($("cubre")) $("cubre").textContent = s.c ? t("copa_cubre", { p: fmt(S.cubre(s), 0) }) : "";
+    if ($("kc_tabla")) $("kc_tabla").innerHTML = tablaKc(s);
+    if ($("rd_l")) $("rd_l").innerHTML = listaRecortes(s);
     el.innerHTML = "<span>" + t("te_tocaria") + "</span><strong>" + titular(r) + '</strong><span class="suave">' + (r.estado === "riega" && tandasTxt(r.minutos, r) ? t("cada_tandas", { x: tandasTxt(r.minutos, r) }) + " " : "") + cantidad(r, s) + "</span>" + (r.recorte ? "<span>" + recorteTxt(r) + "</span>" : "") + (av ? '<span class="ojo-t">' + av + "</span>" : "");
   }
 
@@ -1658,6 +1692,12 @@
   function leerCampo(inp) {
     var f = inp.getAttribute("data-f"), s = borrador.sector;
     if (f === "tope") s.tope = +inp.value;
+    else if (f === "envero") { var en = C.enveroOk(inp.value.slice(5)); if (en) s.envero = en; }
+    else if (f === "kc") {
+      var bien = true;                                       // se miran los doce: corregir uno no tapa el fallo de otro
+      app.querySelectorAll("[data-f=kc]").forEach(function (x) { var v = parseFloat(x.value.replace(",", ".")); if (v >= 0 && v <= 2) s.kc[+x.getAttribute("data-m")] = v; else bien = false; });
+      $("kc_mal").textContent = bien ? "" : t("kc_mal");
+    }
     else if (f === "epoca") leerEpoca(inp);
     else if (f === "suelo" || f === "fase" || f === "inicio") {
       s[f] = inp.value;
@@ -1672,6 +1712,10 @@
       v = isFinite(v) && v > 0 ? Math.min(v, max) : 0;
       if (f === "n") { v = Math.max(1, Math.min(7, Math.round(v))); if (v !== s.dias.filter(Boolean).length) s.dias = S.dias(v); }
       else s[f] = v;
+      if (f === "c") {
+        if (v) s.copa = 0; else delete s.c;
+        app.querySelectorAll("[data-a=copa]").forEach(function (b) { b.setAttribute("aria-pressed", String(!v && s.copa === +b.getAttribute("data-c"))); });
+      }
     }
     if (f === "ef") $("ef_mal").hidden = !s.ef || !!S.eficiencia(s.ef);
     previo();
@@ -1736,26 +1780,28 @@
     suelo_zona: function (e) {
       var k = e.getAttribute("data-c");
       if (ruta().v === "arboles") { ponSueloArboles(ruta().p, k, ""); $("ar_s").focus({ preventScroll: true }); return; }
-      delete borrador.tacto; borrador.sector.suelo = k; borrador.abierto = true; pintar(); $("f_suelo").focus({ preventScroll: true });
+      delete borrador.tacto; borrador.sector.suelo = k; borrador.abierto = !borrador.sueloFuera; pintar(); $("f_suelo").focus({ preventScroll: true });
     },
     tacto: function (e) {
       var k = e.getAttribute("data-c");
       if (ruta().v === "arboles") { ponSueloArboles(ruta().p, S.TACTO[k], k); app.querySelector('[data-k="ts' + k + '"]').focus({ preventScroll: true }); return; }
-      borrador.tacto = k; borrador.sector.suelo = S.TACTO[k]; borrador.abierto = true; pintar();
+      borrador.tacto = k; borrador.sector.suelo = S.TACTO[k]; borrador.abierto = !borrador.sueloFuera; pintar();
     },
-    copa: function (e) { var s = borrador.sector, k = +e.getAttribute("data-c"); s.copa = s.copa === k ? 0 : k; borrador.abierto = $("op_mas").open; pintar(); },
+    copa: function (e) { var s = borrador.sector, k = +e.getAttribute("data-c"); s.copa = s.copa === k && !(s.sistema === "goteo" && s.c) ? 0 : k; delete s.c; borrador.abierto = $("op_mas").open; pintar(); },
     cultivo: function (e) {
       var c = e.getAttribute("data-c");
       if (borrador.sector && ruta().v === "sector") {
         var nuevo = !borrador.para.sectores[borrador.i];
-        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; delete borrador.sector.epocas; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
+        if (nuevo) borrador.sector = Object.assign(S.sectorNuevo(c), { suelo: borrador.sector.suelo }); else { ["c", "kc", "envero"].forEach(function (x) { delete borrador.sector[x]; }); borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; delete borrador.sector.epocas; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
         pintar();
       } else {
         borrador.cultivo = c; borrador.sector = null;
         app.querySelectorAll("[data-a=cultivo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === e)); });
       }
     },
-    rdc: function (e) { var s = borrador.sector, k = e.getAttribute("data-c"); if (k === (s.rdc || "")) return; delete s.epocas; if (k) { s.rdc = k; s.tope = s.tope || C.TOPE; } else { delete s.rdc; delete s.tope; } borrador.abierto = $("op_mas").open; pintar(); },
+    rdc: function (e) { var s = borrador.sector, k = e.getAttribute("data-c"); if (k === (s.rdc || "")) return; delete s.epocas; if (k) { s.rdc = k; s.tope = s.tope || C.TOPE; if (s.cultivo === "vina" && !s.envero) s.envero = C.envero(borrador.para.lat, borrador.para.lon).f; } else { delete s.rdc; delete s.tope; } borrador.abierto = $("op_mas").open; pintar(); },
+    kc_tecnico: function () { var s = borrador.sector; s.kc = S.kcMeses(s, hoyMadrid().slice(0, 4)).map(function (v) { return Math.round((v || 0) * 100) / 100; }); borrador.abierto = $("op_mas").open; pintar(); $("kc_0").focus({ preventScroll: true }); },
+    kc_app: function () { delete borrador.sector.kc; borrador.abierto = $("op_mas").open; pintar(); },
     rd_ajusta: function () { var s = borrador.sector; s.epocas = C.epocasDe(s); borrador.abierto = $("op_mas").open; pintar(); },
     rd_vuelve: function () { delete borrador.sector.epocas; borrador.abierto = $("op_mas").open; pintar(); },
     rd_mas: function () { var l = borrador.sector.epocas, u = l.map(function (x) { return x[1]; }).sort().pop(), d = new Date(Date.parse("2027-" + u + "T12:00:00Z") + 864e5), m = d.getUTCFullYear() > 2027 ? 12 : d.getUTCMonth() + 1;
@@ -1860,6 +1906,8 @@
     },
     sector_ok: function () {
       var b = borrador, p = b.para;
+      if (!b.sector.suelo && !b.sector.secano && !b.sector.varios) { $("falta").textContent = t("suelo_falta"); $("f_suelo").focus(); return; }
+      if ($("kc_mal") && $("kc_mal").textContent) { $("falta").textContent = t("kc_mal"); return; }
       if (!b.sector.id) b.sector.id = nuevoId();
       b.sector.ef = S.eficiencia(b.sector.ef);
       p.sectores[b.i || 0] = S.resembrar(p.sectores[b.i || 0], b.sector, b.siembra);

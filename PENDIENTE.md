@@ -18,18 +18,24 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] El límite a la lluvia de esta semana solo se aplica a los anuales. En árboles, viña, césped y alfalfa, una lluvia muy fuerte puede contar de más.
 - [ ] Raíces de los árboles jóvenes que no son cítricos: siguen con la de adulto.
 - [ ] Kc inicial con goteo en hortalizas: puede pedir agua de más.
-- [ ] Viña joven: ni se ajusta por copa ni se avisa.
+- [x] Viña: consumo según el suelo que cubre (Pereira et al., 2023), también la joven (29-12).
 - [ ] Riego de la semana pasada: si faltó agua, el déficit no pasa a esta semana.
 - [x] Duración de los anuales según la época (FAO-56, tabla 11) y pregunta «¿sigue en el campo?» al acabar el ciclo, en vez de dejar de dar riego (28-12, PR #16).
 - [x] Trece cultivos más con su consumo y su fuente, y regadío o secano por zona (29-12).
 - [ ] Algarrobo: buscar un Kc medido. En el ensayo de Fuente Álamo (Murcia, 2023-2024) solo dan los m³ aplicados.
 - [ ] Níspero: leer la tabla de Pereira et al. (2023, Irrigation Science) o la del IVIA y añadirlo.
 - [ ] Higuera: contrastar con el original de Rodríguez y Valdés (1999) y con el lisímetro del CICYTEX.
-- [ ] Olivo: la nota 24 de la tabla 12 de la FAO-56 da para España 0,45 en verano con un 60 % de copa, y la app usa 0,70. Decidirlo con un agrónomo.
-- [ ] Viña: ajustar el Kc por la copa. El 0,70 de la FAO-56 no incluye estrés, pero las viñas con más o menos copa van de 0,35 a 1,05 (Pereira et al., 2023).
+- [x] Olivo: Kc por mes y ajuste por copa del CICYTEX, con la FAO-56 a la vista (29-12).
+- [x] Kc propio del técnico, mes a mes, en los cultivos que no son anuales (29-12).
+- [x] Ancho de la copa en árboles y viña con goteo: con el marco da el suelo cubierto exacto (29-12).
+- [ ] Almendro y frutales con poca copa: el ajuste general de la FAO-56 puede pedir de más. Falta una fuente propia de cada cultivo.
+- [ ] Cítricos con menos del 20 % de copa: la FAO-56 no da valor y se usa el del 20 %.
+- [ ] Viña sin riego deficitario: sin decir la copa se usa el 0,70 de la FAO-56, y el manual del CICYTEX da de 0,85 a 0,95. Decidir cuál.
+- [ ] Valores por región: hoy el Kc es general para todas y el envero solo tiene fecha propia cerca de Badajoz y de Lleida. Afinar al encontrar datos.
+- [ ] La lluvia que sobra solo se guarda de una semana a la siguiente: la reserva del invierno no llega a la primavera.
 - [x] Riego deficitario en viña, almendro y olivo, con recorte máximo (29-12).
 - [x] Riego deficitario: cambiar fechas y recortes según el técnico de cada uno (29-12).
-- [ ] Riego deficitario: revisar la propuesta de la app con un agrónomo.
+- [x] Riego deficitario: Kc del mismo manual en viña, fecha de envero y olivo solo de almazara (29-12).
 - [ ] Cambio de fase dentro de una semana: revisar (C6 de la auditoría 10 de Capitulo-2).
 - [ ] Revisión de un agrónomo antes de un piloto: raíces, copa, cultivos añadidos y marcos de partida.
 
@@ -61,7 +67,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Suelo arenoso puro y suelo con muchas piedras: la app cuenta más agua guardada de la que hay. Hace falta otro valor de suelo, decidido con un agrónomo.
 - [x] Suelo habitual cerca de cada parcela, con análisis publicados y guardado en la app (29-12).
 - [ ] Baleares tiene muy pocos análisis de suelo agrícola con su sitio publicados: buscar más o pedirlos (IRFAP, UIB, cooperativas).
-- [ ] La app parte de «Arenoso», y en la mayoría de los análisis de cultivo el suelo es «Medio o arcilloso». Decidir con un agrónomo si se cambia: afecta a la lluvia guardada.
+- [x] Sin suelo por puesto: en los cultivos nuevos hay que elegirlo o decir «No lo sé» (29-12).
 - [ ] Umbrales de los avisos del tiempo (2 °C, 15 km/h, 5 mm): revisarlos con un técnico.
 - [ ] El contador va de enero a diciembre: valorar el año hidrológico (de octubre a septiembre) si alguien lo pide.
 - [x] Revisión de goteros: caudal real y uniformidad con 16 goteros (IFAPA, según Merriam y Keller). (28-12, PR #23).
@@ -70,11 +76,10 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Árboles sueltos con manguera: símbolos en el mapa, minutos por árbol y ruta con cronómetro sin alarmas (29-12).
 - [ ] Árboles sueltos: probar en una finca la medida de la manguera y la ruta, y revisar los coeficientes con un agrónomo.
 - [ ] Árboles sueltos: si las copas se tocan se cuenta agua de más, y las raíces de los árboles jóvenes son menores que las de tabla.
-- [ ] Árboles sueltos: su agua no entra en el contador del año. Decidir cómo sumarla.
+- [x] Árboles sueltos: el agua de cada ruta suma en el contador del año, en su propia línea (29-12).
 - [x] Árboles sueltos a la vista en «Tu parcela» y en el mapa, su copa se resta a la superficie de la zona, y zona «Varios» para lo que solo tiene árboles sueltos (29-12).
 - [ ] Árboles sueltos: en riego a manta la superficie la escribe el usuario y no se le resta la copa. Decidir si se hace.
 - [ ] Árboles sueltos: avisos del cronómetro, si se piden. Con el móvil bloqueado una web puede no sonar.
-- [ ] Marcos muy anchos con copa pequeña: la copa mínima que se puede elegir es el 20 % y la app puede pedir de más.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.
 - [ ] Lluvia de Andalucía y Extremadura: esperar al estudio 05.3 de Capitulo-2.
 - [ ] Usar la superficie de SIGPAC para dar los m³ de toda la parcela.

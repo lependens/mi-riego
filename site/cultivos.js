@@ -64,18 +64,47 @@
     calabaza: c(0.50, 1.00, 0.80, [20, 30, 30, 20], null, null, 1.0, 0.35),
     boniato: c(0.50, 1.15, 0.65, [20, 30, 60, 40], null, null, 1.0, 0.65)
   };
+  /* PROPIO: manda sobre ESTUDIADOS, que se queda como en el estudio 05 de Capitulo-2.
+   * Olivo: Kc de cada mes y Kr segun el suelo cubierto, del CICYTEX (Perez, Parras, Lara y Prieto, «Manual practico de riego. Olivo de almazara», tablas 1 y 3),
+   * ajustados para Extremadura. Decision de Josep, ingeniero agronomo, el 29-12-2026: la fila de la FAO-56 (0,65-0,70-0,70) pide un 30-40 % mas en verano.
+   * Las fases a mano: la media es la de julio y agosto, y las de los lados, las de abril y octubre */
+  var PROPIO = {
+    olivo: { Kc_ini: 0.70, Kc_mid: 0.55, Kc_end: 0.70, mes: [0.75, 0.75, 0.75, 0.70, 0.65, 0.60, 0.55, 0.55, 0.65, 0.70, 0.75, 0.75], fases_dias: null, inicio: null, Kc_fuera_temporada: 0.75, Zr_m: 1.2, p: 0.65 }
+  };
+  var KR_OLIVO = [0, 0.15, 0.27, 0.38, 0.48, 0.57, 0.65, 0.73, 0.80, 0.86, 0.91, 0.95, 0.99];      // de 5 en 5 % de suelo cubierto; mas del 60 %: 1
+  // Para comparar: FAO-56, T12, nota 24 (Pastor y Orgaz, 1994), olivares de Espana con el 60 % de suelo cubierto
+  var FAO_MES = { olivo: [0.50, 0.50, 0.65, 0.60, 0.55, 0.50, 0.45, 0.45, 0.55, 0.60, 0.65, 0.50] };
+  function de(clave) { return [PROPIO, EXTRA, ESTUDIADOS].reduce(function (x, l) { return x || (Object.prototype.hasOwnProperty.call(l, clave) ? l[clave] : null); }, null); }
   // De donde sale el Kc de los que no son de la FAO-56 (textos como_f_*)
-  var FUENTE = { granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "no" };
+  var FUENTE = { olivo: "olivo", granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "no" };
   /* Riego deficitario: parte de las necesidades que se da en cada epoca, segun ensayos. [desde, hasta, parte], MM-DD incluidos; fuera de ellas, todo.
    * vina: CICYTEX, Manual practico de riego de vid para vinificacion, tabla 3 (Extremadura): antes y despues del envero. No da fecha: el cambio a 1 de agosto es el de su tabla 4.
    * almendro: IFAPA, recomendaciones de riego del almendro, estrategia RDC_1: 50 % en el llenado; critico de marzo a mediados de mayo y en septiembre y octubre.
-   * olivo: Alegre et al. (2001), Arbequina en Les Garrigues, en Pastor, Vega e Hidalgo (IFAPA): 50 % de principio de julio a mitad de septiembre, sin perder produccion media.
-   * El Kc de la FAO-56 al que se aplica es de cultivo sin estres, asi que no se resta dos veces. Sin validar en Baleares */
+   *   Se aplica al Kc de referencia de ese manual (KC_VINA), no al de la FAO-56, que es mas bajo: si no, se recortaria dos veces.
+   * olivo, solo de almazara: Alegre et al. (2001), Arbequina en Les Garrigues, en Pastor, Vega e Hidalgo (IFAPA): 50 % de principio de julio a mitad de septiembre, sin perder produccion media.
+   * Los Kc a los que se aplican son de cultivo sin estres. Sin validar en campo con la app */
   var DEFICIT = {
     vina: { producir: [["04-01", "07-31", 0.7], ["08-01", "10-31", 0.4]], calidad: [["04-01", "07-31", 0.2], ["08-01", "10-31", 0.35]] },
     almendro: { si: [["05-16", "08-31", 0.5]] },
     olivo: { si: [["07-01", "09-15", 0.5]] }
   };
+  var KC_VINA = [0.2, 0.2, 0.2, 0.25, 0.55, 0.85, 0.85, 0.95, 0.90, 0.80, 0.2, 0.2];      // CICYTEX, tabla 4, sin limitaciones, de abril a octubre; el resto, el 0,20 de invierno de la app
+  /* Envero de partida, MM-DD. Generico: 1 de agosto (el de Lleida). A menos de 100 km de un sitio con fecha publicada, la suya:
+   * Badajoz, Tempranillo, 15 y 19 de julio de 2009 y 2010 (https://pmc.ncbi.nlm.nih.gov/articles/PMC9182882); Lleida, Tempranillo, dia 213 de media en 2018-2020 (https://doi.org/10.1007/s00271-023-00855-w).
+   * Al encontrar mas fechas, se anaden aqui. El punto de cada sitio es el de su capital, aproximado */
+  var ENVEROS = [{ k: "badajoz", lat: 38.88, lon: -6.97, f: "07-17" }, { k: "lleida", lat: 41.62, lon: 0.62, f: "08-01" }], ENVERO = "08-01", KM_ENVERO = 100;
+  function envero(lat, lon) {
+    var x = ENVEROS.filter(function (e) { var y = (e.lat - lat) * 111.2, z = (e.lon - lon) * 111.2 * Math.cos(lat * Math.PI / 180); return Math.sqrt(y * y + z * z) <= KM_ENVERO; })[0];
+    return { f: x ? x.f : ENVERO, k: x ? x.k : "" };
+  }
+  // Fecha escrita por el usuario; fuera de junio a septiembre no es un envero y no se usa
+  function enveroOk(f) { return typeof f === "string" && /^0[6-9]-([0-2]\d|3[01])$/.test(f) && f > "06-01" && f <= "09-30" ? f : ""; }
+  // Epocas y partes de los ensayos para un sector. En vina, el cambio cae en la fecha de envero
+  function recortes(s) {
+    var l = Object.prototype.hasOwnProperty.call(DEFICIT, s.cultivo) && DEFICIT[s.cultivo][s.rdc]; if (!l || s.cultivo !== "vina") return l || null;
+    var f = enveroOk(s.envero) || ENVERO, antes = new Date(Date.parse("2027-" + f) - DIA).toISOString().slice(5, 10);
+    return [[l[0][0], antes, l[0][2]], [f, l[1][1], l[1][2]]];
+  }
   var TOPES = [10, 20, 30, 40, 50, 60, 70, 80], TOPE = 50, COPA_JOVEN = 35;      // recorte maximo, en %; la copa de arboles jovenes a los que no se recorta
   /* Epocas puestas por el usuario con su tecnico (s.epocas): [desde, hasta, recorte en %]. Mandan sobre las de los ensayos y no llevan maximo.
    * epocas() da por buenas las que se pueden usar; si dos se pisan vale la primera, y una que acaba antes de empezar no recorta nada */
@@ -87,12 +116,14 @@
       .map(function (x) { return [x[0], x[1], Math.round(Math.max(0, Math.min(100, +x[2])))]; });
   }
   // Para empezar a ajustar: lo que la app aplica ahora, con su maximo y sin recortar en arboles jovenes
-  function epocasDe(s) { return DEFICIT[s.cultivo][s.rdc].map(function (x) { return [x[0], x[1], Math.round((1 - parte(Object.assign({}, s, { epocas: null }), "2027-" + x[0])) * 100)]; }); }
+  function epocasDe(s) { return recortes(s).map(function (x) { return [x[0], x[1], Math.round((1 - parte(Object.assign({}, s, { epocas: null }), "2027-" + x[0])) * 100)]; }); }
+  // Con el ancho medido (s.c) no se supone que el arbol es joven: puede ser adulto y estar muy separado. En vina, tener poca copa es lo normal
+  function joven(s) { return s.cultivo !== "vina" && !(s.c > 0 && s.sistema === "goteo") && s.copa > 0 && s.copa <= COPA_JOVEN; }
   // Parte de las necesidades que se da el dia d. s: { cultivo, rdc, tope, copa, epocas }
   function parte(s, d) {
-    var e = Object.prototype.hasOwnProperty.call(DEFICIT, s.cultivo) && DEFICIT[s.cultivo][s.rdc], m = d.slice(5);
+    var e = recortes(s), m = d.slice(5);
     if (e && s.epocas) { var y = s.epocas.filter(function (x) { return m >= x[0] && m <= x[1]; })[0]; return y ? 1 - y[2] / 100 : 1; }
-    if (!e || (s.copa > 0 && s.copa <= COPA_JOVEN)) return 1;
+    if (!e || joven(s)) return 1;
     var f = e.filter(function (x) { return m >= x[0] && m <= x[1]; })[0];
     return f ? Math.max(f[2], 1 - (s.tope || TOPE) / 100) : 1;
   }
@@ -123,21 +154,48 @@
     var f = cultivo.fases_dias, n = Math.round((Date.parse(pleno) - Date.parse(inicio)) / DIA), a = Math.round(n * f[0] / (f[0] + f[1]));
     return n < 2 ? cultivo : Object.assign({}, cultivo, { fases_dias: [a, n - a, f[2], f[3]] });
   }
-  /* Copa. ref = suelo cubierto al que se refiere el Kc de la tabla; h = altura (T12).
+  /* Suelo cubierto (%) con copas de `c` metros en un marco a x b: circulos y, si las de la fila se tocan, como mucho una franja de ese ancho.
+   * En vina, siempre la franja: en espaldera la vegetacion de la fila es seguida */
+  function cubierto(clave, c, a, b) {
+    var franja = c / Math.max(a, b) * 100;
+    return !(c > 0 && a > 0 && b > 0) ? 0 : Math.min(100, franja, clave === "vina" || clave === "uva_mesa" ? 100 : Math.PI * c * c / 4 / (a * b) * 100);
+  }
+  /* Copa. Olivo: Kr del CICYTEX; sin copa, la de 50 % (la fila de la FAO-56 es de 40 a 60 %). Vina: Kc por suelo cubierto de Pereira et al. (2023, https://doi.org/10.1007/s00271-023-00901-7,
+   * tabla 3), interpolado entre los centros de sus tramos, y sin copa la fila de la FAO-56. El resto: ref = suelo cubierto al que se refiere el Kc de la tabla; h = altura (T12).
    * Citricos: T12 da Kc y T22 raices (extremo inferior) para 20, 50 y 70 % de copa, y se interpola. El resto: factor de la ec. 98 de FAO-56 relativo al de ref,
    * con Kc minimo 0,15. La ec. 98 es para Kcb; usarla con el Kc unico es una simplificacion de esta app, sin validar en campo. */
-  var ARBOLES = { citricos: {}, almendro: { ref: 0.7, h: 5 }, olivo: { ref: 0.5, h: 4 }, frutal_hueso: { ref: 0.7, h: 3 },
+  var ARBOLES = { citricos: {}, almendro: { ref: 0.7, h: 5 }, olivo: {}, vina: {}, uva_mesa: { ref: 0.5, h: 2 }, frutal_hueso: { ref: 0.7, h: 3 },
     frutal_pepita: { ref: 0.7, h: 4 }, aguacate: { ref: 0.7, h: 3 },
     // granado: ref de Intrigliolo et al. (2019). Higuera: ref deducida de Pereira et al. (2024), 0,60 con 20-30 % y 0,80 con 30-50 %. El resto, supuesta como en los demas frutales
     granado: { ref: 0.56, h: 3 }, higuera: { ref: 0.3, h: 2 }, caqui: { ref: 0.7, h: 4 }, pistacho: { ref: 0.7, h: 4 }, nogal: { ref: 0.7, h: 4.5 } };
   var COPAS = [20, 35, 50, 70];
   var CIT = [[20, 0.50, 0.45, 0.55, 0.8], [50, 0.65, 0.60, 0.65, 1.1], [70, 0.70, 0.65, 0.70, 1.2]];
 
+  var VID = [[7.5, 0.30, 0.35, 0.30], [25, 0.35, 0.60, 0.40], [42.5, 0.40, 0.80, 0.55], [57.5, 0.40, 0.95, 0.65], [70, 0.45, 1.05, 0.70]];
+  function interpola(t, x) {         // filas de t = [x, valores...]; fuera de la tabla, el extremo
+    x = Math.max(t[0][0], Math.min(t[t.length - 1][0], x));
+    var i = 0; while (i < t.length - 2 && x > t[i + 1][0]) i++;
+    var w = (x - t[i][0]) / (t[i + 1][0] - t[i][0]);
+    return t[i].slice(1).map(function (v, j) { return v + w * (t[i + 1][j + 1] - v); });
+  }
+  function krOlivo(copa) { var x = Math.min(60, copa > 0 ? copa : 50) / 5, i = Math.min(11, Math.floor(x)); return copa > 60 ? 1 : KR_OLIVO[i] + (x - i) * (KR_OLIVO[i + 1] - KR_OLIVO[i]); }
+  // Vina con riego deficitario: el Kc del manual. Con poca copa baja como lo hace el de Pereira et al. respecto a 0,95 (decision de esta app)
+  function vinaManual(cultivo, copa) {
+    var f = copa > 0 ? Math.min(1, interpola(VID, copa)[1] / 0.95) : 1;
+    return Object.assign({}, cultivo, { Kc_ini: 0.25 * f, Kc_mid: 0.90 * f, Kc_end: 0.80 * f, mes: KC_VINA.map(function (k) { return k * f; }) });
+  }
   function kd(f, h) { return Math.min(1, 2 * f, Math.pow(f, 1 / (1 + h))); }
   function conCopa(clave, cultivo, copa) {
     var a = ARBOLES[clave];
+    if (clave === "olivo") {
+      var kr = krOlivo(copa), q = Object.assign({}, cultivo);
+      ["Kc_ini", "Kc_mid", "Kc_end", "Kc_fuera_temporada"].forEach(function (k) { q[k] *= kr; });
+      q.mes = q.mes && q.mes.map(function (k) { return k * kr; });
+      return q;
+    }
     if (!a || !(copa > 0)) return cultivo;
     var o = Object.assign({}, cultivo);
+    if (clave === "vina") { interpola(VID, copa).forEach(function (v, j) { o[["Kc_ini", "Kc_mid", "Kc_end"][j]] = v; }); return o; }
     if (clave === "citricos") {
       var x = Math.max(20, Math.min(70, copa)), i = x <= 50 ? 0 : 1, w = (x - CIT[i][0]) / (CIT[i + 1][0] - CIT[i][0]);
       ["Kc_ini", "Kc_mid", "Kc_end", "Zr_m"].forEach(function (k, j) { o[k] = CIT[i][j + 1] + w * (CIT[i + 1][j + 1] - CIT[i][j + 1]); });
@@ -187,5 +245,5 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
+  return { de: de, FAO_MES: FAO_MES, recortes: recortes, joven: joven, envero: envero, enveroOk: enveroOk, ENVERO: ENVERO, cubierto: cubierto, vinaManual: vinaManual, DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });
