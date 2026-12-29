@@ -84,6 +84,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Informe: probar en Android y iPhone el envío y el PDF.
 - [x] Consulta rápida: cuánto toca esta semana sin crear parcela; sin caudal, solo litros por m² (29-12).
 - [ ] Consulta rápida: probar la ubicación en Android y iPhone.
+- [x] Meses habituales de siembra y cosecha por provincia, solo como orientación; donde faltan o no cuadran, los de España (29-12).
+- [ ] Meses: revisar los de Baleares que no cuadran (tomate, berenjena, alcachofa, boniato y nogal). El pistacho no está en la fuente.
 - [ ] Informe: los abonados van en kg de producto, no en N, P y K.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.
 - [ ] Lluvia de Andalucía y Extremadura: esperar al estudio 05.3 de Capitulo-2.

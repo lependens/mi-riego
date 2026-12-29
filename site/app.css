@@ -198,6 +198,8 @@ section h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 .paso button { width: 48px; height: 48px; border-radius: 24px; border: 2px solid var(--agua); background: #fff; color: var(--agua); font-weight: 700; font-size: 1.5rem; line-height: 1; padding: 0; }
 .paso input { width: 4.6rem; height: 48px; text-align: center; border: 0; border-radius: 8px; background: none; font-size: 1.2rem; font-weight: 750; }
 .paso input:hover { background: var(--fondo); }
+.meses { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.meses .op { padding: .5rem 0; min-height: 48px; }
 #co_form, #co_notas { display: grid; gap: .9rem; }
 #co_form section { margin: 0; }
 .previo { background: var(--fondo); border-radius: 14px; padding: 1.1rem; display: flex; flex-direction: column; gap: .3rem; }
