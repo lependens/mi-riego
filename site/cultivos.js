@@ -1,6 +1,6 @@
 /* Cultivos de la app de riego: valores, calendario de Kc y ajuste por copa. Son de esta app: no se leen de los datos semanales.
  * Fuente: Allen et al. (1998), FAO-56. T11 = duracion de fases, T12 = Kc, T22 = raices (extremo inferior) y p.
- * Lo que no es de la FAO-56 lleva su fuente al lado y en FUENTE. Lo que no tiene Kc publicado no se inventa: va con el agua de un anio que dan los ensayos (DOSIS).
+ * Lo que no es de la FAO-56 lleva su fuente al lado y en FUENTE. Lo que no tiene Kc publicado no se inventa.
  * ESTUDIADOS: los 6 del estudio 05 de Capitulo-2, copiados el 28-12-2026 (config/thresholds_v5.json, Apache 2.0). EXTRA: anadidos aqui.
  */
 (function (root, factory) {
@@ -54,8 +54,13 @@
     pistacho: m([0, 0, 0, 0.25, 0.80, 1.13, 1.19, 1.16, 0.93, 0.56, 0.35, 0], 1.0, 0.4),
     // Nogal: Goldhamer (2012), por quincenas en Dossier Tecnic 88 (Girona, IRTA). Aqui, la media de cada mes; la quincena sin valor cuenta 0
     nogal: m([0, 0, 0.06, 0.61, 0.83, 0.97, 1.14, 1.14, 1.03, 0.70, 0.14, 0], 1.7, 0.5),
-    // Algarrobo: no hemos encontrado ningun Kc publicado (29-12-2026). Se riega por dosis anual (DOSIS). Raiz y p, solo para la poceta de los arboles sueltos: las del olivo (supuesto)
-    algarrobo: { Zr_m: 1.2, p: 0.65 },
+    /* Algarrobo adulto: ESTIMADO, no medido. Kc de cada mes de la Direccion Regional de Agricultura del Algarve (Rosa, 2019, «Rega das culturas», quadro 2: abril 0,35, mayo 0,45,
+     * junio 0,50, julio 0,55) por el 0,7 de ahorro con goteo que esa tabla aplica en sus m3 (lo deducimos: sale 0,70 en todos sus meses).
+     * https://www.drapalgarve.gov.pt/images/destaques/Livro_WEB_Rega_Culturas.pdf
+     * De agosto a octubre la tabla sigue (0,50, 0,45 y 0,35); aqui se para en julio, como recomiendan el IVIA (2020) y Tous (2024), cerca de la cosecha.
+     * Contraste nuestro con la regla de riego de la app: mediana de 1.100 m3/ha al anio en Baleares (el IRFAP riega con unos 1.000) y 1.900 en Andalucia y Extremadura (IVIA y Tous: 1.500 a 2.000).
+     * Raiz y p: las del olivo (supuesto) */
+    algarrobo: m([0, 0, 0, 0.245, 0.315, 0.35, 0.385, 0, 0, 0, 0, 0], 1.2, 0.65),
     alcachofa: c(0.50, 1.00, 0.95, [40, 40, 250, 30], null, null, 0.6, 0.45),
     haba: c(0.50, 1.15, 1.10, [20, 30, 35, 15], null, null, 0.5, 0.45),               // en verde
     berenjena: c(0.60, 1.05, 0.90, [30, 45, 40, 25], null, null, 0.7, 0.45),
@@ -77,29 +82,6 @@
   function de(clave) { return [PROPIO, EXTRA, ESTUDIADOS].reduce(function (x, l) { return x || (Object.prototype.hasOwnProperty.call(l, clave) ? l[clave] : null); }, null); }
   // De donde sale el Kc de los que no son de la FAO-56 (textos como_f_*)
   var FUENTE = { olivo: "olivo", granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "algarrobo" };
-  /* Cultivos sin Kc que se riegan por el agua de un anio, en m3/ha YA APLICADOS (no se divide por la eficiencia ni se le resta la lluvia). Todo se puede cambiar.
-   * Algarrobo adulto, eleccion de Josep, ingeniero agronomo, el 29-12-2026: 1.500 en general (IVIA, Malagon, 2020, y Tous, 2024: de 1.500 a 2.000, de abril a julio)
-   *   y 1.000 en Baleares (IRFAP, 2024, finca Son Real: unos 1.000). En Fuente Alamo (Murcia) se regaron de 352 a 675 (https://doi.org/10.1016/j.scienta.2025.114590).
-   *   https://redivia.gva.es/handle/20.500.11939/6783 y https://www.irfap.org/es/2126re-ea-algarrobo_25-2024/
-   * mes: peso de cada mes. Los ensayos no publican el reparto: usamos la ET0 media de cada mes en las 9 estaciones SiAR de Baleares, 2020-2025 (mm). Decision de esta app.
-   * joven: litros por arbol y mes de los tres primeros anios (CNCFS, Portugal: https://cncfs.pt/sites/default/files/documentos/2024-04/alfarrobeiraproducao.pdf) */
-  var DOSIS = {
-    algarrobo: { general: 1500, region: { baleares: 1000 }, mes: [0, 0, 0, 92.8, 128.7, 151.7, 165.6, 0, 0, 0, 0, 0], joven: [0, 0, 0, 40, 60, 70, 80, 60, 50, 0, 0, 0] }
-  };
-  var MAX_DOSIS = 6000, MAX_LITROS = 20000;
-  function suma(l) { return l.reduce(function (t, v) { return t + v; }, 0); }
-  /* Agua de un anio para un sector, o null si el cultivo no va por dosis: { joven, propia, anual: m3/ha, o litros por arbol si es joven, mes: lo de cada mes, en lo mismo }.
-   * El marco solo se sabe con goteo: sin el no se puede pasar de litros por arbol a mm */
-  function dosisDe(s, region) {
-    var d = Object.prototype.hasOwnProperty.call(DOSIS, s.cultivo) && DOSIS[s.cultivo]; if (!d) return null;
-    var j = s.joven === true && s.sistema === "goteo", pesos = j ? d.joven : d.mes, suya = j ? s.litros : s.dosis;
-    var a = suya > 0 ? suya : j ? suma(d.joven) : d.region[region] || d.general;
-    return { joven: j, propia: suya > 0, regional: !!d.region[region], anual: a, mes: pesos.map(function (v) { return a * v / suma(pesos); }) };
-  }
-  // Lo que toca en esos dias, en la unidad de la dosis
-  function dosisEn(d, dias) { return suma(dias.map(function (f) { var m = +f.slice(5, 7) - 1; return d.mes[m] / DIAS_MES[m]; })); }
-  // Si ese dia es de la epoca de riego del arbol adulto. Febrero no cuenta en ninguno, asi que da igual el bisiesto
-  function enEpoca(clave, f) { return DOSIS[clave].mes[+f.slice(5, 7) - 1] > 0; }
   /* Riego deficitario: parte de las necesidades que se da en cada epoca, segun ensayos. [desde, hasta, parte], MM-DD incluidos; fuera de ellas, todo.
    * vina: CICYTEX, Manual practico de riego de vid para vinificacion, tabla 3 (Extremadura): antes y despues del envero. No da fecha: el cambio a 1 de agosto es el de su tabla 4.
    * almendro: IFAPA, recomendaciones de riego del almendro, estrategia RDC_1: 50 % en el llenado; critico de marzo a mediados de mayo y en septiembre y octubre.
@@ -186,8 +168,9 @@
   /* Copa. Olivo: Kr del CICYTEX; sin copa, la de 50 % (la fila de la FAO-56 es de 40 a 60 %). Vina: Kc por suelo cubierto de Pereira et al. (2023, https://doi.org/10.1007/s00271-023-00901-7,
    * tabla 3), interpolado entre los centros de sus tramos, y sin copa la fila de la FAO-56. El resto: ref = suelo cubierto al que se refiere el Kc de la tabla; h = altura (T12).
    * Citricos: T12 da Kc y T22 raices (extremo inferior) para 20, 50 y 70 % de copa, y se interpola. El resto: factor de la ec. 98 de FAO-56 relativo al de ref,
-   * con Kc minimo 0,15. La ec. 98 es para Kcb; usarla con el Kc unico es una simplificacion de esta app, sin validar en campo. */
-  var ARBOLES = { citricos: {}, almendro: { ref: 0.7, h: 5 }, olivo: {}, vina: {}, uva_mesa: { ref: 0.5, h: 2 }, frutal_hueso: { ref: 0.7, h: 3 },
+   * con Kc minimo 0,15. Algarrobo: Kr = 2 x suelo cubierto, maximo 1 (IFAPA, el mismo de arboles.js); la tabla no dice con que copa, el 50 % es un supuesto.
+   * La ec. 98 es para Kcb; usarla con el Kc unico es una simplificacion de esta app, sin validar en campo. */
+  var ARBOLES = { citricos: {}, algarrobo: {}, almendro: { ref: 0.7, h: 5 }, olivo: {}, vina: {}, uva_mesa: { ref: 0.5, h: 2 }, frutal_hueso: { ref: 0.7, h: 3 },
     frutal_pepita: { ref: 0.7, h: 4 }, aguacate: { ref: 0.7, h: 3 },
     // granado: ref de Intrigliolo et al. (2019). Higuera: ref deducida de Pereira et al. (2024), 0,60 con 20-30 % y 0,80 con 30-50 %. El resto, supuesta como en los demas frutales
     granado: { ref: 0.56, h: 3 }, higuera: { ref: 0.3, h: 2 }, caqui: { ref: 0.7, h: 4 }, pistacho: { ref: 0.7, h: 4 }, nogal: { ref: 0.7, h: 4.5 } };
@@ -210,6 +193,11 @@
   function kd(f, h) { return Math.min(1, 2 * f, Math.pow(f, 1 / (1 + h))); }
   function conCopa(clave, cultivo, copa) {
     var a = ARBOLES[clave];
+    if (clave === "algarrobo") {
+      var ka = copa > 0 ? Math.min(1, copa / 50) : 1, g = Object.assign({}, cultivo, { mes: cultivo.mes.map(function (k) { return k * ka; }) });
+      ["Kc_ini", "Kc_mid", "Kc_end"].forEach(function (k) { g[k] *= ka; });
+      return g;
+    }
     if (clave === "olivo") {
       var kr = krOlivo(copa), q = Object.assign({}, cultivo);
       ["Kc_ini", "Kc_mid", "Kc_end", "Kc_fuera_temporada"].forEach(function (k) { q[k] *= kr; });
@@ -268,6 +256,5 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { de: de, FAO_MES: FAO_MES, recortes: recortes, joven: joven, envero: envero, enveroOk: enveroOk, ENVERO: ENVERO, cubierto: cubierto, vinaManual: vinaManual, DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices,
-           DOSIS: DOSIS, MAX_DOSIS: MAX_DOSIS, MAX_LITROS: MAX_LITROS, dosisDe: dosisDe, dosisEn: dosisEn, enEpoca: enEpoca };
+  return { de: de, FAO_MES: FAO_MES, recortes: recortes, joven: joven, envero: envero, enveroOk: enveroOk, ENVERO: ENVERO, cubierto: cubierto, vinaManual: vinaManual, DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });

@@ -31,6 +31,26 @@ class Calculo(unittest.TestCase):
         self.assertEqual(o.returncode, 0, o.stderr)
         return json.loads(o.stdout)
 
+    def test_meses_de_siembra_y_cosecha(self):
+        def e(x):
+            return self.js(f"(E=>{x})(require('./epocas.js'))")
+        self.assertEqual(e("[E.provincia('7:1:0:0:1:2:3'),E.provincia(''),E.provincia('99:1'),E.provincia(null)]"), [7, 0, 0, 0])
+        # la alcachofa: en Espana de agosto a septiembre; en Baleares el dato no cuadra y se ensena el de Espana, diciendolo
+        esp = e("E.de('alcachofa','a',0)")
+        self.assertEqual(esp, {"m": 1 << 7 | 1 << 8, "de": "sin"})
+        self.assertEqual(e("E.de('alcachofa','a',7)"), {"m": esp["m"], "de": "dudoso"})
+        self.assertEqual(e("E.de('melon','a',7)"), {"m": 1 << 3 | 1 << 4, "de": "prov"})
+        self.assertEqual(e("E.de('aguacate','b',7).de"), "falta")
+        self.assertEqual(e("E.de('alcachofa','a',7,{a:4})"), {"m": 4, "de": "mio"})
+        self.assertEqual(e("[E.de('cesped','a',7),E.de('pistacho','b',7)]"), [None, None])
+        self.assertEqual(e("[E.tramos(1<<11|1|2),E.tramos(4095),E.tramos(8|32)]"), [[[11, 1]], [[0, 11]], [[3, 3], [5, 5]]])
+        # todos los cultivos de la lista son de la app, y solo faltan los que no estan en la fuente
+        self.assertEqual(sorted(e("Object.keys(S.PARTIDA).filter(c=>!E.de(c,'b',0))")), ["cesped", "pistacho"])
+        self.assertEqual(e("E.CULTIVOS.filter(c=>!S.PARTIDA[c])"), [])
+        g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{mes:%s})]}]})[0].sectores[0].mes||null"
+        self.assertEqual(self.js(g % "{a:4,b:9999}"), {"a": 4})
+        self.assertIsNone(self.js(g % "'x'"))
+
     def test_consulta_rapida(self):
         def co(hoy, regado="null", sector="s"):
             return self.js(f"(x=>[x.estado,x.n,x.falta,x.minutos||0,x.bruta])(S.consulta(d,R,p,{sector},{hoy},{regado}))")
@@ -92,7 +112,7 @@ class Calculo(unittest.TestCase):
         self.assertFalse(self.ar("ar('limonero',2,'cosecha',2)")["corto"])
 
     def test_arbol_suelto_sin_dosis(self):
-        self.assertEqual(self.ar("[ar('olivo',3,'no').estado,ar('algarrobo',5,'no').estado]"), ["no", "no"])
+        self.assertEqual(self.ar("[ar('algarrobo',5,'no').estado,ar('olivo',3,'no').estado]"), ["no", "no"])
         self.assertEqual(self.js("(d.puntos[0].lluvia_semana=[3,null,null,null,null,null,null],AR.dosis({k:'olivo',c:3,p:2,o:'cosecha'},S.climaDias(d,R,p),d.suelos.franco_arenoso,7).estado)"), "sin_lluvia")
         self.assertEqual(self.js("(d.puntos[0].lluvia_semana=[60,0,null,null,null,null,null],AR.dosis({k:'olivo',c:3,p:2,o:'cosecha'},S.climaDias(d,R,p),d.suelos.franco_arenoso,7).estado)"), "nada")
 
@@ -598,66 +618,16 @@ class Calculo(unittest.TestCase):
         self.assertEqual(g("{rdc:'calidad',epocas:[['05-01','07-20',130],['x','07-20',5]]}"), [["05-01", "07-20", 100]])
         self.assertEqual([g("{epocas:[['05-01','07-20',30]]}"), g("{rdc:'calidad',epocas:'x'}")], [0, 0])
 
-    # ---------------------------------------------------- algarrobo: agua de un anio, sin Kc
-    # semana del 5 al 11 de julio, con 0 mm de lluvia, en la region que se diga
-    ALG = """const D=(a)=>[...Array(7)].map((_,i)=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
-      const alg=(o,h,ini,ll,reg)=>{const e=JSON.parse(JSON.stringify(d));e.dias_semana=D(ini||'2027-07-05');e.puntos[0].lluvia_semana=[ll||0,0,null,null,null,null,null];
-        return S.plan(e,Object.assign({},R,{id:reg||'baleares'}),p,Object.assign(S.sectorNuevo('algarrobo'),{secano:false},o),h&&Object.assign({hoy:2,mm:[0,0,0,0,0,0,0],lluvia:{},anio:0},h))};"""
-
-    def alg(self, expr):
-        return self.js("(()=>{" + self.ALG + "return " + expr + "})()")
-
-    def test_algarrobo_dosis_del_anio(self):
-        r = self.alg("alg({})")
-        # 1.000 m3/ha x 165,6/538,8 / 31 x 7 = 69,4 m3/ha = 6,94 mm; x 64 m2 / 32 L/h = 13,9 h en 3 riegos
-        self.assertEqual((r["estado"], r["n"], r["minutos"]), ("riega", 3, 280))
-        self.assertAlmostEqual(r["bruta"], 6.94, 2)
-        self.assertAlmostEqual(self.alg("alg({},null,null,0,'otra').bruta") / r["bruta"], 1.5)
-        self.assertAlmostEqual(self.alg("alg({dosis:2000}).bruta") / r["bruta"], 2)
-        # todas las semanas suman la dosis del anio
-        self.assertAlmostEqual(self.alg("[...Array(53)].reduce((n,_,i)=>n+alg({},null,new Date(Date.UTC(2027,0,4+7*i)).toISOString().slice(0,10)).bruta,0)"), 100)
-
-    def test_algarrobo_cuando_no_se_riega(self):
-        m = lambda *x: self.alg("(r=>[r.estado,r.motivo,r.bruta])(alg(" + ",".join(x) + "))")
-        self.assertEqual(m("{}", "null", "'2027-08-02'"), ["nada", "epoca", 0])
-        self.assertEqual(m("{q:0}", "null", "'2027-08-02'"), ["nada", "epoca", 0])
-        self.assertEqual(m("{}", "null", "null", "7"), ["nada", "lluvia", 0])
-        self.assertEqual(self.alg("alg({},null,null,6).estado"), "riega")
-        self.assertEqual(m("{}", "{anio:100}"), ["nada", "anio", 0])
-        self.assertAlmostEqual(self.alg("alg({},{anio:97}).bruta"), 3)              # solo lo que queda del anio
-        self.assertEqual(self.alg("alg({},{mm:[6.94,0,0,0,0,0,0]}).estado"), "hecho")
-        self.assertAlmostEqual(self.alg("alg({},{mm:[3,0,0,0,0,0,0]}).falta"), 3.94, 2)
-        self.assertEqual(self.alg("alg({q:0}).estado"), "sin_caudal")
-
-    def test_algarrobo_en_consulta_rapida(self):
-        # sin caudal: litros por m2 de aqui al domingo; si ya ha llovido bastante, nada
-        q = lambda ll: self.alg("(e=>{e.dias_semana=D('2027-07-05');e.puntos[0].lluvia_semana=[%s,0,null,null,null,null,null];const r=S.consulta(e,R,p,Object.assign(S.sectorNuevo('algarrobo'),{secano:false,q:0}),2,{mm:2});return [r.estado,r.motivo,r.falta||0]})(JSON.parse(JSON.stringify(d)))" % ll)
-        r = q(0)
-        self.assertEqual(r[0], "sin_caudal")
-        self.assertAlmostEqual(r[2], (1500 if self.js("R.id") != "baleares" else 1000) / 10 * 165.6 / 538.8 / 31 * 7 - 2)
-        self.assertEqual(q(20), ["nada", "lluvia", 0])
-
-    def test_algarrobo_joven(self):
-        # 80 L por arbol en julio: 7/31 = 18 L a la semana; con 32 L/h, 34 min en 3 riegos. Son 0,28 mm y aun asi se riega
-        r = self.alg("alg({joven:true},null,null,20)")
-        self.assertAlmostEqual(r["litros"], 80 / 31 * 7)
-        self.assertEqual((r["estado"], r["minutos"]), ("riega", 11))
-        self.assertEqual(self.alg("[alg({joven:true},null,'2027-09-06').estado,alg({joven:true},null,'2027-10-04').motivo]"), ["riega", "epoca"])
-        self.assertFalse(self.alg("alg({joven:true,sistema:'aspersion'}).dosis.joven"))      # sin goteo no se sabe el marco
-
-    def test_algarrobo_se_guarda(self):
-        g = lambda c, o: self.js(f"(s=>[s.dosis,s.litros,s.joven].map(x=>x||0))(S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('{c}'),{o})]}}]}})[0].sectores[0])")
-        self.assertEqual(g("algarrobo", "{dosis:1200,litros:400,joven:true}"), [1200, 400, True])
-        self.assertEqual(g("algarrobo", "{dosis:99999,litros:-1,joven:'x'}"), [6000, 0, 0])
-        self.assertEqual(g("olivo", "{dosis:1200,joven:true}"), [0, 0, 0])
-
-    def test_algarrobo_suelto(self):
-        # copa de 5 m y ET0 de 6 mm: 0,5 x 6 x 19,63 = 58,9 L al dia en julio; fuera de abril a julio, nada
-        x = "(f=>{const c=S.climaDias(d,R,p);c.diasPasada=f;c.diasSemana=f;c.lluviaPasada=[0,0,0,0,0,0,0];c.lluviaSemana=[0,0,0,0,0,0,0];const r=AR.dosis({k:'algarrobo',c:5,p:3,o:'cosecha'},c,d.suelos.franco_arenoso,1);return [r.estado,r.dia||0]})(Array(7).fill('%s'))"
-        r = self.js(x % "2027-07-10")
-        self.assertEqual(r[0], "riega")
-        self.assertAlmostEqual(r[1], 58.905, 2)
-        self.assertEqual(self.js(x % "2027-08-10"), ["nada", 0])
+    def test_algarrobo_con_et0_y_kc(self):
+        k = lambda c: self.js(f"C.kcSerie(C.conCopa('algarrobo',C.de('algarrobo'),{c}),['2027-03-15','2027-04-15','2027-05-15','2027-06-15','2027-07-15','2027-08-15']).map(x=>Math.round(x*1e4)/1e4)")
+        self.assertEqual(k(0), [0, .245, .315, .35, .385, 0])
+        self.assertEqual([k(50), k(70)], [k(0)] * 2)
+        self.assertEqual(k(20), [0, .098, .126, .14, .154, 0])          # Kr = 2 x suelo cubierto
+        # la ET0 manda: con el doble, el doble de consumo
+        e = lambda ini, n: self.js("(e=>{e.dias_semana=e.dias_semana.map((_,i)=>new Date(Date.parse('%s')+i*864e5).toISOString().slice(0,10));e.puntos[0].semana_hoy=e.puntos[0].semana_hoy.map(()=>%s);const r=S.plan(e,R,p,Object.assign(S.sectorNuevo('algarrobo'),{secano:false}));return [r.estado,r.etc,!!r.fuera]})(JSON.parse(JSON.stringify(d)))" % (ini, n))
+        self.assertAlmostEqual(e("2027-07-05", 5)[1], .385 * 35)
+        self.assertAlmostEqual(e("2027-07-05", 10)[1], .385 * 70)
+        self.assertEqual(e("2027-08-09", 5), ["nada", 0, True])
 
     def test_secano(self):
         plan = lambda x: self.js(f"(r=>[r.estado,r.minutos||0])(S.plan(d,R,p,{x}))")

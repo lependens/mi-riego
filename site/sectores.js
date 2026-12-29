@@ -290,8 +290,6 @@
     var cu = cultivoDe(s, datos.dias_semana[0]);
     if (!cu) return out;
     if (s.secano) { out.estado = "secano"; return out; }
-    var porDosis = Cultivos.dosisDe(s, region.id);
-    if (porDosis) return planDosis(out, datos, p, s, hecho, porDosis);
     if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && porCalendario(s)) { out.estado = "sin_fecha"; return out; }
     if (terminado(s, cu, datos.dias_semana[0])) { out.terminado = true; out.estado = "sin_cultivo"; return out; }
     if (preguntar(s, cu, datos.dias_semana[0])) { out.estado = "acabado"; return out; }
@@ -322,31 +320,12 @@
     out.diario.forEach(function (x, i) { x.riego = hecho && hecho.mm ? hecho.mm[i] * ef : 0; puesto += x.riego; x.queda += puesto; });
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
     out.lluvia = r.etcSemana - r.neta;                       // la parte de la lluvia que el cultivo aprovecha esta semana
-    if (r.bruta < MM_MINIMO) { out.estado = "nada"; return out; }
-    return tiempos(out, s, inst, hecho, topeSuelo(s, raws ? Math.min.apply(null, raws) : Balance.raw(cu, suelo)), MM_MINIMO);
-  }
-  /* Cultivos sin Kc (Cultivos.DOSIS): el agua de un anio repartida por meses, en mm ya aplicados. No hay cuenta del suelo.
-   * hecho.anio: mm apuntados este anio antes de esta semana. motivo, si no se riega: epoca | lluvia | anio (ya se ha dado toda).
-   * Dos reglas nuestras, sin ensayo detras: si esta semana ha llovido tanto como tocaba, no se riega, y al llegar a la dosis del anio se para */
-  function planDosis(out, datos, p, s, hecho, d) {
-    var inst = instalacion(s), arbol = num(s.a) * num(s.b), mm = d.joven ? function (v) { return arbol ? v / arbol : 0; } : function (v) { return v / 10; };
-    var mia = hecho && hecho.lluvia, pasados = pasadosDe(datos, p, mia), queda = Math.max(0, mm(d.anual) - (hecho && hecho.anio || 0)), toca = mm(Cultivos.dosisEn(d, datos.dias_semana));
-    out.dosis = Object.assign({ mm: mm(d.anual), dado: hecho && hecho.anio || 0, semana: toca }, d);
-    out.bruta = Math.min(toca, queda);
-    var llovido = lluviaDe(datos.dias_semana, p.lluvia_semana, mia).reduce(function (t, v, i) { return t + (pasados[i] && v > 0 ? v : 0); }, 0);
-    if (d.joven && !arbol) { out.estado = "sin_caudal"; return out; }
-    // Al arbol joven la lluvia de toda la parcela no le llega al hoyo: no se descuenta y la app lo avisa
-    out.motivo = !toca ? "epoca" : out.bruta < toca * 0.1 ? "anio" : !d.joven && llovido >= toca ? "lluvia" : "";
-    if (out.motivo) { out.bruta = 0; out.estado = "nada"; return out; }
-    return tiempos(out, s, inst, hecho, 0, out.bruta * 0.1);
-  }
-  // De los mm brutos de la semana (out.bruta) a los minutos de cada riego, contando lo ya regado. cabe: minutos que caben en las raices, o 0; minimo: mm por debajo de los que ya esta hecho
-  function tiempos(out, s, inst, hecho, cabe, minimo) {
+    if (r.bruta < MM_MINIMO) { out.estado = "nada"; out.fuera = !kn.some(function (k) { return k > 0; }); return out; }
     if (!inst.m2 || !inst.lh || !out.n) { out.estado = "sin_caudal"; return out; }
-    var falta = out.bruta, regado = hecho && hecho.hoy >= 0 ? hecho.mm.reduce(function (t, v) { return t + v; }, 0) : 0;
+    var falta = r.bruta, regado = hecho && hecho.hoy >= 0 ? hecho.mm.reduce(function (t, v) { return t + v; }, 0) : 0;
     if (regado > 0) {                                        // con algo apuntado: lo que falta, en los dias que quedan
-      out.regado = regado; falta = Math.max(0, out.bruta - regado); out.falta = falta;
-      if (falta < minimo) { out.estado = "hecho"; return out; }
+      out.regado = regado; falta = Math.max(0, r.bruta - regado); out.falta = falta;
+      if (falta < MM_MINIMO) { out.estado = "hecho"; return out; }
       var quedan = s.dias.filter(function (on, j) { return on && j >= hecho.hoy && !hecho.mm[j]; }).length;
       out.sinDias = !quedan; out.n = quedan || 1;
     }
@@ -354,9 +333,9 @@
     out.minutosSemana = out.litros / inst.lh * 60;
     out.minutos = redondear(out.minutosSemana / out.n);
     // Si no cabe en las raices, primero mas dias (masDias); solo con los siete puestos se parte cada dia. El maximo del usuario parte siempre
-    var suyo = TOPES.indexOf(s.max) >= 0 ? s.max * 60 : 0, puestos = s.dias.filter(Boolean).length;
+    var suyo = TOPES.indexOf(s.max) >= 0 ? s.max * 60 : 0, cabe = topeSuelo(s, raws ? Math.min.apply(null, raws) : Balance.raw(cu, suelo)), puestos = s.dias.filter(Boolean).length;
     out.cabe = cabe;
-    if (cabe && out.minutos > cabe && puestos < 7) out.masDias = Math.min(7, Math.max(puestos + 1, Math.ceil(out.bruta * inst.m2 / inst.lh * 60 / cabe)));
+    if (cabe && out.minutos > cabe && puestos < 7) out.masDias = Math.min(7, Math.max(puestos + 1, Math.ceil(r.bruta * inst.m2 / inst.lh * 60 / cabe)));
     out.tope = cabe && puestos === 7 ? Math.min(suyo || cabe, cabe) : suyo;
     out.tanda = tandas(out.minutos, out.tope);
     if (out.tanda.n > 1) out.minutos = out.tanda.n * out.tanda.min;   // asi las tandas suman justo lo que se ensena y se apunta
@@ -637,11 +616,8 @@
           var kc = !propia(Cultivos.ANUALES, s.cultivo) && kcPropio(s.kc); if (kc) o.kc = kc;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
           if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; var ep = Cultivos.epocas(s.epocas); if (ep.length) o.epocas = ep; if (s.cultivo === "vina" && Cultivos.enveroOk(s.envero)) o.envero = s.envero; }
-          if (propia(Cultivos.DOSIS, s.cultivo)) {           // agua del anio que pone el usuario; sin ella, la de partida
-            if (num(s.dosis)) o.dosis = Math.min(num(s.dosis), Cultivos.MAX_DOSIS);
-            if (num(s.litros)) o.litros = Math.min(num(s.litros), Cultivos.MAX_LITROS);
-            if (s.joven === true) o.joven = true;
-          }
+          // meses de siembra (a) y cosecha (b) que ha puesto el usuario, en bits: enero es el 0
+          ["a", "b"].forEach(function (k) { var v = s.mes && s.mes[k]; if (v > 0 && v < 4096 && v % 1 === 0) { o.mes = o.mes || {}; o.mes[k] = v; } });
           if (s.secano === true) o.secano = true;
           if (s.varios === true) o.varios = true;          // el cultivo y la instalacion se quedan guardados, por si vuelve
           var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);

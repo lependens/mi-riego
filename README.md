@@ -43,7 +43,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Horas seguidas de goteo que caben en las raíces: método del IFAPA para aguacate ([Martínez-Ferri y otros, 2021](https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/32ee03ab-2ea6-489b-926f-0bb126945700/download)). En los demás cultivos usamos las raíces de la FAO-56: es una decisión nuestra, y en árboles de raíz profunda puede dar demasiadas horas.
 - Previsión del tiempo del resumen: viene de Open-Meteo y no hemos medido cuánto acierta. Los umbrales de los avisos (2 °C, 15 km/h, 5 mm) son orientativos.
 - Ajuste por la copa del árbol, los 25 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
-- Algarrobo: no hemos encontrado ningún Kc publicado. La app reparte de abril a julio el agua de un año que dan los ensayos (1.500 m³/ha; 1.000 en Baleares; fuentes en `cultivos.js`), y se puede cambiar. El reparto por meses, saltarse la semana si llueve tanto como tocaba y parar al llegar al total son decisiones nuestras. Los tres primeros años usa los litros por árbol de una guía portuguesa. Níspero: no está, por no haber podido leer sus valores.
+- Algarrobo: Kc estimado, no medido. Parte de los valores de la [Dirección de Agricultura del Algarve](https://www.drapalgarve.gov.pt/images/destaques/Livro_WEB_Rega_Culturas.pdf) (Rosa, 2019), con su ahorro por goteo, y solo de abril a julio. El ajuste por copa es un supuesto nuestro. Níspero: no está, por no haber podido leer sus valores.
 - Higuera: valores leídos en un estudio que cita el original, no en el original.
 - Riego deficitario: recortes de ensayos de Extremadura, Andalucía y Cataluña, que pueden no valer igual en otras zonas. El envero parte del 1 de agosto, o de la fecha publicada si hay una a menos de 100 km, y se puede cambiar.
 - Tipo de suelo: solo hay dos (franco arenoso y franco arcillo-limoso, de la FAO-56). La guía usa la [prueba del anillo de la FAO](https://www.fao.org/fileadmin/user_upload/GSP/GSDP/Field_exercises/New_Format_ES/P01a-Texture-Ring-ES.pdf); juntar en dos sus resultados es una decisión nuestra. En suelos muy arenosos o con muchas piedras, la app cuenta más agua guardada de la que hay.
@@ -72,6 +72,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `arboles.js` | Árboles sueltos: litros, manguera y ruta |
 | `cuaderno.js` | Riegos, abonados, cosechas, tareas y notas |
 | `informe.js` | Informe de campaña y lo recomendado cada semana |
+| `epocas.js` | Meses habituales de siembra y cosecha por provincia (Ministerio de Agricultura) |
 | `fotos.js` | Fotos de las tareas: se reducen y se guardan en el navegador |
 | `tiempo.js` | Previsión del tiempo y avisos del resumen |
 | `app.js`, `textos.js`, `app.css` | Pantallas y textos |
