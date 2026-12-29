@@ -1142,6 +1142,16 @@ class Pagina(unittest.TestCase):
         claves = set(re.findall(r"\b(\w+):", self.tx))
         self.assertEqual({k for k in re.findall(r'\bt\("(\w+)"[,)]', self.ui) if k not in claves}, set())
 
+    @unittest.skipUnless(NODE, "sin node")
+    def test_celdas_de_la_parcela(self):      # cada celda tiene su nombre en los dos idiomas, y su dibujo
+        celdas = set(re.findall(r'\.push\(celda\("(\w+)"', self.ui))
+        self.assertEqual(celdas, {"cultivo", "inst", "kc", "recorte", "suelo", "epoca", "lluvia", "agua", "arboles", "otro"})
+        dibujos = self.ui.split("var DIBUJO = {")[1].split("};")[0]
+        self.assertEqual(set(re.findall(r'(\w+): "M', dibujos)), celdas)
+        codigo = "const T=require('./textos.js');console.log(JSON.stringify([Object.keys(T.es),Object.keys(T.ca)]))"
+        for claves in json.loads(subprocess.run([NODE, "-e", codigo], cwd=SITE, capture_output=True, text=True, check=True).stdout):
+            self.assertLessEqual({"ce_" + k for k in celdas}, set(claves))
+
     def test_se_ensenan_todos_los_errores(self):      # tambien los de una magnitud que la app no conoce
         self.assertIn('errores(reg, "lluvia")].concat(otrosErrores(reg))', self.ui)
 
