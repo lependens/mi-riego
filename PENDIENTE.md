@@ -84,6 +84,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 
 ## Página informativa
 - [x] `info.html`: cómo funciona, fuentes, error por zonas y qué falta (28-12). Enlazada desde «Más».
+- [x] Todas las funciones publicadas, por grupos, con índice de secciones y capturas nuevas (29-12).
+- [ ] Al publicar una función, añadirla en «Todo lo que hace», y quitar las marcas «Nuevo» cuando dejen de serlo.
 - [ ] Al cambiar una pantalla de la app, rehacer sus capturas de `site/web/`.
 - [ ] Al cerrar un estudio de Capitulo-2 o añadir una región, revisar la tabla de zonas: las cifras de las regiones servidas se leen solas; las demás filas, no.
 - [ ] Error semanal isla por isla en Baleares: necesita un estudio de Capitulo-2.
