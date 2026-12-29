@@ -40,6 +40,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Colores en el dibujo: toca hoy, al día, completar o sin datos, siempre también con texto (28-12, PR #9).
 - [x] Zonas propuestas con el cultivo declarado en SIGPAC, a petición y para revisar (28-12, PR #14).
 - [x] En «Dividir en zonas»: unir zonas vecinas o regarlas aparte, mover el mapa con los dedos y marcar recintos con puntos que no toquen el linde (28-12).
+- [x] Zonas numeradas en «Tu parcela» y en «Ver en el mapa», con leyenda en el mapa y los mismos números en la lista (29-12).
 - [ ] Riego a manta: al cambiar el dibujo de una zona, la superficie del sector no se corrige sola; hay que cambiarla en su instalación.
 - [x] Agrupar parcelas en una finca y hoja de la semana para quien riega, para enviar o imprimir (28-12, PR #15).
 - [x] «He regado» desde el inicio con un toque, repitiendo el último riego y con opción de deshacer (28-12, PR #10).
