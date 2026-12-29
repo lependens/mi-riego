@@ -96,6 +96,7 @@
   }
   // Color y texto de un sector hoy
   function situacion(p, s) {
+    if (s.varios) { var y = arbolesHoy(p); return hayArboles(p) ? { k: y.toca ? "toca" : y.sin ? "sin" : "dia", txt: y.txt } : { k: "falta", txt: t("va_pon") }; }
     var r = planDe(p, s), h = sinDatos(p) ? null : hechoDe(p, s), x = S.situacion(r, s, h);
     x.txt = x.k === "toca" ? t("hoy") : x.prox !== undefined ? (x.prox === h.hoy + 1 ? t("manana") : t("proximo", { d: t("dias")[x.prox] })) :
       r.estado === "riega" ? t("ya") : x.k === "falta" && r.estado !== "sin_fecha" && r.estado !== "acabado" ? t("sin_caudal") : titular(r);
@@ -200,6 +201,7 @@
     var c = contornoDe(p); if (!c) return "";
     var f = S.encaja(c, an - 8, al - 8), con = sel !== undefined;
     function pol(z, k) { return '<path class="' + k + '" d="' + Z.anillos(z).map(function (a) { return "M" + f(a).map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ") + "Z"; }).join("") + '"/>'; }
+    var ar = con ? arbolesDibujo(p, f, an, al) : { g: "", pisa: function () { return false; } };
     var nombres = "", marco = "";                            // encima de todas las zonas: si no, la vecina los tapa
     // con un solo sector y sin dividir, la parcela entera es suya; con varios sin dividir, no se sabe donde esta cada uno
     var zs = zonasDe(p).length ? zonasDe(p) : [{ c: c, s: p.sectores.length === 1 ? p.sectores[0].id : null }];
@@ -212,16 +214,30 @@
         if (i >= 0) nombres += '<a href="#/p/' + p.id + "/" + i + '" tabindex="-1" aria-hidden="true"><circle class="e-' + x0.k + '" cx="' + m[0].toFixed(1) + '" cy="' + m[1].toFixed(1) + '" r="11"/><text x="' + m[0].toFixed(1) + '" y="' + (m[1] + 5).toFixed(1) + '" class="n">' + (i + 1) + "</text></a>";
       } else {
         var ancho = Math.max(n.length * 8, e.length * 7.5) + 6, x = f(z.c).map(function (q) { return q[0]; });
-        if (Math.max.apply(null, x) - Math.min.apply(null, x) > ancho) nombres += '<text class="' + (e ? "t-" + x0.k : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + (e ? -2 : 5)).toFixed(1) + '">' + n + (e ? '<tspan x="' + m[0].toFixed(1) + '" dy="16">' + e + "</tspan>" : "") + "</text>";
+        // si el nombre taparia un arbol, no se pone: esta en la lista de debajo
+        if (Math.max.apply(null, x) - Math.min.apply(null, x) > ancho && !ar.pisa(m, ancho)) nombres += '<text class="' + (e ? "t-" + x0.k : "") + '" x="' + m[0].toFixed(1) + '" y="' + (m[1] + (e ? -2 : 5)).toFixed(1) + '">' + n + (e ? '<tspan x="' + m[0].toFixed(1) + '" dy="16">' + e + "</tspan>" : "") + "</text>";
       }
       return i < 0 ? g : '<a href="#/p/' + p.id + "/" + i + '" aria-label="' + n + ". " + x0.txt + '">' + g + "</a>";
     });
-    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + l.join("") + pol({ c: c }, "borde") + marco + nombres + "</svg>";
+    return '<svg class="silueta' + (con ? " grande-z" : "") + '"' + (con ? "" : ' aria-hidden="true" width="' + an + '" height="' + al + '"') + ' viewBox="-4 -4 ' + an + " " + al + '">' + l.join("") + pol({ c: c }, "borde") + marco + ar.g + nombres + "</svg>";
   }
+  // Los arboles sueltos encima del dibujo, mas pequenos si estan muy juntos. pisa(m, ancho): si un texto centrado en m tapa alguno
+  function arbolesDibujo(p, f, an, al) {
+    var l = !hayArboles(p) ? [] : arbolesDe(p).l.map(function (a) { return { a: a, q: f([[a.lat, a.lon]])[0] }; }).filter(function (x) { return x.q[0] > 0 && x.q[0] < an - 8 && x.q[1] > 0 && x.q[1] < al - 8; });
+    var cerca = l.reduce(function (n, x, i) { return l.slice(i + 1).reduce(function (k, y) { return Math.min(k, Math.sqrt(Math.pow(x.q[0] - y.q[0], 2) + Math.pow(x.q[1] - y.q[1], 2))); }, n); }, 99), r = Math.max(6, Math.min(10, cerca / 2)), d = r * 1.5;
+    return {
+      g: l.map(function (x) {
+        return '<a href="#/p/' + p.id + "/arboles/" + x.a.n + '" tabindex="-1" aria-hidden="true"><circle class="arbol-d" cx="' + x.q[0].toFixed(1) + '" cy="' + x.q[1].toFixed(1) + '" r="' + r.toFixed(1) + '"/>' + frutoSVG(x.a.k, d.toFixed(1), 'x="' + (x.q[0] - d / 2).toFixed(1) + '" y="' + (x.q[1] - d / 2).toFixed(1) + '"') + "</a>";
+      }).join(""),
+      pisa: function (m, ancho) { return l.some(function (x) { return Math.abs(x.q[0] - m[0]) < ancho / 2 + r && x.q[1] > m[1] - 16 - r && x.q[1] < m[1] + 18 + r; }); }
+    };
+  }
+  // Que arboles hay, por tipo: [[tipo, cuantos]...], en el orden de los tipos
+  function cuentaArboles(p) { return Object.keys(AR.TIPOS).map(function (k) { return [k, arbolesDe(p).l.filter(function (a) { return a.k === k; }).length]; }).filter(function (x) { return x[1]; }); }
   function indiceDe(p, id) { return id ? p.sectores.map(function (s) { return s.id; }).indexOf(id) : -1; }
   function nombreSector(p, i) {
-    var c = p.sectores[i].cultivo, igual = p.sectores.filter(function (z) { return z.cultivo === c; }).length > 1;
-    return T[lang].cultivos[c] + (igual ? " " + (i + 1) : "");
+    var c = p.sectores[i].cultivo, v = !!p.sectores[i].varios, igual = p.sectores.filter(function (z) { return !!z.varios === v && (v || z.cultivo === c); }).length > 1;
+    return (v ? t("varios") : T[lang].cultivos[c]) + (igual ? " " + (i + 1) : "");
   }
   // Sectores que no estan en el dibujo: se ofrece unirlos con el que parece el mismo. Nunca se tocan solos
   function sobrantesHTML(p) {
@@ -236,11 +252,25 @@
   // Los mismos colores y numeros, con todo escrito: una fila por sector y, si lo hay, lo que esta sin cultivo
   function listaEstados(p, sel) {
     return '<ul class="estados">' + p.sectores.map(function (s, i) {
-      var x = situacion(p, s), m = m2Sector(p, s.id);
+      var x = situacion(p, s), m = zonasDe(p).length || copaEn(p, s.id) ? m2Neto(p, s.id) : 0;
       return '<li><a href="#/p/' + p.id + "/" + i + '"' + (i === sel ? ' aria-current="true"' : "") + '><i class="e-' + x.k + '">' + (i + 1) + "</i><span><strong>" + nombreSector(p, i) + "</strong>" + (m ? " · " + m2(m) : "") + "<br>" + x.txt + "</span></a></li>";
-    }).join("") + (m2Libre(p) ? '<li class="libre"><i></i><span>' + t("z_libre") + " · " + m2(m2Libre(p)) + "</span></li>" : "") + "</ul>";
+    }).join("") + (m2Libre(p) ? '<li class="libre"><i></i><span>' + t("z_libre") + " · " + m2(m2Libre(p)) + "</span></li>" : "") +
+      (hayArboles(p) && !hayVarios(p) ? '<li><a href="#/p/' + p.id + '/arboles"><i class="fruto-l">' + frutoSVG(cuentaArboles(p)[0][0], 20) + "</i><span><strong>" + t("ar_t") + "</strong> · " + arbolesDe(p).l.length + "<br>" + (arbolesHoy(p).toca || arbolesHoy(p).nada ? arbolesHoy(p).txt : cuentaArboles(p).map(function (x) { return T[lang].ar_k[x[0]] + " (" + x[1] + ")"; }).join(", ")) + "</span></a></li>" : "") + "</ul>";
   }
   function m2(v) { return v >= 1e4 ? fmt(v / 1e4, 2) + "\u00a0ha" : fmt(v >= 1000 ? Math.round(v / 10) * 10 : Math.round(v), 0) + "\u00a0m²"; }
+  function hayVarios(p) { return p.sectores.some(function (s) { return s.varios; }); }
+  /* Superficie del sector sin la copa de los arboles sueltos que caen dentro: esos se riegan aparte. En «Varios» no se resta: es la superficie de los arboles.
+   * 0 si no se sabe donde esta el sector */
+  function zonasDeSector(p, id) {
+    var l = zonasDe(p); if (l.length) return l.filter(function (z) { return z.s === id; });
+    return p.sectores.length === 1 && contornoDe(p) ? [{ c: contornoDe(p) }] : [];
+  }
+  function copaEn(p, id) { return (p.sectores[indiceDe(p, id)] || {}).varios ? 0 : Z.descuento(arbolesDe(p).l, zonasDeSector(p, id)); }
+  function m2Neto(p, id) { return zonasDeSector(p, id).reduce(function (n, z) { return n + Z.m2(z); }, 0) - copaEn(p, id); }
+  function restaHTML(p) {
+    var n = p.sectores.reduce(function (n, s) { return n + copaEn(p, s.id); }, 0);
+    return n >= .5 ? '<p class="suave peq">' + t("ar_resta", { x: m2(n) }) + "</p>" : "";
+  }
   function m2Sector(p, id) { return zonasDe(p).reduce(function (n, z) { return n + (z.s === id ? Z.m2(z) : 0); }, 0); }
   function superficie(p) {
     var ha = p.sigpac ? p.sigpac.ha : 0;
@@ -255,7 +285,7 @@
       app.innerHTML = h.join(""); return;
     }
     var l = [], de = {};
-    parcelas.forEach(function (p) { p.sectores.forEach(function (s, i) { var x = { id: p.id + "/" + i, p: p, i: i, s: s, r: planDe(p, s), hecho: sinDatos(p) ? null : hechoDe(p, s) }; l.push(x); de[x.id] = x; }); });
+    parcelas.forEach(function (p) { p.sectores.forEach(function (s, i) { if (s.varios) return; var x = { id: p.id + "/" + i, p: p, i: i, s: s, r: planDe(p, s), hecho: sinDatos(p) ? null : hechoDe(p, s) }; l.push(x); de[x.id] = x; }); });
     var o = S.inicio(l), sola = l.length === 1, motivos = l.map(function (x) { return x.r.estado; }).filter(function (e, i, m) { return m.indexOf(e) === i; });
     h = [l.length ? heroeHTML(o, de, sola, motivos) : cabHoy("gris") + "<h1>" + t("ar_t") + "</h1></div>"];
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
@@ -314,6 +344,8 @@
   // Una parcela en una fila: su dibujo y, por sector, que toca y cuando
   function filaHTML(p) {
     return '<a class="fila-p" href="#/p/' + p.id + '">' + dibujo(p, 52, 52) + '<span class="cuerpo"><strong class="nom">' + esc(p.nombre) + "</strong>" + p.sectores.map(function (s, i) {
+      // con arboles puestos, «Varios» ya sale en su linea
+      if (s.varios) return hayArboles(p) ? "" : '<span class="z"><span>' + nombreSector(p, i) + '</span><b class="c-falta">' + t("va_pon") + "</b></span>";
       var r = planDe(p, s), x = situacion(p, s), h = sinDatos(p) ? null : hechoDe(p, s), hrs = r.estado === "riega" ? ", " + horas(r.minutos) : "";
       var txt = S.imposible(r) ? t("sin_caudal") : r.sinDias ? t("i_sin_dias") : x.k === "toca" ? t("llu_hoy") + hrs : h && h.mm[h.hoy] > 0 ? t("i_regado_hoy") :
         x.prox !== undefined ? mayus(x.prox === h.hoy + 1 ? t("i_manana") : t("dias")[x.prox]) + hrs : r.estado === "nada" ? t("i_corto_nada") : x.k === "falta" ? t("i_dato") : r.estado === "espera" ? t("i_esperando") : x.k === "sin" && r.estado !== "fuera" && r.estado !== "cargando" ? t("e_sin") : x.txt;
@@ -416,6 +448,7 @@
     h.push(con ? x.arriba : "");
     h.push("<section><h2>" + t("re_riego") + '</h2><ul class="estados">' + s.parcelas.map(function (p) {
       return p.sectores.map(function (q, i) {
+        if (q.varios && hayArboles(p)) return "";
         var e = situacion(p, q), z = planDe(p, q);
         return '<li><a href="#/p/' + p.id + "/" + i + '"><i class="e-' + e.k + '"></i><span><strong>' + (s.parcelas.length > 1 ? esc(p.nombre) + " · " : "") + nombreSector(p, i) + "</strong><br>" + e.txt + (z.estado === "riega" ? ". " + titular(z) : "") + "</span></a></li>";
       }).join("") + (hayArboles(p) ? '<li><a href="#/p/' + p.id + '/arboles"><i class="e-' + (arbolesHoy(p).toca ? "toca" : "dia") + '"></i><span><strong>' + (s.parcelas.length > 1 ? esc(p.nombre) + " · " : "") + t("ar_t") + "</strong><br>" + arbolesHoy(p).txt + "</span></a></li>" : "");
@@ -731,6 +764,7 @@
     parcelas.forEach(function (p) {
       if (finca && p.finca !== finca) return;
       p.sectores.forEach(function (s, i) {
+        if (s.varios) return;
         var id = p.id + "/" + i, no = sinDatos(p), r = planDe(p, s), h = no ? null : hechoDe(p, s);
         if (h) { hoy = h.hoy; d = datos[regionDe(p).id]; }
         nom[id] = p.nombre + " · " + nombreSector(p, i); res[id] = titular(r); pl[id] = r; l.push({ id: id, r: r, s: s, hecho: h });
@@ -767,7 +801,7 @@
   function m2Regados(p, id) {
     var s = p.sectores[indiceDe(p, id)]; if (!s) return 0;
     if (s.sistema === "superficie") return S.instalacion(s).m2;
-    return zonasDe(p).length ? m2Sector(p, id) : p.sectores.length > 1 || !p.sigpac ? 0 : contornoDe(p) ? S.area(contornoDe(p)) : p.sigpac.ha * 1e4;
+    return zonasDe(p).length || contornoDe(p) ? m2Neto(p, id) : p.sectores.length > 1 || !p.sigpac ? 0 : p.sigpac.ha * 1e4;
   }
   function m3(v) { return fmt(v, v < 10 ? 1 : 0) + "\u00a0m³"; }
   function aguaHTML(p) {
@@ -889,21 +923,22 @@
         return '<button type="button" data-a="ver" data-i="' + j + '" data-k="s' + j + '" aria-pressed="' + (j === i) + '">' + nombreSector(p, j) + "</button>";
       }).join("") + "</div>");
     }
-    var mia = m2Sector(p, s.id), sup = mia ? m2(mia) : superficie(p);
-    h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + T[lang].cultivos[s.cultivo]) + (ok ? "<br>" + rango(d) : "") + (sup ? "<br>" + sup : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + titular(x) + "</p>" + (tandasTxt(x.minutos, x) ? "<p><strong>" + t("cada_tandas", { x: tandasTxt(x.minutos, x) }) + "</strong></p>" : "") + "<p>" + cantidad(x, s) + "</p></div>");
+    var mia = zonasDe(p).length ? m2Neto(p, s.id) : 0, arb = s.varios && arbolesHoy(p), sup = mia ? m2(mia) : superficie(p);
+    h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + nombreSector(p, i)) + (ok ? "<br>" + rango(d) : "") + (sup ? "<br>" + sup : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + (arb ? situacion(p, s).txt : titular(x)) + "</p>" + (tandasTxt(x.minutos, x) ? "<p><strong>" + t("cada_tandas", { x: tandasTxt(x.minutos, x) }) + "</strong></p>" : "") + "<p>" + (arb ? hayArboles(p) ? arb.det : t("va_det") : cantidad(x, s)) + "</p></div>");
     h.push(avisosIndice(false));
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (x.masDias && !S.imposible(x)) h.push('<button type="button" class="boton" data-a="masdias" data-n="' + x.masDias + '" data-k="masdias">' + t(x.masDias === 7 ? "ta_diario" : "ta_dias", { n: x.masDias }) + "</button>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
     if (x.estado === "acabado") h.push('<div class="dos"><button type="button" class="op" data-a="sigue">' + t("si_sigue") + '</button><button type="button" class="op" data-a="recogido">' + t("no_sigue") + "</button></div>");
     else if (x.terminado) h.push('<button type="button" class="boton lleno" data-a="resembrar">' + t("resembrar") + '</button><button type="button" class="boton" data-a="sigue">' + t("vuelve") + "</button>");
-    if (!s.secano && !S.instalacion(s).lh) h.push('<a class="boton lleno" href="#/p/' + p.id + "/sector/" + i + '">' + t("decir") + "</a>");
+    if (arb) h.push('<a class="boton lleno" href="#/p/' + p.id + '/arboles">' + t(hayArboles(p) ? "ar_abrir" : "ar_poner") + "</a>");
+    else if (!s.secano && !S.instalacion(s).lh) h.push('<a class="boton lleno" href="#/p/' + p.id + "/sector/" + i + '">' + t("decir") + "</a>");
     else if (ok && !s.secano && !x.terminado) h.push('<a class="boton lleno" href="#/p/' + p.id + "/regado/" + i + '">' + t("he_regado") + "</a>");
-    h.push(lineaHTML(s));
+    if (!arb) h.push(lineaHTML(s));
     h.push('<section class="plano-p"><h2>' + t("tu_parcela") + "</h2>" + (contornoDe(p) ?
-      dibujo(p, 340, 210, i) + (p.sectores.length > 1 ? listaEstados(p, i) : "") + '<p class="suave peq">' + [superficie(p), t(zonasDe(p).length ? "z_toca" : "z_invita")].filter(Boolean).join(". ") + '</p><div class="dos"><a class="op" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + '</a><a class="op" href="#/p/' + p.id + '/mapa">' + t("ver_mapa") + "</a></div>" + sobrantesHTML(p) :
-      '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>" + (p.sectores.length > 1 ? listaEstados(p, i) : "")) + "</section>");
-    h.push("<section><h2>" + t("reg_de", { c: nombreSector(p, i) }) + "</h2>" + regimenHTML(s, "regimen_ya") + '<p class="suave peq">' + t("reg_ay") + "</p></section>");
+      dibujo(p, 340, 210, i) + (p.sectores.length > 1 || hayArboles(p) ? listaEstados(p, i) : "") + restaHTML(p) + '<p class="suave peq">' + [superficie(p), t(zonasDe(p).length ? "z_toca" : "z_invita")].filter(Boolean).join(". ") + '</p><div class="dos"><a class="op" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + '</a><a class="op" href="#/p/' + p.id + '/mapa">' + t("ver_mapa") + "</a></div>" + sobrantesHTML(p) :
+      '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>" + dibujoArboles(p) + (p.sectores.length > 1 || hayArboles(p) ? listaEstados(p, i) : "")) + "</section>");
+    h.push("<section><h2>" + (arb ? t("va_que") : t("reg_de", { c: nombreSector(p, i) })) + "</h2>" + regimenHTML(s, "regimen_ya", true) + '<p class="suave peq">' + t(arb ? "va_ay" : "reg_ay") + "</p></section>");
     if (x.adulto) h.push('<p class="aviso peq"><strong>' + t("adulto_t") + "</strong> " + t("adulto") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("adulto_ir") + "</a></p>");
     if (x.estado === "riega" || x.estado === "sin_caudal" || x.estado === "hecho") {
       h.push("<section><h2>" + t("dias_t") + '</h2><div class="semana">' + s.dias.map(function (on, j) {
@@ -920,8 +955,8 @@
     }
     if (x.diario) h.push(sueloHTML(x, diaHoy(d), d));
     if (ok && x.punto) h.push('<a class="boton" href="#/p/' + p.id + '/lluvia">' + t(x.lluviaPropia ? "llu_ver" : "llu_ir") + "</a>");
-    h.push(aguaHTML(p), goterosHTML(p, i));
-    if (x.punto) {
+    h.push(aguaHTML(p), arb ? "" : goterosHTML(p, i));
+    if (x.punto && !arb) {
       var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
         '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + (tipo === "exp" ? errores(reg, "et0_prevista") : t(tipo, { a: fmt(x.punto.alt, 0) })) + "</p></div>");
@@ -929,7 +964,7 @@
         (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (x.cabe ? "<p>" + t(s.cultivo === "aguacate" ? "como_cabe_ag" : "como_cabe", { h: horas(x.cabe) }) + "</p>" : "") + (C.FUENTE[s.cultivo] ? "<p>" + t("como_f_" + C.FUENTE[s.cultivo]) + "</p>" : C.EXTRA[s.cultivo] ? "<p>" + t("como_extra") + "</p>" : "") + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
         '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
-    h.push("<section><h2>" + t("ar_t") + "</h2><p>" + (hayArboles(p) ? arbolesHoy(p).txt + "." : t("ar_invita")) + '</p><a class="boton" href="#/p/' + p.id + '/arboles">' + t(hayArboles(p) ? "ar_abrir" : "ar_poner") + "</a></section>");
+    if (!arb) h.push("<section><h2>" + t("ar_t") + "</h2><p>" + (hayArboles(p) ? arbolesHoy(p).txt + "." : t("ar_invita")) + '</p><a class="boton" href="#/p/' + p.id + '/arboles">' + t(hayArboles(p) ? "ar_abrir" : "ar_poner") + "</a></section>");
     h.push('<a class="boton" href="#/p/' + p.id + "/sector/" + i + '">' + t("cambiar") + '</a><a class="boton plano" href="#/p/' + p.id + '/sector/nuevo">' + t("otro") + '</a><a class="boton plano" href="#/p/' + p.id + '/editar">' + t("editar") + "</a>");
     app.innerHTML = h.join("");
   }
@@ -1109,7 +1144,8 @@
       var d = L.DomUtil.create("details", "leyenda-m"); d.open = true;
       d.innerHTML = "<summary>" + t("z_leyenda") + "</summary><ul>" + p.sectores.map(function (s, i) {
         return m2Sector(p, s.id) ? '<li><i class="e-' + situacion(p, s).k + '">' + (i + 1) + "</i>" + nombreSector(p, i) + "</li>" : "";
-      }).join("") + (m2Libre(p) ? "<li><i></i>" + t("z_libre") + "</li>" : "") + "</ul>";
+      }).join("") + (m2Libre(p) ? "<li><i></i>" + t("z_libre") + "</li>" : "") +
+        cuentaArboles(p).map(function (x) { return '<li><i class="fruto-l">' + frutoSVG(x[0], 18) + "</i>" + T[lang].ar_k[x[0]] + " (" + x[1] + ")</li>"; }).join("") + "</ul>";
       L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
       return d;
     };
@@ -1118,19 +1154,23 @@
   function verMapa(r) {
     var p = r.p, c = contornoDe(p);
     app.innerHTML = volver("#/p/" + p.id, p.nombre) + "<h1>" + t("ver_mapa") + '</h1><div id="mapa" class="alto" role="application" aria-label="' + esc(p.nombre) + '"></div><p id="z_aviso" class="ojo-t" role="status"></p>' +
-      '<p class="suave">' + [superficie(p), zonasDe(p).length ? t("z_cuantas", { n: zonasDe(p).length }) : t("z_una")].filter(Boolean).join(" · ") + "</p>" + (zonasDe(p).length ? listaEstados(p) : "") + '<a class="boton" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + "</a>";
+      '<p class="suave">' + [superficie(p), zonasDe(p).length ? t("z_cuantas", { n: zonasDe(p).length }) : t("z_una")].filter(Boolean).join(" · ") + "</p>" + (zonasDe(p).length || hayArboles(p) ? listaEstados(p) : "") + '<a class="boton" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + "</a>";
     var caja = $("mapa");
     cargarLeaflet().then(function () {
       if (!caja.isConnected || mapa) return;
       var L = window.L;
       mapa = L.map(caja, { zoomSnap: .25, maxZoom: 21 });
-      var ley = zonasDe(p).length && leyendaMapa(p).addTo(mapa).getContainer(), lim = L.latLngBounds(c), an = ley ? ley.offsetWidth + 14 : 18, al = ley ? ley.offsetHeight + 32 : 18;
+      var ley = (zonasDe(p).length || hayArboles(p)) && leyendaMapa(p).addTo(mapa).getContainer(), lim = L.latLngBounds(c), an = ley ? ley.offsetWidth + 14 : 18, al = ley ? ley.offsetHeight + 32 : 18;
       // la parcela, al lado de la leyenda o encima: donde salga mas grande
       var lado = !ley || mapa.getBoundsZoom(lim, false, L.point(an + 12, 36)) >= mapa.getBoundsZoom(lim, false, L.point(36, al + 18));
       mapa.fitBounds(lim, { paddingTopLeft: [lado ? an : 18, 18], paddingBottomRight: [lado && ley ? 12 : 18, lado ? 18 : al], animate: false });
       capas("foto");
       L.polygon(c, { color: "#fff", weight: 3, fill: false, interactive: false }).addTo(mapa);
       zonasEnMapa(p, true).addTo(mapa);
+      // sin numero y mas pequenos que en «Arboles sueltos»: aqui se ve la parcela entera
+      arbolesDe(p).l.forEach(function (a) {
+        L.marker([a.lat, a.lon], { title: nombreArbol(a), alt: nombreArbol(a), zIndexOffset: -500, icon: L.divIcon({ className: "marca-ar", iconSize: [26, 26], html: frutoSVG(a.k, 17) }) }).on("click", function () { location.hash = "#/p/" + p.id + "/arboles/" + a.n; }).addTo(mapa);
+      });
     }).catch(function () { if (caja.isConnected) { caja.hidden = true; $("z_aviso").textContent = t("z_sin_foto"); } });
   }
 
@@ -1153,24 +1193,31 @@
   }
   function listaZonas() {
     var b = borrador, p = b.para, l = b.zonas, tiene = {}, otro = {}, pares = b.pares = vecinas(l);
-    p.sectores.forEach(function (s) { tiene[s.cultivo] = otro[s.cultivo] = 1; });      // los que ya hay no salen como nuevos: asi no se duplican sin querer
+    p.sectores.forEach(function (s) { if (!s.varios) tiene[s.cultivo] = otro[s.cultivo] = 1; });      // los que ya hay no salen como nuevos: asi no se duplican sin querer
     l.forEach(function (z) { if (/^[no]:/.test(z.v)) otro[z.v.slice(2)] = 1; });
     $("z_lista").innerHTML = "<section><h2>" + t(l.length > 1 ? "z_que" : "z_una") + "</h2>" + (l.length < 2 ? "" : l.map(function (z, i) {
       function op(v, n) { return '<option value="' + v + '"' + (v === z.v ? " selected" : "") + ">" + n + "</option>"; }
-      return '<label class="campo" for="z_' + i + '">' + t("z_n", { n: i + 1 }) + " · " + m2(Z.m2(z)) + '<select id="z_' + i + '" data-z="' + i + '">' + op("", t("z_libre")) + '<optgroup label="' + t("z_tuyos") + '">' + p.sectores.map(function (s, j) { return op("s:" + s.id, nombreSector(p, j)); }).join("") +
-        '</optgroup><optgroup label="' + t("z_nuevo") + '">' + C.GRUPOS.reduce(function (n, g) { return n.concat(g[1]); }, []).filter(function (c) { return !tiene[c]; }).map(function (c) { return op("n:" + c, T[lang].cultivos[c]); }).join("") +
+      return '<label class="campo" for="z_' + i + '">' + t("z_n", { n: i + 1 }) + " · " + m2(Z.m2(z)) + '<select id="z_' + i + '" data-z="' + i + '">' + op("", t("z_libre")) + '<optgroup label="' + t("z_tuyos") + '">' + p.sectores.map(function (s, j) { return op("s:" + s.id, nombreSector(p, j)); }).join("") + "</optgroup>" + op(valorVarios(p, l, i), t("va_zona")) +
+        '<optgroup label="' + t("z_nuevo") + '">' + C.GRUPOS.reduce(function (n, g) { return n.concat(g[1]); }, []).filter(function (c) { return !tiene[c]; }).map(function (c) { return op("n:" + c, T[lang].cultivos[c]); }).join("") +
         '</optgroup><optgroup label="' + t("z_aparte") + '">' + Object.keys(otro).map(function (c) { return op("o:" + c, t("z_otro", { c: T[lang].cultivos[c] })); }).join("") + "</optgroup></select></label>" + pares.map(function (x, k) { return x.j === i ? parHTML(x, k, l) : ""; }).join("");
     }).join("") + '<p class="suave peq">' + t("z_nota") + "</p>") + "</section>" +
       '<button type="button" class="boton lleno" data-a="z_ok">' + t("guardar") + "</button>" +
       (b.atras.length ? '<button type="button" class="boton plano" data-a="z_deshacer">' + t("z_deshacer") + "</button>" : "") +
       (l.length > 1 ? '<button type="button" class="boton plano rojo" data-a="z_quitar">' + t("z_quitar") + "</button>" : "");
   }
+  /* «Varios» en el desplegable. "v:" + sector: ese sector pasa a «Varios» y guarda lo apuntado; se elige si la zona es la unica de ese sector.
+   * "v:" solo: un sector nuevo, uno para todas sus zonas */
+  function valorVarios(p, l, i) {
+    var v = l[i].v, id = v.slice(2), s = v.charAt(0) === "s" && p.sectores[indiceDe(p, id)];
+    return v.charAt(0) === "v" ? v : s && !s.varios && l.filter(function (z) { return z.v === v; }).length === 1 ? "v:" + id : "v:";
+  }
+  function esVarios(p, v) { return v.charAt(0) === "v" || (v.charAt(0) === "s" && !!(p.sectores[indiceDe(p, v.slice(2))] || {}).varios); }
   // Dos zonas vecinas con lo mismo: se riegan juntas aunque el dibujo las separe. Se pueden unir o hacer de una otro sector
   function parHTML(x, k, l) {
-    var v = l[x.i].v, n = { a: x.i + 1, b: x.j + 1 }, une = l.length > 2 || v.charAt(0) === "s";      // la parcela entera no puede quedar sin cultivo ni con uno sin guardar
+    var v = l[x.i].v, n = { a: x.i + 1, b: x.j + 1 }, une = l.length > 2 || /^s:|^v:./.test(v), va = esVarios(borrador.para, v);      // la parcela entera no puede quedar sin cultivo ni con uno sin guardar
     if (!une && !v) return "";
-    return '<div class="aviso peq junta"><p>' + t(v ? "z_juntas" : "z_juntas_no", n) + "</p>" + (une ? '<button type="button" class="boton" data-a="z_unir" data-i="' + k + '">' + t("z_unir", n) + "</button>" : "") +
-      (v ? '<button type="button" class="boton plano" data-a="z_aparte" data-i="' + k + '">' + t("z_separar", { n: menor(x, l) + 1 }) + "</button>" : "") + "</div>";
+    return '<div class="aviso peq junta"><p>' + t(va ? "va_juntas" : v ? "z_juntas" : "z_juntas_no", n) + "</p>" + (une ? '<button type="button" class="boton" data-a="z_unir" data-i="' + k + '">' + t("z_unir", n) + "</button>" : "") +
+      (v && !va ? '<button type="button" class="boton plano" data-a="z_aparte" data-i="' + k + '">' + t("z_separar", { n: menor(x, l) + 1 }) + "</button>" : "") + "</div>";
   }
   function menor(x, l) { return Z.m2(l[x.i]) < Z.m2(l[x.j]) ? x.i : x.j; }
   function pintarZonas() {
@@ -1222,7 +1269,7 @@
   }
   // Lo que se pone de entrada en una zona nueva: un sector que aun no este en el dibujo o, si no hay, nada
   function valorNuevo(b, l) {
-    var s = b.para.sectores.filter(function (y) { return !l.some(function (z) { return z.v === "s:" + y.id; }); })[0];
+    var s = b.para.sectores.filter(function (y) { return !l.some(function (z) { return z.v.slice(2) === y.id; }); })[0];
     return s ? "s:" + s.id : "";
   }
   function hecho(n) { modoZonas("mover"); pintarZonas(); listaZonas(); $("z_aviso").textContent = t("z_hecha", { n: n }); }
@@ -1273,9 +1320,15 @@
     return '<div class="paso"><label for="f_' + id + '">' + et + '</label><span><button type="button" data-a="paso" data-f="' + id + '" data-d="-' + d + '" aria-label="' + t("menos") + ": " + et + '">−</button><input id="f_' + id + '" data-f="' + id +
       '" inputmode="decimal" autocomplete="off" data-max="' + max + '" value="' + String(v).replace(".", ",") + '"><button type="button" data-a="paso" data-f="' + id + '" data-d="' + d + '" aria-label="' + t("mas") + ": " + et + '">+</button></span></div>';
   }
-  function regimenHTML(s, accion) {
-    return '<div class="dos regimen" role="group" aria-label="' + t("regimen") + '">' + ["regadio", "secano"].map(function (k) {
-      return '<button type="button" class="op" data-a="' + accion + '" data-c="' + k + '" data-k="g' + k + '" aria-pressed="' + ((k === "secano") === !!s.secano) + '">' + t("r_" + k) + "</button>";
+  // «Varios» no toca nada mas: al volver, el cultivo, la instalacion y lo apuntado siguen como estaban
+  function ponRegimen(s, k) {
+    if (k === "varios") { s.varios = true; return; }
+    delete s.varios; if (k === "secano") s.secano = true; else delete s.secano;
+  }
+  function regimenHTML(s, accion, con) {
+    var va = s.varios ? "varios" : s.secano ? "secano" : "regadio";
+    return '<div class="' + (con ? "tres" : "dos") + ' regimen" role="group" aria-label="' + t("regimen") + '">' + ["regadio", "secano"].concat(con ? ["varios"] : []).map(function (k) {
+      return '<button type="button" class="op" data-a="' + accion + '" data-c="' + k + '" data-k="g' + k + '" aria-pressed="' + (k === va) + '">' + t("r_" + k) + "</button>";
     }).join("") + "</div>";
   }
   var siembra = false;                                      // se llega por «Nueva siembra»: la fecha sale vacia
@@ -1290,12 +1343,13 @@
     borrador.para = p; borrador.i = r.i;
     var s = borrador.sector, h = [];
     h.push(volver(r.nueva ? "#/nueva" : "#/p/" + p.id + "/" + (otro ? 0 : r.i), r.nueva ? t("nueva") : p.nombre) + "<h1>" + t("riegas") + '</h1><p class="suave">' + esc(p.nombre) + (r.nueva ? " · " + T[lang].cultivos[s.cultivo] : "") + "</p>");
-    if (!r.nueva) h.push("<section><h2>" + t("cultivas") + "</h2>" + cultivosHTML(s.cultivo) + "</section>");
-    h.push(regimenHTML(s, "regimen"));
-    if (!s.secano) formRiego(h, s, r, otro);
-    if (C.ANUALES[s.cultivo]) h.push('<label class="campo" for="f_inicio">' + t("siembra") + '<input type="date" id="f_inicio" data-f="inicio" value="' + s.inicio + '"></label>' + (s.cultivo === "tomate_verano" ? '<p class="suave peq">' + t("siembra_tomate") + "</p>" : ""));
-    if (!s.secano) { formDeficit(h, s); formOpciones(h, s); }
-    h.push('<div class="previo" id="previo" aria-live="polite"></div><button type="button" class="boton lleno" data-a="sector_ok">' + t("guardar") + "</button>");
+    if (!r.nueva && !s.varios) h.push("<section><h2>" + t("cultivas") + "</h2>" + cultivosHTML(s.cultivo) + "</section>");
+    h.push(regimenHTML(s, "regimen", !r.nueva));
+    if (s.varios) h.push('<p class="suave peq">' + t("va_ay") + "</p>");
+    else if (!s.secano) formRiego(h, s, r, otro);
+    if (C.ANUALES[s.cultivo] && !s.varios) h.push('<label class="campo" for="f_inicio">' + t("siembra") + '<input type="date" id="f_inicio" data-f="inicio" value="' + s.inicio + '"></label>' + (s.cultivo === "tomate_verano" ? '<p class="suave peq">' + t("siembra_tomate") + "</p>" : ""));
+    if (!s.secano && !s.varios) { formDeficit(h, s); formOpciones(h, s); }
+    h.push((s.varios ? "" : '<div class="previo" id="previo" aria-live="polite"></div>') + '<button type="button" class="boton lleno" data-a="sector_ok">' + t("guardar") + "</button>");
     if (!r.nueva && !otro && p.sectores.length > 1) h.push('<button type="button" class="boton plano rojo" data-a="quitar" data-k="quitar">' + t("quitar_s") + "</button>");
     app.innerHTML = h.join("");
     previo();
@@ -1487,7 +1541,7 @@
   }
   // La siembra no es un apunte: es la fecha de la zona. Con el cultivo en el campo se abre la zona, donde se da por terminado
   function siembras() {
-    var hoy = hoyMadrid(), l = parcelas.reduce(function (n, p) { return n.concat(p.sectores.map(function (s, i) { return { p: p, s: s, i: i }; })); }, []).filter(function (x) { return C.ANUALES[x.s.cultivo]; });
+    var hoy = hoyMadrid(), l = parcelas.reduce(function (n, p) { return n.concat(p.sectores.map(function (s, i) { return { p: p, s: s, i: i }; })); }, []).filter(function (x) { return C.ANUALES[x.s.cultivo] && !x.s.varios; });
     app.innerHTML = volver("#/cuaderno/apuntar", t("c_que")) + "<h1>" + t("si_t") + "</h1><p>" + t(l.length ? "si_det" : "si_nada") + "</p>" + (l.length ? '<div class="caja">' + l.map(function (x) {
       var fin = x.s.fin && x.s.fin > x.s.inicio && x.s.fin <= hoy, campo = x.s.inicio && !fin;
       return '<a class="fila-p" href="#/p/' + x.p.id + (campo ? "/" : "/sector/") + x.i + '"><span class="cuerpo"><strong class="nom">' + nombreSector(x.p, x.i) + " · " + esc(x.p.nombre) + '</strong><span class="suave">' + (campo ? t("si_en", { f: fecha(x.s.inicio, true) }) : t(fin ? "si_libre" : "si_sin")) + "</span></span></a>";
@@ -1544,14 +1598,14 @@
     traerFotos();
   }
   function formApunte(r) {
-    if (!parcelas.length || (r.tipo === "riego" && !parcelas.some(function (p) { return p.sectores.length; }))) return ir(parcelas.length ? "#/p/" + parcelas[0].id + "/arboles" : "#/cuaderno", true);
+    if (!parcelas.length || (r.tipo === "riego" && !parcelas.some(function (p) { return p.sectores.some(function (s) { return !s.varios; }); }))) return ir(parcelas.length ? "#/p/" + parcelas[0].id + "/arboles" : "#/cuaderno", true);
     var h = [volver(r.p ? "#/p/" + r.p.id + "/" + r.i : "#/cuaderno", r.p ? r.p.nombre : t("b_cuaderno")) + "<h1>" + t("n_" + r.tipo) + "</h1>"], hoy = hoyMadrid(), sug = null, tarea = r.tipo === "tarea";
     if (tarea) h.push(campo("a_txt", t("ta_que"), 'maxlength="120"') + '<div class="ideas">' + t("ta_ideas").map(function (x) { return '<button type="button" class="op" data-a="idea">' + x + "</button>"; }).join("") + "</div>");
     if (r.p) {
       var s = r.p.sectores[r.i], x = planDe(r.p, s); sug = x.estado === "riega" ? x.minutos : null;
       h.push('<p class="suave">' + esc(r.p.nombre) + " · " + T[lang].cultivos[s.cultivo] + "</p>");
     } else h.push('<label class="campo" for="a_donde">' + t("a_donde") + '<select id="a_donde">' + (tarea ? '<option value="">' + todaFinca() + "</option>" : "") + parcelas.map(function (p) {
-      return p.sectores.map(function (s, i) { return '<option value="' + p.id + "/" + i + '">' + esc(p.nombre) + " · " + T[lang].cultivos[s.cultivo] + (p.sectores.length > 1 ? " " + (i + 1) : "") + "</option>"; }).join("") + (r.tipo !== "riego" && (hayArboles(p) || !p.sectores.length) ? '<option value="' + p.id + '/a">' + esc(p.nombre) + " · " + t("ar_t") + "</option>" : "");
+      return p.sectores.map(function (s, i) { return s.varios ? "" : '<option value="' + p.id + "/" + i + '">' + esc(p.nombre) + " · " + T[lang].cultivos[s.cultivo] + (p.sectores.length > 1 ? " " + (i + 1) : "") + "</option>"; }).join("") + (r.tipo !== "riego" && (hayArboles(p) || hayVarios(p) || !p.sectores.length) ? '<option value="' + p.id + '/a">' + esc(p.nombre) + " · " + t("ar_t") + "</option>" : "");
     }).join("") + "</select></label>");
     var f = r.p || !diaCua || (!tarea && diaCua > hoy) ? hoy : diaCua;      // el dia elegido en el calendario
     h.push('<label class="campo" for="a_fecha">' + t("a_fecha") + '<input type="date" id="a_fecha"' + (tarea ? "" : ' max="' + hoy + '"') + ' value="' + f + '"></label>');
@@ -1706,8 +1760,8 @@
     rd_vuelve: function () { delete borrador.sector.epocas; borrador.abierto = $("op_mas").open; pintar(); },
     rd_mas: function () { var l = borrador.sector.epocas, u = l.map(function (x) { return x[1]; }).sort().pop(), d = new Date(Date.parse("2027-" + u + "T12:00:00Z") + 864e5), m = d.getUTCFullYear() > 2027 ? 12 : d.getUTCMonth() + 1;
       l.push([C.mmdd(m, m === 12 && u === "12-31" ? 31 : d.getUTCDate()), C.mmdd(m, 31), 0]); borrador.abierto = $("op_mas").open; pintar(); },
-    regimen_ya: function (e) { var r = ruta(), s = r.p.sectores[r.i]; if (e.getAttribute("data-c") === "secano") s.secano = true; else delete s.secano; aviso = guardar() ? "" : t("no_guarda"); pintar(); },
-    regimen: function (e) { var s = borrador.sector; if (e.getAttribute("data-c") === "secano") s.secano = true; else delete s.secano; if ($("op_mas")) borrador.abierto = $("op_mas").open; pintar(); },
+    regimen_ya: function (e) { var r = ruta(), s = r.p.sectores[r.i]; ponRegimen(s, e.getAttribute("data-c")); aviso = guardar() ? "" : t("no_guarda"); pintar(); },
+    regimen: function (e) { var s = borrador.sector; ponRegimen(s, e.getAttribute("data-c")); if ($("op_mas")) borrador.abierto = $("op_mas").open; pintar(); },
     sistema: function (e) {
       var k = e.getAttribute("data-c"), s = borrador.sector; if (k === s.sistema) return;
       s.sistema = k;
@@ -1864,16 +1918,21 @@
       var b = borrador, p = b.para, nuevos = 0, hechos = {};
       if (b.puntos.length) { $("z_aviso").textContent = t("z_abierto"); $("z_util").scrollIntoView(); return; }
       function pon(z, id) { var x = { c: z.c, s: id }; if (z.h) x.h = z.h; return x; }
+      b.zonas.forEach(function (z) { if (/^v:./.test(z.v)) p.sectores[indiceDe(p, z.v.slice(2))].varios = true; });
       p.zonas = b.zonas.length < 2 ? [] : b.zonas.map(function (z) {
-        if (!/^[no]:/.test(z.v)) return pon(z, z.v.slice(2));
+        if (z.v !== "v:" && !/^[no]:/.test(z.v)) return pon(z, z.v.slice(2));
         if (hechos[z.v]) return pon(z, hechos[z.v]);
+        // el sector de «Varios» se crea al final, detras de los cultivos nuevos
+        if (z.v === "v:") { hechos[z.v] = nuevoId(); return pon(z, hechos[z.v]); }
         // sector nuevo sin caudal: hasta que se diga como se riega, la app no da horas
         var id; do { id = nuevoId(); } while (indiceDe(p, id) >= 0);
         p.sectores.push(Object.assign(S.sectorNuevo(z.v.slice(2)), { id: id, q: 0, sup: Math.round(Z.m2(z)) }, b.secano && z.v.charAt(0) === "n" && z.v.slice(2) in b.secano ? { secano: b.secano[z.v.slice(2)] } : {})); nuevos++;
         if (z.v.charAt(0) === "n") hechos[z.v] = id;
         return pon(z, id);
       });
-      var ok = guardar(), i = nuevos ? p.sectores.length - nuevos : 0;
+      var i = nuevos ? p.sectores.length - nuevos : 0;
+      if (hechos["v:"]) p.sectores.push(Object.assign(S.sectorNuevo(p.sectores.length ? p.sectores[0].cultivo : "olivo"), { id: hechos["v:"], q: 0, varios: true }));
+      var ok = guardar();
       borrador = null; ir("#/p/" + p.id + "/" + i, true);
       aviso = t(!ok ? "no_guarda" : nuevos ? "z_ok_nuevo" : "z_ok"); pintar();
     },
