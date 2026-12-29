@@ -21,7 +21,7 @@
     ciruelo: { cu: "frutal_hueso", c: 3, o: "cosecha" }, granado: { cu: "granado", c: 3, o: "cosecha" }, manzano: { cu: "frutal_pepita", c: 3, o: "cosecha" }
   };
   function propia(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
-  function cultivo(k) { var c = TIPOS[k].cu; return Cultivos.ESTUDIADOS[c] || Cultivos.EXTRA[c]; }
+  function cultivo(k) { var c = TIPOS[k].cu; return Cultivos.de(c); }
   function m2(d) { return Math.PI * d * d / 4; }
 
   // ------------------------------------------------------------ guardado: { id de parcela: { l: arboles, d: cada cuantos dias, q: L/min (0 = sin medir), cubo, med, peso: el cubo se pesa, tara: kg del cubo vacio o null, seg: segundos de un llenado que falta pesar, g: grifo, r: ruta a medias, s: suelo elegido (sin el, el del primer sector) } }
@@ -44,7 +44,7 @@
       v.d = DIAS.indexOf(+y.d) >= 0 ? +y.d : 7; v.q = entre(y.q, .5, 200, 0); v.cubo = entre(y.cubo, 1, 200, 10); v.g = sitio(y.g);
       v.med = (Array.isArray(y.med) ? y.med : []).filter(function (q) { return entre(q, .5, 200, 0) > 0; }).slice(-3);
       v.peso = y.peso === true; v.tara = typeof y.tara === "number" ? entre(y.tara, 0, 50, null) : null; v.seg = entre(y.seg, MIN_CUBO, 86400, 0);
-      if (y.s === "franco_arenoso" || y.s === "franco_arcilloso") v.s = y.s;
+      if (["franco_arenoso", "franco_arcilloso", "nose"].indexOf(y.s) >= 0) v.s = y.s;
       var r = y.r;
       if (r && Array.isArray(r.l) && r.h && typeof r.h === "object") {
         var l = r.l.filter(function (q) { return Array.isArray(q) && ids[q[0]] && isFinite(q[1]) && q[1] >= 0; }).map(function (q) { return [+q[0], +q[1]]; }), h = {};

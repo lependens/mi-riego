@@ -371,3 +371,9 @@ label.boton { cursor: pointer; }
 .crono .otro { background: none; color: #fff; }
 .barra-ar { height: 10px; border-radius: 5px; background: #ffffff40; overflow: hidden; }
 .barra-ar i { display: block; height: 100%; background: #fff; }
+
+/* Kc de cada mes */
+.tabla-kc { width: 100%; border-collapse: collapse; }
+.tabla-kc th, .tabla-kc td { padding: .45rem .4rem; border-bottom: 1px solid var(--linea); text-align: right; font-variant-numeric: tabular-nums; }
+.tabla-kc th:first-child { text-align: left; font-weight: 500; }
+.tabla-kc .es-hoy th, .tabla-kc .es-hoy td { font-weight: 800; background: var(--fondo); }
