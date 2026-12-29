@@ -41,6 +41,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso los resultados pueden no coincidir con los de la página de Capitulo-2, que lleva su propio cálculo.
 - Árboles sueltos: los litros salen del ancho de la copa, no del marco. El coeficiente de «buena cosecha» (el doble del Kc, máximo 1,45) y el de «mantener» (0,5) vienen de fuentes que no coinciden entre sí, citadas en `arboles.js`; el 1,45 se apoya en un solo melocotonero. Llevar a la manguera lo que cabe en la poceta es decisión nuestra. La superficie de copa se resta a la zona donde están: cambia sus m² y los m³ del año, no las horas por riego, que salen del marco y los goteros.
 - Horas seguidas de goteo que caben en las raíces: método del IFAPA para aguacate ([Martínez-Ferri y otros, 2021](https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/32ee03ab-2ea6-489b-926f-0bb126945700/download)). En los demás cultivos usamos las raíces de la FAO-56: es una decisión nuestra, y en árboles de raíz profunda puede dar demasiadas horas.
+- Agua guardada del invierno (apagada de partida): lo que dice el usuario o la lluvia y la ET0 de Open-Meteo sin corregir, desde el 1 de octubre. Cuenta la mitad y se puede cambiar. No está probada en campo ni se ha medido su error.
 - Previsión del tiempo del resumen: viene de Open-Meteo y no hemos medido cuánto acierta. Los umbrales de los avisos (2 °C, 15 km/h, 5 mm) son orientativos.
 - Ajuste por la copa del árbol, los 25 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
 - Algarrobo: Kc estimado, no medido. Parte de los valores de la [Dirección de Agricultura del Algarve](https://www.drapalgarve.gov.pt/images/destaques/Livro_WEB_Rega_Culturas.pdf) (Rosa, 2019), con su ahorro por goteo, y solo de abril a julio. El ajuste por copa es un supuesto nuestro. Níspero: no está, por no haber podido leer sus valores.
@@ -81,7 +82,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 
 El cálculo es de este repo y es independiente de Capitulo-2. De allí solo se leen los datos semanales, y son los únicos que entran en el cálculo, según su [contrato v1](https://github.com/lependens/Capitulo-2/blob/main/prototipo_web/CONTRATO_DATOS.md): las regiones, sus límites, los errores, los avisos y la atribución salen de `indice.json`, no del código. Una región nueva aparece sola. Un test comprueba cada día lo publicado.
 
-El tiempo del resumen se pide a [Open-Meteo](https://open-meteo.com/en/terms) desde el móvil, solo si se activa y con el punto redondeado a 1 km. Su API gratuita no admite cobros, suscripciones ni anuncios.
+El tiempo del resumen y la lluvia pasada se piden a [Open-Meteo](https://open-meteo.com/en/terms) desde el móvil, solo si se activan y con el punto redondeado a 1 km. Su API gratuita no admite cobros, suscripciones ni anuncios.
 
 ## Licencia
 

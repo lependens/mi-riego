@@ -4,8 +4,8 @@
  * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, IN = window.Informe, EP = window.Epocas, T = window.TEXTOS_PARCELAS;
-  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", SIG = "https://sigpac-hubcloud.es/";
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, IN = window.Informe, RV = window.Reserva, EP = window.Epocas, T = window.TEXTOS_PARCELAS;
+  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", CLAVE_PASADA = "mi_riego_lluvia_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
   // Provincias de SIGPAC por codigo (1 a 50). Estan todas: donde hay datos lo dice el indice, no esta lista
@@ -30,10 +30,24 @@
   function escribir(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { guarda = false; return false; } }
   function cargarParcelas() { try { parcelas = S.limpiar(JSON.parse(leer(CLAVE) || "null")); } catch (e) { parcelas = []; } }
   function guardar() {
+    avanzarReservas(); limpiarPasada();
     var ok = escribir(CLAVE, JSON.stringify({ v: 1, parcelas: parcelas }));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     anotarSemanas();
     return ok;
+  }
+  // Reserva del invierno dicha por el usuario: cada semana parte de la anterior, y los datos solo traen dos. Dice si ha cambiado algo
+  function avanzarReservas() {
+    var hay = false;
+    parcelas.forEach(function (p) {
+      if (sinDatos(p)) return;
+      p.sectores.forEach(function (s) {
+        if (!s.res || s.res.m !== "dicho") return;
+        var r = planDe(p, s), n = r.raw > 0 && r.sobrante >= 0 ? RV.avanza(s.res, datos[regionDe(p).id].dias_semana[0], r.sobrante / r.raw) : s.res;
+        if (n !== s.res) { s.res = n; hay = true; }
+      });
+    });
+    return hay;
   }
   // Tareas y cosechas van en su propia clave (ver cuaderno.js); en memoria y en la copia, todo junto
   function cargarApuntes() {
@@ -108,7 +122,7 @@
   }
   function hechoDe(p, s) {
     var d = datos[regionDe(p).id];
-    return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0], lluvia: Q.lluvias(apuntes, p.id) };
+    return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0], lluvia: Q.lluvias(apuntes, p.id), hist: s.res && s.res.m === "lluvia" ? pasadaDe(p, d) : null };
   }
   // Color y texto de un sector hoy
   function situacion(p, s) {
@@ -396,6 +410,27 @@
       if (!tiempo.si) return;                                // desactivado mientras llegaba
       tiempo = M.guardar(tiempo, k, x, Date.now()); delete fallo[k]; escribir(CLAVE_TIEMPO, JSON.stringify(tiempo));
     }).catch(function () { fallo[k] = Date.now(); }).then(function () { delete pidiendo[k]; var v = ruta().v; if (v === "casa" || v === "resumen") pintar(); });
+  }
+  /* Lluvia y ET0 desde octubre, para la reserva del invierno. Solo se pide si algun sector la usa, y una vez por semana y sitio.
+   * Lo guardado de sitios que ya no la usan se borra */
+  var pasada = {};
+  function cargarPasada() { try { pasada = RV.guardadas(JSON.parse(leer(CLAVE_PASADA) || "null")); } catch (e) { pasada = {}; } }
+  function limpiarPasada() {
+    var usa = {}; parcelas.forEach(function (p) { if (p.sectores.some(function (s) { return s.res && s.res.m === "lluvia"; })) usa[M.clave(p)] = true; });
+    var sobra = Object.keys(pasada).filter(function (k) { return !usa[k]; }); if (!sobra.length) return;
+    sobra.forEach(function (k) { delete pasada[k]; });
+    escribir(CLAVE_PASADA, JSON.stringify(pasada));
+  }
+  function pasadaDe(p, d) {
+    var k = M.clave(p), id = "r" + k, tr = RV.tramo(d.dias_pasada[0]);
+    if (!tr || RV.vale(pasada[k], tr)) return pasada[k] || null;
+    if (pidiendo[id] || Date.now() - (fallo[id] || 0) < 3e5) return null;
+    pidiendo[id] = true;
+    fetch(RV.url(k, tr), { credentials: "omit", referrerPolicy: "no-referrer" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); }).then(function (j) {
+      var x = RV.leer(j, tr); if (!x) throw new Error("respuesta");
+      pasada[k] = x; delete fallo[id]; escribir(CLAVE_PASADA, JSON.stringify(pasada));
+    }).catch(function () { fallo[id] = Date.now(); }).then(function () { delete pidiendo[id]; anotarSemanas(); repintar(); });
+    return null;
   }
   function vistaDe(s) { pedirTiempo(s); return tiempo.si ? M.vista(tiempo.l[M.clave(s)], ahoraMadrid()) : null; }
   var CIELO = {
@@ -999,7 +1034,7 @@
     }
     if (x.etc !== undefined) {
       var barra = function (et, v, c) { return '<div><div class="barra"><span>' + t(et) + "</span><strong>" + fmt(v, 1) + ' mm</strong></div><div style="background:' + c + ";width:" + (x.etc > 0 ? Math.max(0, Math.min(100, v / x.etc * 100)) : 0).toFixed(1) + '%"></div></div>'; };
-      h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra("llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") + (x.recorte ? '<p class="peq"><strong>' + recorteTxt(x) + "</strong></p>" : "") +
+      h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra(x.reserva && x.reserva.mm >= .05 ? "rv_barra" : "llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") + (x.reserva ? '<p class="peq' + (x.reserva.k ? " ojo-t" : "") + '"><strong>' + reservaTxt(x) + "</strong>" + (x.reserva.k === "" && x.reserva.mm >= .05 ? " " + t("rv_nota") : "") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("rv_ir") + "</a></p>" : "") + (x.recorte ? '<p class="peq"><strong>' + recorteTxt(x) + "</strong></p>" : "") +
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
     }
     if (x.diario) h.push(sueloHTML(x, diaHoy(d), d));
@@ -1398,7 +1433,7 @@
     if (s.varios) h.push('<p class="suave peq">' + t("va_ay") + "</p>");
     else if (!s.secano) formRiego(h, s, r, otro);
     if (C.ANUALES[s.cultivo] && !s.varios) h.push('<label class="campo" for="f_inicio">' + t("siembra") + '<input type="date" id="f_inicio" data-f="inicio" value="' + s.inicio + '"></label>' + (s.cultivo === "tomate_verano" ? '<p class="suave peq">' + t("siembra_tomate") + "</p>" : "") + epocaTxt(p, s, "a", true));
-    if (!s.secano && !s.varios) { formSuelo(h, s); formDeficit(h, s); formKc(h, s); formOpciones(h, s); }
+    if (!s.secano && !s.varios) { formSuelo(h, s); formReserva(h, s); formDeficit(h, s); formKc(h, s); formOpciones(h, s); }
     h.push((s.varios ? "" : '<div class="previo" id="previo" aria-live="polite"></div>') + '<p id="falta" class="ojo-t" role="alert"></p>' + '<button type="button" class="boton lleno" data-a="sector_ok">' + t("guardar") + "</button>");
     if (!r.nueva && !otro && p.sectores.length > 1) h.push('<button type="button" class="boton plano rojo" data-a="quitar" data-k="quitar">' + t("quitar_s") + "</button>");
     app.innerHTML = h.join("");
@@ -1422,12 +1457,40 @@
     var ancho = s.sistema === "goteo" && !sinQ, vid = s.cultivo === "vina" || s.cultivo === "uva_mesa";
     if (C.ARBOLES[s.cultivo]) h.push("<section><h2>" + t("copa") + "</h2>" + (ancho ? pasoHTML("c", t(vid ? "copa_c_vid" : "copa_c"), s.c || "", .5, S.MAX_COPA) + '<p class="peq" id="cubre" role="status"></p>' : "") + '<p class="suave peq">' + t(!ancho ? "copa_ay" : vid ? "copa_ojo_vid" : "copa_ojo") + '</p><div class="dos" role="group" aria-label="' + t("copa") + '">' + C.COPAS.map(function (k) {
       return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k && !(ancho && s.c)) + '">' + t(k === 20 && vid ? "copa_20_vid" : "copa_" + k) + "</button>";
-    }).join("") + "</div>" + ('<p class="peq suave" id="copa_falta">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", algarrobo: "algarrobo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>");
+    }).join("") + "</div>" + ('<div id="copa_falta">' + (s.cultivo === "vina" ? vinaHTML(s) : '<p class="peq suave">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + "</div>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", algarrobo: "algarrobo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>");
+  }
+  // Vina sin copa: que Kc publicado se usa, para elegir. Con deficitario o con el Kc del tecnico mandan esos
+  var KC_WEB = { fao: "https://www.fao.org/4/x0490e/x0490e0b.htm", cicytex: "https://cicytex.juntaex.es/documents/46972/95615/Manual+pr%C3%A1ctico+de+riego+de+vid+para+vinificaci%C3%B3n/62791961-1bf0-412c-9e4d-265208cb6942", cajamar: "https://core.ac.uk/download/480703149.pdf", albacete: "https://doi.org/10.1016/j.agwat.2012.05.009" };
+  function vinaHTML(s) {
+    if (s.kc || s.rdc) return '<p class="peq suave">' + t(s.kc ? "como_f_tecnico" : "como_f_vina_rd") + "</p>";
+    var f = s.fk || "fao", ref = function (k) { return '<a href="' + KC_WEB[k] + '" rel="noopener">' + t("vk_ref_" + k) + "</a>"; };
+    return '<p class="peq">' + t("vk_ay") + '</p><div class="tres" role="group" aria-label="' + t("vk_t") + '">' + ["fao", "cicytex", "cajamar"].map(function (k) {
+      return '<button type="button" class="op" data-a="vk" data-c="' + k + '" data-k="vk' + k + '" aria-pressed="' + (f === k) + '">' + t("vk_" + k) + "</button>";
+    }).join("") + '</div><p class="peq">' + t("vk_d_" + f) + " " + ref(f) + '.</p><p class="suave peq">' + t("vk_albacete") + " " + ref("albacete") + ".</p>";
+  }
+  /* Reserva del invierno: apagada de partida. El usuario dice como esta el suelo, o el movil pide la lluvia pasada */
+  function formReserva(h, s) {
+    if (C.ANUALES[s.cultivo]) return;
+    var r = s.res, m = r ? r.m : "";
+    h.push("<section><h2>" + t("rv_t") + '</h2><p class="suave peq">' + t("rv_ay") + '</p><div class="tres" role="group" aria-label="' + t("rv_t") + '">' + ["", "dicho", "lluvia"].map(function (k) {
+      return '<button type="button" class="op" data-a="rv_modo" data-c="' + k + '" data-k="rv' + k + '" aria-pressed="' + ((borrador.rv === undefined ? m : borrador.rv) === k) + '">' + t("rv_" + (k || "no")) + "</button>";
+    }).join("") + "</div>");
+    if (borrador.rv === "dicho" || (borrador.rv === undefined && m === "dicho")) h.push('<p class="peq" id="rv_como">' + t("rv_como") + '</p><div class="tres" role="group" aria-labelledby="rv_como">' + RV.NIVELES.map(function (n) {
+      return '<button type="button" class="op" data-a="rv_nivel" data-c="' + n + '" data-k="rn' + n + '" aria-pressed="' + (!!r && r.niv === n) + '">' + t("rv_" + n) + "</button>";
+    }).join("") + '</div><p class="suave peq">' + t("rv_palpa") + "</p>");
+    if (m === "lluvia") h.push('<p class="suave peq">' + t("rv_priv") + "</p>");
+    if (r) h.push('<label class="campo" for="f_rvp">' + t("rv_parte") + '<select id="f_rvp" data-f="rvp">' + RV.PARTES.map(function (k) { return '<option value="' + k + '"' + (k === r.p ? " selected" : "") + ">" + k + "\u00a0%</option>"; }).join("") + '</select></label><p class="peq" id="rv_res" role="status"></p><p class="ojo-t peq">' + t(m === "lluvia" ? "rv_ojo_ll" : "rv_ojo") + "</p>");
+    h.push("</section>");
+  }
+  // Lo que suma esta semana, o por que no suma. enlace: a cambiarlo
+  function reservaTxt(x) {
+    var r = x.reserva; if (!r) return "";
+    return r.k === "caduca" ? t("rv_caduca") : r.k === "pidiendo" ? t(Object.keys(pidiendo).some(function (k) { return k.charAt(0) === "r"; }) ? "rv_pidiendo" : "rv_falla") : r.mm >= .05 ? t("rv_mm", { mm: fmt(r.mm, 1) }) : t("rv_cero");
   }
   // Si no se ha elegido nunca, el suelo se pregunta a la vista: antes venia puesto «Arenoso»
   function sueloHTMLForm(s) { return campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo, borrador.para); }
   function formSuelo(h, s) { if (borrador.sueloFuera) h.push("<section><h2>" + t("suelo") + "</h2>" + sueloHTMLForm(s) + "</section>"); }
-  function fuenteKc(s) { return t(s.kc ? "como_f_tecnico" : s.cultivo === "vina" && s.rdc ? "como_f_vina_rd" : s.cultivo === "vina" && S.cubre(s) ? "como_f_vina" : C.FUENTE[s.cultivo] ? "como_f_" + C.FUENTE[s.cultivo] : C.EXTRA[s.cultivo] ? "como_extra" : "como_f_fao"); }
+  function fuenteKc(s) { return t(s.kc ? "como_f_tecnico" : s.cultivo === "vina" && !s.rdc && !S.cubre(s) ? "como_f_vina_" + (s.fk || "fao") : s.cultivo === "vina" && s.rdc ? "como_f_vina_rd" : s.cultivo === "vina" && S.cubre(s) ? "como_f_vina" : C.FUENTE[s.cultivo] ? "como_f_" + C.FUENTE[s.cultivo] : C.EXTRA[s.cultivo] ? "como_extra" : "como_f_fao"); }
   function nombresMes(largo) { return Array.from({ length: 12 }, function (_, i) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { month: largo ? "long" : "short", timeZone: "UTC" }).format(new Date(Date.UTC(2027, i, 15))); }); }
   // El Kc que se usa cada mes, el de la FAO al lado si es otro, y el del tecnico si lo pone
   function formKc(h, s) {
@@ -1436,13 +1499,21 @@
     h.push("<details" + (antes && antes.open ? " open" : "") + ' id="op_kc"><summary>' + t("kc_t") + '</summary><div><p class="peq">' + fuenteKc(s) + "</p>" + (s.kc ? '<p class="suave peq">' + t("kc_tuyo") + '</p><div class="dos">' + s.kc.map(function (v, i) {
       return '<label class="campo" for="kc_' + i + '">' + m[i].charAt(0).toUpperCase() + m[i].slice(1) + '<input id="kc_' + i + '" data-f="kc" data-m="' + i + '" inputmode="decimal" autocomplete="off" value="' + kcTxt(v) + '"></label>';
     }).join("") + '</div><p id="kc_mal" class="ojo-t peq" role="status"></p><button type="button" class="boton plano" data-a="kc_app" data-k="kca">' + t("kc_app") + "</button>" :
-      '<div id="kc_tabla"></div>' + (C.FAO_MES[s.cultivo] ? '<p class="suave peq">' + t("kc_fao_" + s.cultivo) + "</p>" : "") + '<button type="button" class="boton" data-a="kc_tecnico" data-k="kct">' + t("kc_poner") + "</button>") + "</div></details>");
+      '<div id="kc_tabla"></div>' + (C.FAO_MES[s.cultivo] || s.cultivo === "vina" ? '<p class="suave peq">' + t("kc_fao_" + s.cultivo) + "</p>" : "") + '<button type="button" class="boton" data-a="kc_tecnico" data-k="kct">' + t("kc_poner") + "</button>") + "</div></details>");
   }
   function kcTxt(v) { return v === null ? "0" : String(Math.round(v * 100) / 100).replace(".", ","); }
+  // Otros valores publicados, al lado del que se usa: [nombre, 12 meses]
+  function otrosKc(s) {
+    if (C.FAO_MES[s.cultivo]) return [["FAO-56", C.FAO_MES[s.cultivo]]];
+    if (s.cultivo !== "vina") return [];
+    var usa = s.kc || S.cubre(s) || s.rdc ? "" : s.fk || "fao";
+    return [["fao", S.kcMeses({ cultivo: "vina", sistema: s.sistema, copa: 0 }, hoyMadrid().slice(0, 4))]].concat(Object.keys(C.KC_VINAS).map(function (k) { return [k, C.KC_VINAS[k]]; }))
+      .filter(function (x) { return x[0] !== usa; }).map(function (x) { return [t("vk_n_" + x[0]), x[1]]; });
+  }
   function tablaKc(s) {
-    var f = C.FAO_MES[s.cultivo], m = nombresMes(true), hoy = +hoyMadrid().slice(5, 7) - 1;
-    return '<table class="tabla-kc"><thead><tr><th scope="col">' + t("kc_mes") + '</th><th scope="col">' + t("kc_usa") + "</th>" + (f ? '<th scope="col">FAO-56</th>' : "") + "</tr></thead><tbody>" + S.kcMeses(s, hoyMadrid().slice(0, 4)).map(function (v, i) {
-      return "<tr" + (i === hoy ? ' class="es-hoy"' : "") + '><th scope="row">' + m[i] + "</th><td>" + fmt(v || 0, 2) + "</td>" + (f ? "<td>" + fmt(f[i], 2) + "</td>" : "") + "</tr>";
+    var f = otrosKc(s), m = nombresMes(true), hoy = +hoyMadrid().slice(5, 7) - 1;
+    return '<table class="tabla-kc"><thead><tr><th scope="col">' + t("kc_mes") + '</th><th scope="col">' + t("kc_usa") + "</th>" + f.map(function (x) { return '<th scope="col">' + x[0] + "</th>"; }).join("") + "</tr></thead><tbody>" + S.kcMeses(s, hoyMadrid().slice(0, 4)).map(function (v, i) {
+      return "<tr" + (i === hoy ? ' class="es-hoy"' : "") + '><th scope="row">' + m[i] + "</th><td>" + fmt(v || 0, 2) + "</td>" + f.map(function (x) { return "<td>" + fmt(x[1][i] || 0, 2) + "</td>"; }).join("") + "</tr>";
     }).join("") + "</tbody></table>";
   }
   function listaRecortes(s) { return C.recortes(s).map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round((1 - x[2]) * 100) }) + "</li>"; }).join(""); }
@@ -1527,6 +1598,7 @@
     if ($("copa_falta")) $("copa_falta").hidden = S.cubre(s) > 0;
     if ($("cubre")) $("cubre").textContent = s.c ? t("copa_cubre", { p: fmt(S.cubre(s), 0) }) : "";
     if ($("kc_tabla")) $("kc_tabla").innerHTML = tablaKc(s);
+    if ($("rv_res")) $("rv_res").textContent = reservaTxt(r);
     if ($("rd_l")) $("rd_l").innerHTML = listaRecortes(s);
     el.innerHTML = "<span>" + t("te_tocaria") + "</span><strong>" + titular(r) + '</strong><span class="suave">' + (r.estado === "riega" && tandasTxt(r.minutos, r) ? t("cada_tandas", { x: tandasTxt(r.minutos, r) }) + " " : "") + cantidad(r, s) + "</span>" + (r.recorte ? "<span>" + recorteTxt(r) + "</span>" : "") + (av ? '<span class="ojo-t">' + av + "</span>" : "");
   }
@@ -1880,6 +1952,7 @@
   function leerCampo(inp) {
     var f = inp.getAttribute("data-f"), s = borrador.sector;
     if (f === "tope") s.tope = +inp.value;
+    else if (f === "rvp") s.res = RV.conParte(s.res, +inp.value);
     else if (f === "envero") { var en = C.enveroOk(inp.value.slice(5)); if (en) s.envero = en; }
     else if (f === "kc") {
       var bien = true;                                       // se miran los doce: corregir uno no tapa el fallo de otro
@@ -1993,7 +2066,7 @@
       var c = e.getAttribute("data-c");
       if (borrador.sector && ruta().v === "sector") {
         var nuevo = !borrador.para.sectores[borrador.i];
-        if (nuevo) borrador.sector = Object.assign(S.sectorNuevo(c), { suelo: borrador.sector.suelo }); else { ["c", "kc", "envero", "mes"].forEach(function (x) { delete borrador.sector[x]; }); borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; delete borrador.sector.epocas; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
+        if (nuevo) borrador.sector = Object.assign(S.sectorNuevo(c), { suelo: borrador.sector.suelo }); else { ["c", "kc", "fk", "res", "envero", "mes"].forEach(function (x) { delete borrador.sector[x]; }); delete borrador.rv; borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; delete borrador.sector.epocas; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
         pintar();
       } else {
         borrador.cultivo = c; borrador.sector = null;
@@ -2001,6 +2074,18 @@
       }
     },
     rdc: function (e) { var s = borrador.sector, k = e.getAttribute("data-c"); if (k === (s.rdc || "")) return; delete s.epocas; if (k) { s.rdc = k; s.tope = s.tope || C.TOPE; if (s.cultivo === "vina" && !s.envero) s.envero = C.envero(borrador.para.lat, borrador.para.lon).f; } else { delete s.rdc; delete s.tope; } borrador.abierto = $("op_mas").open; pintar(); },
+    vk: function (e) { var k = e.getAttribute("data-c"), s = borrador.sector; if (k === "fao") delete s.fk; else s.fk = k; if (borrador.co) return formConsulta(); borrador.abierto = $("op_mas").open; pintar(); },
+    rv_modo: function (e) {
+      var k = e.getAttribute("data-c"), b = borrador, s = b.sector;
+      b.rv = k; if (k === "lluvia") { s.res = { m: "lluvia", p: s.res ? s.res.p : RV.PARTE }; delete fallo["r" + M.clave(b.para)]; } else if (!s.res || s.res.m !== k) delete s.res;
+      b.abierto = $("op_mas").open; pintar();
+    },
+    rv_nivel: function (e) {
+      var b = borrador, s = b.sector, r = null, no = sinDatos(b.para), hoy = hoyMadrid(), i = (new Date(hoy + "T12:00:00Z").getUTCDay() + 6) % 7, p = s.res ? s.res.p : RV.PARTE;
+      if (!no) r = planDe(b.para, Object.assign({}, s, { res: null }));
+      s.res = S.declara(r, s, +e.getAttribute("data-c"), p, new Date(Date.parse(hoy) - i * 864e5).toISOString().slice(0, 10), i);
+      b.abierto = $("op_mas").open; pintar();
+    },
     kc_tecnico: function () { var s = borrador.sector; s.kc = S.kcMeses(s, hoyMadrid().slice(0, 4)).map(function (v) { return Math.round((v || 0) * 100) / 100; }); borrador.abierto = $("op_mas").open; pintar(); $("kc_0").focus({ preventScroll: true }); },
     kc_app: function () { delete borrador.sector.kc; borrador.abierto = $("op_mas").open; pintar(); },
     rd_ajusta: function () { var s = borrador.sector; s.epocas = C.epocasDe(s); borrador.abierto = $("op_mas").open; pintar(); },
@@ -2120,6 +2205,7 @@
       var b = borrador, p = b.para;
       if (!b.sector.suelo && !b.sector.secano && !b.sector.varios) { $("falta").textContent = t("suelo_falta"); $("f_suelo").focus(); return; }
       if ($("kc_mal") && $("kc_mal").textContent) { $("falta").textContent = t("kc_mal"); return; }
+      if (b.rv === "dicho" && !b.sector.res) { $("falta").textContent = t("rv_falta"); return; }
       if (!b.sector.id) b.sector.id = nuevoId();
       b.sector.ef = S.eficiencia(b.sector.ef);
       p.sectores[b.i || 0] = S.resembrar(p.sectores[b.i || 0], b.sector, b.siembra);
@@ -2388,11 +2474,14 @@
     else if (e.getAttribute("data-g")) leerGotero(e);
   });
 
+  // Al llegar datos: solo se repinta lo que no se esta escribiendo
+  function repintar() { var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || v === "resumen" || v === "mapa" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector" || v === "consulta") previo(); else if (v === "arboles") listaArboles(ruta().p); else if (v === "arbol") resultadoArbol(ruta()); else if (v === "arRuta" && !arbolesDe(ruta().p).r) pintar(); }
+
   function cargarDatos() {
     function pedir(f) {
       return fetch(S.DATOS + f, { credentials: "omit", cache: "no-cache" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); });
     }
-    function listo() { regionesDe = {}; anotarSemanas(); var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || v === "resumen" || v === "mapa" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector" || v === "consulta") previo(); else if (v === "arboles") listaArboles(ruta().p); else if (v === "arbol") resultadoArbol(ruta()); else if (v === "arRuta" && !arbolesDe(ruta().p).r) pintar(); }
+    function listo() { regionesDe = {}; if (avanzarReservas()) escribir(CLAVE, JSON.stringify({ v: 1, parcelas: parcelas })); anotarSemanas(); repintar(); }
     pedir("indice.json").then(function (x) { indice = S.indice(x) || "error"; }, function () { indice = indice || "error"; }).then(function () {
       listo();
       (regiones() || []).forEach(function (r) {
@@ -2404,7 +2493,7 @@
   }
 
   lang = /[?&]lang=ca(&|$)/.test(location.search) ? "ca" : /[?&]lang=es(&|$)/.test(location.search) ? "es" : leer(CLAVE_IDIOMA) === "ca" ? "ca" : "es";
-  cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); cargarTiempo();
+  cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); cargarTiempo(); cargarPasada(); limpiarPasada();
   if ("serviceWorker" in navigator) {
     // La primera vez, los datos se piden antes de que sw.js este en marcha y no quedan guardados: al arrancar, se piden otra vez
     navigator.serviceWorker.addEventListener("controllerchange", cargarDatos);

@@ -4,6 +4,8 @@
  *  - Aspersion: el marco es el de los aspersores; caudal = L/h de cada uno.
  *  - A manta: superficie del sector (m2) y caudal total (m3/h).
  *  - Copa: el Kc de los arboles y la vina depende del suelo que cubre la copa (cultivos.js): en goteo, del ancho medido y el marco; si no, a ojo.
+ *  - Vina sin copa: Kc de la FAO-56 o el publicado que elija el usuario (s.fk, cultivos.js).
+ *  - Reserva del invierno (s.res, reserva.js): apagada de partida; en los que no son anuales, agua que ya habia en el suelo antes de la semana pasada.
  *  - Kc del tecnico (s.kc, 12 meses): se usa tal cual, sin copa ni fase.
  *  - Suelo sin elegir o «no lo se»: se cuenta el arenoso, el que menos agua guarda.
  *  - Anuales: la raiz crece desde la siembra (cultivos.js) y la lluvia, la de la semana pasada y la de esta, solo cuenta hasta el agua
@@ -17,9 +19,9 @@
  *    lo que cabe en las raices (topeSuelo). Antes que partir un dia se proponen mas dias: ver plan().
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./balance.js"), require("./cultivos.js"), require("./goteros.js"));
-  else root.Sectores = factory(root.Balance, root.Cultivos, root.Goteros);
-})(typeof self !== "undefined" ? self : this, function (Balance, Cultivos, Goteros) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./balance.js"), require("./cultivos.js"), require("./goteros.js"), require("./reserva.js"));
+  else root.Sectores = factory(root.Balance, root.Cultivos, root.Goteros, root.Reserva);
+})(typeof self !== "undefined" ? self : this, function (Balance, Cultivos, Goteros, Reserva) {
   "use strict";
 
   // Datos semanales de Capitulo-2, contrato v1 (prototipo_web/CONTRATO_DATOS.md de ese repo). Las regiones, sus limites y sus
@@ -152,6 +154,7 @@
     if (!base) return null;
     var cu = Cultivos.conEpoca(s.cultivo, Cultivos.conCopa(s.cultivo, base, cubre(s)), s.inicio);
     if (s.cultivo === "vina" && s.rdc) cu = Cultivos.vinaManual(cu, cubre(s));      // los recortes del manual van con su Kc
+    else if (s.cultivo === "vina" && !cubre(s)) cu = Cultivos.vinaDe(cu, s.fk);
     if (s.kc) return Object.assign({}, cu, { mes: s.kc });
     return propia(Cultivos.ANUALES, s.cultivo) && posterior(s.pleno, s, cu, d) ? Cultivos.conPleno(cu, inicioDe(s, cu, d), s.pleno) : cu;
   }
@@ -270,6 +273,26 @@
     return c;
   }
 
+  /* Reserva del invierno para esta semana: { antes, ahora } en mm (ver balance.js) y k: "" | pidiendo (falta la lluvia pasada) | caduca (hay que volver a mirar el suelo), o null si no se usa */
+  function reservaDe(datos, s, cu, raw, hecho) {
+    var r = s.res; if (!r || propia(Cultivos.ANUALES, s.cultivo)) return null;
+    if (r.m === "lluvia") {
+      var tr = Reserva.tramo(datos.dias_pasada[0]), x = hecho && hecho.hist; if (!tr) return { k: "", antes: 0, ahora: 0 };
+      if (!Reserva.vale(x, tr)) return { k: "pidiendo", antes: 0, ahora: 0 };
+      var dias = []; for (var i = 0; i < tr.n; i++) dias.push(mas(tr.de, i));
+      return { k: "", antes: Reserva.cuenta(x, tr.n, Cultivos.kcSerie(cu, dias, s.inicio), raw * r.p / 100, Balance.UMBRAL_LLUVIA, hecho.lluvia), ahora: 0 };
+    }
+    var b = Reserva.base(r, datos.dias_semana[0]);
+    return { k: b.caduca ? "caduca" : "", antes: (b.antes || 0) * raw, ahora: (b.ahora || 0) * raw };
+  }
+  /* El usuario dice hoy como esta el suelo (niv, %) y se cuenta la parte p. Se pasa al lunes de esta semana quitando lo que ha llovido y sumando lo gastado desde entonces.
+   * Sin datos de la semana (r = null) se da por bueno para el lunes */
+  function declara(r, s, niv, p, lunes, hoy) {
+    var x = niv * p / 1e4;
+    if (r && r.diario && r.raw > 0) x -= r.diario.slice(0, Math.max(0, hoy)).reduce(function (t, q) { return t + q.lluvia - q.gasta; }, 0) / r.raw;
+    return { m: "dicho", p: p, niv: niv, l: lunes, x: niv ? Math.round(Math.max(0, Math.min(1, x)) * 1000) / 1000 : 0 };
+  }
+
   /* estado: fuera | varios (solo cuentan los arboles sueltos: sin dosis de zona) | secano (no se riega: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
@@ -304,13 +327,16 @@
     var raws = propia(Cultivos.ANUALES, s.cultivo) && Cultivos.raices(cu, datos.dias_semana, s.inicio, s.fase).map(function (z) {
       return Balance.raw(Object.assign({}, cu, { Zr_m: z }), suelo);
     });
-    var r = Balance.semanaEnCurso({
+    var raw = raws ? raws[0] : Balance.raw(cu, suelo), res = reservaDe(datos, s, cu, raw, hecho), sem = {
       et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: lluviaDe(datos.dias_pasada, siar ? siar.lluvia : p.lluvia_pasada, mia), kcPasada: kcs(s, cu, datos.dias_pasada),
-      raw: raws ? raws[0] : Balance.raw(cu, suelo),
+      raw: raw,
       et0Semana: p.semana_hoy, kcSemana: kn, lluviaSemana: lluvia,
       pasados: pasados, eficiencia: ef, superficieM2: inst.m2
-    });
+    };
+    var r = Balance.semanaEnCurso(Object.assign({}, sem, res ? { reservaAntes: res.antes, reservaAhora: res.ahora } : {}));
+    out.raw = raw;
     if (r.neta === null) { out.estado = r.lluviaDesconocida ? "sin_lluvia" : "incompleto"; return out; }
+    if (res) out.reserva = { k: res.k, mm: r.sobrante - Balance.semanaEnCurso(sem).sobrante };      // lo que suma a la cuenta de siempre
     out.sobrante = r.sobrante; out.diario = diario(r.sobrante, kn, p.semana_hoy, lluvia, pasados, raws);
     if (raws) {
       r.neta = Math.max(0, -out.diario[6].queda);
@@ -614,6 +640,8 @@
           if (TOPES.indexOf(+s.max) >= 0) o.max = +s.max;
           if (propia(Cultivos.ARBOLES, s.cultivo) && num(s.c)) o.c = Math.min(num(s.c), MAX_COPA);
           var kc = !propia(Cultivos.ANUALES, s.cultivo) && kcPropio(s.kc); if (kc) o.kc = kc;
+          if (s.cultivo === "vina" && propia(Cultivos.KC_VINAS, s.fk)) o.fk = s.fk;
+          var res = !propia(Cultivos.ANUALES, s.cultivo) && Reserva.limpiar(s.res); if (res) o.res = res;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
           if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; var ep = Cultivos.epocas(s.epocas); if (ep.length) o.epocas = ep; if (s.cultivo === "vina" && Cultivos.enveroOk(s.envero)) o.envero = s.envero; }
           // meses de siembra (a) y cosecha (b) que ha puesto el usuario, en bits: enero es el 0
@@ -638,6 +666,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

@@ -81,7 +81,8 @@
     }
   }
 
-  /* e: {et0Pasada[7], kcPasada[7], lluviaPasada[7], et0Proxima[7], kcProxima[7], raw, eficiencia, superficieM2} */
+  /* e: {et0Pasada[7], kcPasada[7], lluviaPasada[7], et0Proxima[7], kcProxima[7], raw, eficiencia, superficieM2}
+   * reservaAntes (mm, opcional): agua que ya habia en el suelo al empezar la semana pasada (reserva.js); sin ella, cero */
   function necesidad(e) {
     var etcPas = etc(e.kcPasada, e.et0Pasada);
     var pe = lluviaEfectiva(e.lluviaPasada, e.et0Pasada);
@@ -90,7 +91,7 @@
                 litrosPasada: null, litrosProxima: null };
     if (etcPas !== null && pe !== null) {
       out.netaPasada = Math.max(0, etcPas - pe);
-      out.sobrante = Math.min(Math.max(0, pe - etcPas), e.raw);
+      out.sobrante = Math.min(Math.max(0, (e.reservaAntes || 0) + pe - etcPas), e.raw);
     }
     if (out.etcProxima !== null && out.sobrante !== null) out.netaProxima = Math.max(0, out.etcProxima - out.sobrante);
     var ef = e.eficiencia;
@@ -113,7 +114,8 @@
   function semanaEnCurso(e) {
     var ant = necesidad({ et0Pasada: e.et0Pasada, kcPasada: e.kcPasada, lluviaPasada: e.lluviaPasada,
                           et0Proxima: e.et0Pasada, kcProxima: e.kcPasada, raw: e.raw, eficiencia: e.eficiencia,
-                          superficieM2: 0 });
+                          superficieM2: 0, reservaAntes: e.reservaAntes });
+    if (ant.sobrante !== null && e.reservaAhora > 0) ant.sobrante = Math.min(e.raw, Math.max(ant.sobrante, e.reservaAhora));      // agua del suelo este lunes, dicha por el usuario
     var out = { sobrante: ant.sobrante, etcSemana: etc(e.kcSemana, e.et0Semana), lluviaEfectiva: 0,
                 neta: null, bruta: null, litros: null,
                 lluviaDesconocida: ant.lluviaEfectiva === null && completo(e.et0Pasada) };
