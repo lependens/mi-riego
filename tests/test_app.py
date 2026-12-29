@@ -651,6 +651,33 @@ class Calculo(unittest.TestCase):
         self.assertEqual(g("vina", "{rdc:'calidad',envero:'07-17'}")[3], "07-17")
         self.assertEqual(self.js("S.kcMeses(S.sectorNuevo('aguacate'),'2027').length"), 12)
 
+    def test_recorte_libre_en_cualquier_cultivo(self):
+        f = lambda c, e, d, x="": self.js(f"C.parte({{cultivo:'{c}',rdc:'libre',epocas:{e}{x}}},'2027-{d}')")
+        e = "[['07-01','07-31',30],['11-15','02-10',100]]"                                   # la segunda pasa de anio
+        for c in ("citricos", "lechuga", "vina", "olivo"):
+            self.assertEqual([round(f(c, e, d), 6) for d in ("06-30", "07-01", "07-31", "08-01", "11-14", "11-15", "12-31", "01-01", "02-10", "02-11")], [1, .7, .7, 1, 1, 0, 0, 0, 0, 1], c)
+        self.assertAlmostEqual(f("olivo", e, "07-01", ",copa:20"), .7)                          # decide el usuario, tambien en un arbol joven
+        self.assertEqual(self.js("[[['11-15','02-10'],['01-01','01-31']],[['11-15','02-10'],['12-20','01-05']],[['11-15','02-10'],['02-11','03-01']],[['05-01','05-31'],['05-31','06-02']]].map(q=>C.pisan(...q))"), [True, True, False, True])
+        # sobre el Kc de siempre: en vina, el de la FAO-56 y no el del manual del CICYTEX
+        for c, kc in (("vina", .7), ("citricos", self.julio("citricos", "{}")[0])):
+            n, pct, _ = self.julio(c, "{rdc:'libre',epocas:[['07-01','07-31',30]]}")
+            self.assertAlmostEqual(n, kc * .7); self.assertEqual(pct, 30)
+        g = lambda c, o: self.js(f"(q=>[q.rdc||0,q.epocas||0,q.tope||0])(S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('{c}'),{o})]}}]}})[0].sectores[0])")
+        self.assertEqual(g("lechuga", "{rdc:'libre',epocas:[['11-15','02-10',30]],tope:50}"), ["libre", [["11-15", "02-10", 30]], 0])
+        self.assertEqual([g("lechuga", "{rdc:'libre'}"), g("lechuga", "{rdc:'libre',epocas:[]}")], [[0, 0, 0]] * 2)
+
+    def test_serie_del_kc(self):
+        x = self.js("S.serieKc({cultivo:'olivo',sistema:'aspersion',copa:50,rdc:'si',tope:50},'2028-07-15')")
+        self.assertEqual((len(x["dias"]), x["dias"][0], x["dias"][-1], x["desde"]), (366, "2028-01-01", "2028-12-31", None))
+        self.assertAlmostEqual(x["hoy"]["k"], .55 * .91); self.assertEqual(x["hoy"]["p"], .5)
+        self.assertEqual(len(self.js("S.serieKc({cultivo:'olivo',sistema:'aspersion',copa:50,fase:'media'},'2027-07-15').k")), 365)
+        # anual: el ciclo entero desde la siembra, y al marcar que ya cubre el suelo se adelanta el pleno
+        a, b = self.js("['','2027-06-10'].map(q=>S.serieKc({cultivo:'melon',fase:'calendario',inicio:'2027-05-01',pleno:q},'2027-06-15'))")
+        self.assertEqual(len(a["dias"]), self.js("C.de('melon').fases_dias.reduce((t,v)=>t+v)"))
+        self.assertEqual((a["dias"][0], b["desde"][2]), ("2027-05-01", "2027-06-10")); self.assertGreater(b["hoy"]["k"], a["hoy"]["k"])
+        self.assertEqual(max(a["k"]), self.js("C.de('melon').Kc_mid"))
+        self.assertIsNone(self.js("S.serieKc({cultivo:'lechuga',fase:'calendario',inicio:'2027-08-01'},'2027-06-15').hoy.k"))
+
     def test_suelo_sin_elegir(self):
         # se cuenta el arenoso, y lo guardado antes no cambia
         self.assertEqual(self.js("['','nose','franco_arenoso'].map(k=>S.plan(d,R,p,Object.assign({},s,{suelo:k})).neta)"), [18, 18, 18])
@@ -665,7 +692,7 @@ class Calculo(unittest.TestCase):
         f = lambda e, d, x="cultivo:'vina',rdc:'calidad',tope:10,copa:20": self.js(f"C.parte({{{x},epocas:{e}}},'2027-{d}')")
         e = "[['05-01','07-20',30],['07-21','09-15',100]]"          # manda lo suyo, sin maximo y tambien con poca copa
         self.assertEqual([f(e, d) for d in ("04-30", "05-01", "07-20", "07-21", "09-15", "09-16")], [1, .7, .7, 0, 0, 1])
-        self.assertEqual([f("[['07-01','06-01',50]]", "07-01"), f("[['06-01','07-01',20],['06-15','08-01',50]]", "06-20")], [1, .8])      # al reves no recorta; si se pisan, la primera
+        self.assertEqual([f("[['07-01','06-01',50]]", "07-01"), f("[['06-01','07-01',20],['06-15','08-01',50]]", "06-20")], [.5, .8])      # al reves pasa de un anio al siguiente; si se pisan, la primera
         self.assertEqual(f(e, "06-01", "cultivo:'vina',rdc:''"), 1)          # apagado, nada
         self.assertEqual(self.js("[C.epocasDe({cultivo:'vina',rdc:'calidad',tope:50}),C.epocasDe({cultivo:'olivo',rdc:'si',tope:50,copa:20})]"), [[["04-01", "07-31", 50], ["08-01", "10-31", 50]], [["07-01", "09-15", 0]]])
         self.assertEqual(self.js("[C.mmdd(6,31),C.mmdd(2,30),C.mmdd(12,5)]"), ["06-30", "02-28", "12-05"])

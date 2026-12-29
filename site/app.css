@@ -388,3 +388,17 @@ label.boton { cursor: pointer; }
 .tabla-kc th, .tabla-kc td { padding: .45rem .4rem; border-bottom: 1px solid var(--linea); text-align: right; font-variant-numeric: tabular-nums; }
 .tabla-kc th:first-child { text-align: left; font-weight: 500; }
 .tabla-kc .es-hoy th, .tabla-kc .es-hoy td { font-weight: 800; background: var(--fondo); }
+/* Kc por fechas */
+.kc-g { padding-bottom: 0; }
+.kc-g text.m { text-anchor: middle; }
+.kc-g text.fuerte { font-weight: 700; fill: var(--tinta); }
+.kc-g .hoy { stroke: var(--tinta); stroke-width: 1.5; }
+.kc-g .fino { stroke-width: 1.5; }
+.kc-g .corte { stroke: var(--agua); stroke-width: 3; }
+.kc-g .antes { fill: none; stroke: #8a3b00; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.c-corte { fill: #0b5c8a1f; }
+.kc-g .f0 { fill: #b9d3bf; } .kc-g .f1 { fill: #7fae88; } .kc-g .f2 { fill: var(--verde); } .kc-g .f3 { fill: var(--sol); }
+.leyenda .raya.corte { background: var(--agua); }
+.leyenda .raya.antes { background: repeating-linear-gradient(90deg, #8a3b00 0 4px, transparent 4px 7px); }
+.op small { display: block; font-weight: 500; font-size: .88rem; }
+a.op.pagina { flex-direction: column; min-height: 64px; }

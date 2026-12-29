@@ -38,6 +38,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Riego deficitario en viña, almendro y olivo, con recorte máximo (29-12).
 - [x] Riego deficitario: cambiar fechas y recortes según el técnico de cada uno (29-12).
 - [x] Riego deficitario: Kc del mismo manual en viña, fecha de envero y olivo solo de almazara (29-12).
+- [x] Kc por fechas en una gráfica, y recortes por fechas y tanto por ciento en cualquier cultivo de regadío (29-12).
 - [ ] Cambio de fase dentro de una semana: revisar (C6 de la auditoría 10 de Capitulo-2).
 - [ ] Revisión de un agrónomo antes de un piloto: raíces, copa, cultivos añadidos y marcos de partida.
 
