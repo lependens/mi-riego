@@ -31,6 +31,24 @@ class Calculo(unittest.TestCase):
         self.assertEqual(o.returncode, 0, o.stderr)
         return json.loads(o.stdout)
 
+    def test_consulta_rapida(self):
+        def co(hoy, regado="null", sector="s"):
+            return self.js(f"(x=>[x.estado,x.n,x.falta,x.minutos||0,x.bruta])(S.consulta(d,R,p,{sector},{hoy},{regado}))")
+        lunes = co(0)
+        self.assertEqual(lunes[:2], ["riega", 5])
+        self.assertEqual(lunes[2], lunes[4])
+        self.assertEqual(co(5)[1], 2)                               # sabado: solo caben dos riegos, con la misma agua
+        self.assertEqual(co(5)[4], lunes[4])
+        self.assertEqual(co(6)[1], 1)
+        sin = co(2, sector="Object.assign({},s,{q:0})")              # sin caudal hay litros, pero nunca horas
+        self.assertEqual((sin[0], sin[2], sin[3]), ("sin_caudal", lunes[4], 0))
+        self.assertAlmostEqual(co(2, "{mm:3}", "Object.assign({},s,{q:0})")[2], lunes[4] - 3)
+        self.assertAlmostEqual(co(2, "{horas:1}")[2], lunes[4] - 8 * 4 / 20)
+        self.assertLess(co(2, "{mm:%f}" % (lunes[4] / 2))[1], 5)
+        for q in ("4", "0"):
+            self.assertEqual(co(2, "{mm:99}", "Object.assign({},s,{q:%s})" % q)[0], "hecho")
+        self.assertEqual(co(6, "{mm:3}")[1], 1)                      # con riego apuntado y en domingo sigue saliendo uno
+
     def test_horas_por_riego(self):
         r = self.js("S.plan(d,R,p,s)")
         # ETc 21 mm - lluvia 3 mm = 18 netos; /0,9 = 20 mm; x 20 m2 = 400 L; / 32 L/h = 12,5 h; / 5 riegos = 2 h 30
