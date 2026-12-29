@@ -89,5 +89,6 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Todas las funciones publicadas, por grupos, con índice de secciones y capturas nuevas (29-12).
 - [ ] Al publicar una función, añadirla en «Todo lo que hace», y quitar las marcas «Nuevo» cuando dejen de serlo.
 - [ ] Al cambiar una pantalla de la app, rehacer sus capturas de `site/web/`.
+- [ ] Cuando Capitulo-2 sirva Murcia y Castilla-La Mancha: pasarlas a «En pruebas» en la tabla, la portada, «Más zonas», el texto de la lluvia y el README, y leer sus cifras del índice (`murcia` y `castilla_la_mancha`).
 - [ ] Al cerrar un estudio de Capitulo-2 o añadir una región, revisar la tabla de zonas: las cifras de las regiones servidas se leen solas; las demás filas, no.
 - [ ] Error semanal isla por isla en Baleares: necesita un estudio de Capitulo-2.
