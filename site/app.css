@@ -286,3 +286,11 @@ label.boton { cursor: pointer; }
 #barra a { position: relative; }
 .num-t { position: absolute; top: 4px; left: calc(50% + 5px); min-width: 20px; padding: 0 5px; border-radius: 10px; background: #a34e00; color: #fff; font-size: .8rem; line-height: 20px; font-weight: 750; text-align: center; }
 @media (max-width: 22.5rem) { .apuntes li { gap: .5rem; } .apuntes li > .marca { margin: 0; } }
+.foto { display: flex; flex-direction: column; gap: .5rem; }
+.foto img { display: block; width: 100%; max-height: 24rem; object-fit: contain; background: var(--linea); border-radius: 12px; }
+.nota-t, .apuntes li span.peq { white-space: pre-line; }
+.nota-t { overflow-wrap: anywhere; }
+.apuntes a.ir-t { text-decoration: none; }
+.sello.cerrada { flex-wrap: wrap; align-items: center; }
+.sello.cerrada a { font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.boton:disabled { opacity: .55; }

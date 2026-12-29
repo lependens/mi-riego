@@ -4,7 +4,7 @@
  * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, T = window.TEXTOS_PARCELAS;
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, T = window.TEXTOS_PARCELAS;
   var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
@@ -14,7 +14,7 @@
     "Tarragona,Teruel,Toledo,Valencia,Valladolid,Bizkaia,Zamora,Zaragoza").split(",").map(function (n, i) { return { codigo: i + 1, nombre: n }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
   var app = document.getElementById("app"), pie = document.getElementById("pie"), barra = document.getElementById("barra");
   var indice = null, datos = {}, parcelas = [], apuntes = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, dia = "", rutaAnt = null,
-    diaCua = "", mesCua = "", recientes = {};      // cuaderno: dia elegido ("" = hoy), mes a la vista y tareas recien marcadas
+    diaCua = "", mesCua = "", recientes = {}, cerrada = "", fotoF = null;      // cuaderno: dia elegido ("" = hoy), mes a la vista, tareas recien marcadas, la ultima y la foto del formulario
 
   function t(k, v) {
     var s = T[lang][k];
@@ -126,7 +126,7 @@
   // ------------------------------------------------------------ rutas
   function ruta() {
     var m = location.hash.replace(/^#\/?/, "").split("/");
-    if (m[0] === "cuaderno") return m[1] === "nuevo" ? { v: "formApunte", tipo: ["abono", "nota", "tarea", "cosecha"].indexOf(m[2]) >= 0 ? m[2] : "riego" } : m[1] === "apuntar" ? { v: "elegirApunte" } : m[1] === "siembra" ? { v: "siembras" } : { v: "cuaderno", lista: m[1] === "lista" };
+    if (m[0] === "cuaderno") return m[1] === "nuevo" ? { v: "formApunte", tipo: ["abono", "nota", "tarea", "cosecha"].indexOf(m[2]) >= 0 ? m[2] : "riego" } : m[1] === "apuntar" ? { v: "elegirApunte" } : m[1] === "siembra" ? { v: "siembras" } : m[1] === "tarea" ? { v: "tarea", id: m[2] || "" } : { v: "cuaderno", lista: m[1] === "lista" };
     if (m[0] === "mas") return { v: "mas" };
     if (m[0] === "hoja" && parcelas.length) { var fi = ""; try { fi = decodeURIComponent(m[1] || ""); } catch (e) { /* direccion rota: todas */ } return { v: "hoja", finca: parcelas.some(function (x) { return x.finca === fi; }) ? fi : "" }; }
     if (m[0] === "resumen") { var si = sitioDe(m[1], m[2]); if (si) return { v: "resumen", s: si }; }
@@ -153,10 +153,10 @@
     if (mapa) { mapa.remove(); mapa = null; }
     document.documentElement.lang = lang;
     document.body.className = r.v === "casa" || r.v === "cuaderno" || r.v === "mas" ? "" : "hoja";
-    if (cambia) { aviso = ""; recientes = {}; }
+    if (cambia) { aviso = ""; recientes = {}; cerrada = ""; }
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
-    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, elegirApunte: elegirApunte, siembras: siembras, mas: mas })[r.v](r);
+    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, elegirApunte: elegirApunte, siembras: siembras, tarea: verTarea, mas: mas })[r.v](r);
     pintarPie(r); pintarBarra(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
     if (cambia && rutaAnt !== null) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
@@ -170,7 +170,7 @@
     pie.innerHTML = r.v === "casa" ? "<p>" + t(guarda ? "guardado" : "no_guarda") + "</p>" : r.v === "ver" || r.v === "resumen" ? fuentes() : r.v === "parcela" ? "<p>" + t("pie_priv_txt") + "</p>" : "";
   }
   function pintarBarra(r) {
-    var act = r.v === "cuaderno" || r.v === "elegirApunte" || r.v === "siembras" || (r.v === "formApunte" && !r.p) ? "cuaderno" : r.v === "mas" ? "mas" : "riego";
+    var act = r.v === "cuaderno" || r.v === "elegirApunte" || r.v === "siembras" || r.v === "tarea" || (r.v === "formApunte" && !r.p) ? "cuaderno" : r.v === "mas" ? "mas" : "riego";
     var hoy = hoyMadrid(), n = Q.pendientes(apuntes).filter(function (a) { return a.fecha <= hoy; }).length;      // tareas de hoy o atrasadas
     barra.setAttribute("aria-label", t("menu"));
     barra.innerHTML = [["riego", "#/", "M12 3c4 5.200 7 8.600 7 12a7 7 0 0 1-14 0c0-3.400 3-6.800 7-12z"], ["cuaderno", "#/cuaderno", "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"], ["mas", "#/mas", "M4 7h16M4 12h16M4 17h16"]].map(function (x) {
@@ -1006,12 +1006,16 @@
     return '<button type="button" class="casilla-t" data-a="tarea" data-i="' + a.id + '" data-k="t' + lista + a.id + '" aria-pressed="' + !!a.hecha + '" aria-label="' + t("ta_marca", { q: esc(a.texto) }) + '"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/>' +
       (a.hecha ? '<path d="M7 12.500l3.500 3.500 6.500-7"/>' : "") + "</svg></button>";
   }
+  // Nota y comentario de una tarea, y si lleva foto. La foto se ve al abrirla
+  function extraHTML(a) {
+    return [a.nota, a.cierre].filter(Boolean).map(function (x) { return '<span class="peq">' + esc(x) + "</span>"; }).join("") + (a.foto || a.fotoc ? '<span class="peq suave">' + t("fo_con") + "</span>" : "");
+  }
   // Un apunte en una fila. Lo que sale de la zona (siembra, fin de ciclo) se corrige alli: no se borra aqui
   function apunteHTML(a, conFecha, conCasilla) {
     var q = queDe(a), et = t("t_" + (a.tipo === "tarea" && a.hecha ? "hecha" : a.tipo));
     return '<li' + (a.tipo === "tarea" && a.hecha && conCasilla ? ' class="tachada"' : "") + ">" + (a.tipo === "tarea" && conCasilla ? casillaHTML(a, "d") : marcaSVG(marcaDe(a), 24)) + '<div><span class="suave peq">' + (conFecha ? fecha(a.fecha, true) + " · " : "") + et + "</span><strong>" + esc(q) + '</strong><span class="peq">' +
-      esc(a.id ? dondeDe(a) : a.parcela) + (conFecha && a.id && a.sigpac ? " · SIGPAC " + a.sigpac : "") + "</span>" + ((a.tipo === "abono" || a.tipo === "cosecha") && a.texto ? '<span class="peq">' + esc(a.texto) + "</span>" : "") + (a.tipo === "fin" ? '<span class="peq">' + t("c_fin") + "</span>" : "") + "</div>" +
-      (a.id ? '<button type="button" class="no-papel" data-a="borrar_apunte" data-i="' + a.id + '" data-k="x' + a.id + '" aria-label="' + t(armado === "x" + a.id ? "seguro" : "borrar_a") + ": " + esc(q) + '">' + t(armado === "x" + a.id ? "seguro" : "borrar_a") + "</button>" :
+      esc(a.id ? dondeDe(a) : a.parcela) + (conFecha && a.id && a.sigpac ? " · SIGPAC " + a.sigpac : "") + "</span>" + ((a.tipo === "abono" || a.tipo === "cosecha") && a.texto ? '<span class="peq">' + esc(a.texto) + "</span>" : "") + extraHTML(a) + (a.tipo === "fin" ? '<span class="peq">' + t("c_fin") + "</span>" : "") + "</div>" +
+      (a.tipo === "tarea" ? '<a class="ver-z no-papel" href="#/cuaderno/tarea/' + a.id + '" aria-label="' + t("ta_ver_t") + ": " + esc(q) + '">' + t("c_ver") + "</a>" : a.id ? '<button type="button" class="no-papel" data-a="borrar_apunte" data-i="' + a.id + '" data-k="x' + a.id + '" aria-label="' + t(armado === "x" + a.id ? "seguro" : "borrar_a") + ": " + esc(q) + '">' + t(armado === "x" + a.id ? "seguro" : "borrar_a") + "</button>" :
         '<a class="ver-z no-papel" href="#/p/' + a.p + "/" + a.i + '" aria-label="' + t("c_ver_z") + ": " + esc(q) + '">' + t("c_ver") + "</a>") + "</li>";
   }
   function nombreMes(ym) { return mayus(new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(ym + "-01T12:00:00Z"))); }
@@ -1022,6 +1026,8 @@
     todo.forEach(function (a) { if (a.parcela) ps[a.parcela] = 1; });
     var nombres = Object.keys(ps).sort(); if (filtro && !ps[filtro]) filtro = "";
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
+    var c = apuntes.filter(function (a) { return a.id === cerrada && a.hecha; })[0];
+    if (c && !aviso) h.push('<p class="sello cerrada" role="status"><span>' + t("ta_cerrada") + '</span> <a href="#/cuaderno/tarea/' + c.id + '">' + t("ta_mas") + "</a></p>");
     if (!parcelas.length) h.push("<p>" + t("cua_sin_parcela") + '</p><a class="boton lleno" href="#/nueva">' + t("anadir") + "</a>");
     if (parcelas.length || apuntes.length) {
       h.push('<nav class="vistas no-papel" aria-label="' + t("b_cuaderno") + '">' + [["c_mes", "#/cuaderno", !r.lista], ["c_lista", "#/cuaderno/lista", r.lista]].map(function (x) { return '<a class="op" href="' + x[1] + '"' + (x[2] ? ' aria-current="page"' : "") + ">" + t(x[0]) + "</a>"; }).join("") + "</nav>");
@@ -1059,8 +1065,8 @@
     var pe = Q.pendientes(l, recientes);
     if (pe.length) h.push("<section><h2>" + t("ta_pend") + '</h2><ul class="apuntes">' + pe.map(function (a) {
       var tarde = a.fecha < hoy && !a.hecha;
-      return "<li" + (a.hecha ? ' class="tachada"' : "") + ">" + casillaHTML(a, "p") + '<button type="button" class="ir-t" data-a="c_dia" data-f="' + a.fecha + '" data-k="i' + a.id + '"><span><strong>' + esc(a.texto) + '</strong><span class="peq">' + esc(dondeDe(a)) + "</span></span><span" + (tarde ? ' class="c-falta"' : a.fecha === hoy ? ' class="c-toca"' : ' class="suave"') + ">" +
-        (tarde ? "<span>" + t("ta_atras") + "</span>" : "") + (a.fecha === hoy ? mayus(t("llu_hoy")) : a.fecha === new Date(Date.parse(hoy) + 864e5).toISOString().slice(0, 10) ? mayus(t("i_manana")) : fecha(a.fecha, true)) + "</span></button></li>";
+      return "<li" + (a.hecha ? ' class="tachada"' : "") + ">" + casillaHTML(a, "p") + '<a class="ir-t" href="#/cuaderno/tarea/' + a.id + '" data-k="i' + a.id + '"><span><strong>' + esc(a.texto) + '</strong><span class="peq">' + esc(dondeDe(a)) + "</span></span><span" + (tarde ? ' class="c-falta"' : a.fecha === hoy ? ' class="c-toca"' : ' class="suave"') + ">" +
+        (tarde ? "<span>" + t("ta_atras") + "</span>" : "") + (a.fecha === hoy ? mayus(t("llu_hoy")) : a.fecha === new Date(Date.parse(hoy) + 864e5).toISOString().slice(0, 10) ? mayus(t("i_manana")) : fecha(a.fecha, true)) + "</span></a></li>";
     }).join("") + "</ul></section>");
     return h.join("");
   }
@@ -1079,6 +1085,56 @@
       return '<a class="fila-p" href="#/p/' + x.p.id + (campo ? "/" : "/sector/") + x.i + '"><span class="cuerpo"><strong class="nom">' + nombreSector(x.p, x.i) + " · " + esc(x.p.nombre) + '</strong><span class="suave">' + (campo ? t("si_en", { f: fecha(x.s.inicio, true) }) : t(fin ? "si_libre" : "si_sin")) + "</span></span></a>";
     }).join("") + "</div>" : "");
   }
+  // ---- foto de una tarea. fotoF: null, sin tocar; "", quitada; "data:...", nueva
+  function fotoHTML(id) {
+    return '<div class="foto"><div id="foto_v">' + (id ? imagenHTML(id, "fo_altc") : "") + '</div><label class="boton" for="a_foto"><span id="foto_b">' + t(id ? "fo_otra" : "fo_pon") + '</span><input type="file" id="a_foto" accept="image/*" class="oculto"></label><button type="button" class="boton plano rojo" id="foto_q" data-a="foto_quita"' + (id ? "" : " hidden") + ">" + t("fo_quita") + '</button><p id="foto_e" class="suave peq" role="status">' + t("fo_det") + "</p></div>";
+  }
+  function imagenHTML(id, alt) { return '<img data-foto="' + id + '" alt="' + t(alt) + '">'; }
+  function traerFotos() {
+    var l = [].slice.call(app.querySelectorAll("img[data-foto]")); if (!l.length) return;
+    F.leer(l.map(function (e) { return e.getAttribute("data-foto"); })).catch(function () { return {}; }).then(function (o) {
+      l.forEach(function (e) {
+        var u = o[e.getAttribute("data-foto")];
+        if (u) { e.src = u; return; }
+        var q = document.createElement("p"); q.className = "suave peq"; q.textContent = t("fo_falta"); if (e.parentNode) e.parentNode.replaceChild(q, e);
+      });
+    });
+  }
+  function ponFoto(u) {
+    fotoF = u; $("foto_v").innerHTML = u ? '<img alt="' + t("fo_alt") + '">' : ""; if (u) $("foto_v").firstChild.src = u;
+    $("foto_b").textContent = t(u ? "fo_otra" : "fo_pon"); $("foto_q").hidden = !u; $("foto_e").textContent = t("fo_det"); $("falta").textContent = "";
+  }
+  function leerFoto(e) {
+    var f = e.files[0]; if (!f) return;
+    e.value = ""; $("foto_e").textContent = t("fo_espera"); ocupado(true);
+    F.reducir(f).then(function (u) { if (e.isConnected) ponFoto(u); }, function () { if (e.isConnected) $("foto_e").textContent = t("fo_mal"); }).then(function () { ocupado(false); });
+  }
+  // Mientras se prepara o se guarda una foto no se puede guardar dos veces ni sin ella
+  function ocupado(si) { app.querySelectorAll("[data-guarda]").forEach(function (b) { b.disabled = si; }); }
+  // Primero la foto y despues el apunte: si no cabe, no queda una tarea que diga que la tiene. `listo(id)`: el de la foto nueva, o ""
+  function conFoto(listo) {
+    if (!fotoF) return listo("");
+    var id = nuevoId(), o = {}; o[id] = fotoF; ocupado(true);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    F.guardar(o).then(function () { listo(id); }, function () { ocupado(false); if ($("falta")) $("falta").textContent = t("fo_no"); });
+  }
+  function sinFotos(ids) { if (ids.length) F.borrar(ids).catch(function () {}); }
+
+  function verTarea(r) {
+    var a = apuntes.filter(function (x) { return x.id === r.id && x.tipo === "tarea"; })[0], h = [volver("#/cuaderno", t("b_cuaderno"))];
+    fotoF = null;
+    if (!a) { app.innerHTML = h[0] + "<h1>" + t("ta_una") + "</h1><p>" + t("ta_no_esta") + "</p>"; return; }
+    h.push("<h1>" + esc(a.texto) + '</h1><p class="suave">' + mayus(diaLargo(a.fecha)) + "<br>" + esc(dondeDe(a)) + "</p>");
+    if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
+    if (a.nota) h.push('<p class="nota-t">' + esc(a.nota) + "</p>");
+    if (a.foto) h.push('<div class="foto">' + imagenHTML(a.foto, "fo_alt") + "</div>");
+    h.push("<section><h2>" + t(a.hecha ? "t_hecha" : "ta_cerrar") + '</h2><label class="campo" for="a_cierre">' + t("ta_cierre") + '<textarea id="a_cierre" rows="2" maxlength="300">' + esc(a.cierre || "") + "</textarea></label>" + fotoHTML(a.fotoc || "") +
+      '<p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-guarda data-a="cerrar">' + t(a.hecha ? "ta_guarda" : "ta_hecho") + "</button></section>");
+    if (a.hecha) h.push('<button type="button" class="boton" data-guarda data-a="cerrar" data-abre>' + t("ta_abre") + "</button>");
+    h.push('<button type="button" class="boton plano rojo" data-guarda data-a="borrar_apunte" data-i="' + a.id + '" data-k="x' + a.id + '">' + t("ta_borra") + "</button>");
+    app.innerHTML = h.join("");
+    traerFotos();
+  }
   function formApunte(r) {
     if (!parcelas.length) return ir("#/cuaderno", true);
     var h = [volver(r.p ? "#/p/" + r.p.id + "/" + r.i : "#/cuaderno", r.p ? r.p.nombre : t("b_cuaderno")) + "<h1>" + t("n_" + r.tipo) + "</h1>"], hoy = hoyMadrid(), sug = null, tarea = r.tipo === "tarea";
@@ -1095,7 +1151,9 @@
     if (r.tipo === "abono") h.push(campo("a_prod", t("a_prod"), 'maxlength="80"') + campo("a_kg", t("a_kg"), 'inputmode="decimal"'));
     if (r.tipo === "cosecha") h.push(campo("a_kilos", t("co_kg"), 'inputmode="decimal" maxlength="12"'));
     if (r.tipo !== "riego" && !tarea) h.push('<label class="campo" for="a_txt">' + t(r.tipo === "nota" ? "t_nota" : "a_obs") + '<textarea id="a_txt" rows="3" maxlength="300"></textarea></label>');
-    h.push('<p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-a="apuntar">' + t("guardar") + "</button>" + (tarea ? '<button type="button" class="boton" data-a="apuntar" data-cal>' + t("ta_cal") + '</button><p class="suave peq">' + t("ta_cal_det") + "</p>" : ""));
+    fotoF = null;
+    if (tarea) h.push('<label class="campo" for="a_nota">' + t("ta_nota") + '<textarea id="a_nota" rows="2" maxlength="300"></textarea></label>' + fotoHTML(""));
+    h.push('<p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-guarda data-a="apuntar">' + t("guardar") + "</button>" + (tarea ? '<button type="button" class="boton" data-guarda data-a="apuntar" data-cal>' + t("ta_cal") + '</button><p class="suave peq">' + t("ta_cal_det") + "</p>" : ""));
     app.innerHTML = h.join("");
   }
 
@@ -1104,9 +1162,14 @@
     var q = "?lang=" + lang, ios = /iPhone|iPad|iPod/.test(navigator.userAgent), puesta = window.matchMedia("(display-mode: standalone)").matches;
     app.innerHTML = "<h1>" + t("b_mas") + "</h1>" + (aviso ? '<p class="sello" role="status">' + esc(aviso) + "</p>" : "") +
       (puesta ? "" : "<section><h2>" + t("instalar_t") + "</h2><p>" + t(ios ? "instalar_ios" : "instalar") + "</p>" + (instalar ? '<button type="button" class="boton" data-a="instalar">' + t("instalar_b") + "</button>" : ios ? "" : '<p class="suave peq">' + t("instalar_no") + "</p>") + "</section>") +
-      "<section><h2>" + t("copia_t") + "</h2><p>" + t("copia") + '</p><button type="button" class="boton" data-a="copia">' + t("copia_b") + '</button><label class="boton plano" for="restaura">' + t("copia_r") + '<input type="file" id="restaura" accept=".json,application/json" class="oculto"></label></section>' +
+      "<section><h2>" + t("copia_t") + "</h2><p>" + t("copia") + '</p><p id="copia_f" class="suave peq" hidden></p><button type="button" class="boton" data-a="copia">' + t("copia_b") + '</button><label class="boton plano" for="restaura">' + t("copia_r") + '<input type="file" id="restaura" accept=".json,application/json" class="oculto"></label></section>' +
       '<section class="enlaces"><h2>' + t("info_t") + '</h2><a href="info.html' + q + '">' + t("pie_web") + '</a><a href="' + WEB + q + '">' + t("pie_datos") + '</a><a href="' + WEB + q + '#marcador">' + t("pie_acierto") + '</a><a href="' + WEB + q + '#boletin">' + t("pie_boletin") + '</a><a href="privacidad.html' + q + '">' + t("pie_priv") + "</a></section>" +
       '<p class="suave peq">' + t("pie_priv_txt") + '</p><div class="suave peq">' + fuentes() + "</div>";
+    var ids = F.de(apuntes);
+    if (ids.length) F.leer(ids).then(function (o) {
+      var e = $("copia_f"), n = Object.keys(o).length; if (!e || !n) return;
+      e.hidden = false; e.textContent = t(n === 1 ? "fo_copia_una" : "fo_copia", { n: n, m: fmt(Math.max(.1, F.peso(o) / 1e6), 1) });
+    }).catch(function () {});
   }
   var instalar = null;
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); instalar = e; if (ruta().v === "mas") pintar(); });
@@ -1122,6 +1185,8 @@
       if (!p.length && !q.length) throw new Error("vacia");
       parcelas = unir(parcelas, p); apuntes = unir(apuntes, q);
       aviso = guardar() && guardarApuntes() ? t("copia_ok", { p: p.length, a: q.length }) : t("no_guarda");
+      var o = F.limpiar(j.fotos), n = Object.keys(o).length;
+      if (n) return F.guardar(o).then(function () { aviso += t("fo_rec", { n: n }); }, function () { aviso += t("fo_rec_mal"); });
     }).catch(function () { aviso = t("copia_mal"); }).then(pintar);
   }
 
@@ -1394,12 +1459,34 @@
         if (tarea && !a.texto) return mal("ta_vacia");
         if (!tarea && r.tipo !== "cosecha" && !(r.tipo === "abono" ? a.producto : a.texto)) return mal("mal_vacio");
       }
-      apuntes = apuntes.concat(Q.limpiar({ apuntes: [a] }));
-      var ok = guardarApuntes(), fuera = e.hasAttribute("data-cal");
-      if (fuera) bajar("tarea-" + f + ".ics", Q.ics(a, p ? p.nombre + " · " + T[lang].cultivos[a.cultivo] : todaFinca(), new Date()), "text/calendar;charset=utf-8");
-      if (!r.p) { diaCua = f; mesCua = f.slice(0, 7); }
-      ir(r.p ? "#/p/" + p.id + "/" + i : "#/cuaderno", true);
-      aviso = t(!ok ? "no_guarda" : fuera ? "ta_cal_ok" : "apuntado"); pintar();
+      if (tarea) a.nota = $("a_nota").value.trim();
+      var clave = location.hash;
+      conFoto(function (foto) {
+        if (foto) a.foto = foto;
+        apuntes = apuntes.concat(Q.limpiar({ apuntes: [a] }));
+        var ok = guardarApuntes(), fuera = e.hasAttribute("data-cal");
+        if (fuera) bajar("tarea-" + f + ".ics", Q.ics(a, (p ? p.nombre + " · " + T[lang].cultivos[a.cultivo] : todaFinca()) + (a.nota ? "\n" + a.nota : ""), new Date()), "text/calendar;charset=utf-8");
+        if (!r.p) { diaCua = f; mesCua = f.slice(0, 7); }
+        if (location.hash !== clave) return pintar();      // se ha ido mientras se guardaba la foto
+        ir(r.p ? "#/p/" + p.id + "/" + i : "#/cuaderno", true);
+        aviso = t(!ok ? "no_guarda" : fuera ? "ta_cal_ok" : "apuntado"); pintar();
+      });
+    },
+    foto_quita: function () { ponFoto(""); $("a_foto").focus(); },
+    // Da la tarea por hecha o la devuelve a pendiente, con el comentario y la foto que haya
+    cerrar: function (e) {
+      var id = ruta().id, texto = $("a_cierre").value.trim(), hecha = !e.hasAttribute("data-abre"), quita = fotoF === "", clave = location.hash;
+      conFoto(function (foto) {
+        var viejas = [];
+        apuntes = Q.limpiar({ apuntes: apuntes.map(function (a) {
+          if (a.id !== id) return a;
+          if (a.fotoc && (foto || quita)) viejas.push(a.fotoc);
+          return Object.assign({}, a, { hecha: hecha, cierre: texto, fotoc: foto || (quita ? "" : a.fotoc) });
+        }) });
+        var ok = guardarApuntes(); if (ok) sinFotos(viejas);
+        if (location.hash !== clave) return pintar();
+        ir("#/cuaderno", true); aviso = t(!ok ? "no_guarda" : hecha ? "ta_cerrada" : "apuntado"); pintar();
+      });
     },
     idea: function (e) { $("a_txt").value = e.textContent; $("falta").textContent = ""; },
     c_dia: function (e) { diaCua = e.getAttribute("data-f"); mesCua = diaCua.slice(0, 7); armado = null; pintar(); },
@@ -1411,12 +1498,19 @@
     tarea: function (e) {
       var id = e.getAttribute("data-i");
       apuntes = apuntes.map(function (a) { return a.id === id ? Object.assign({}, a, { hecha: !a.hecha }) : a; });
-      recientes[id] = 1; aviso = guardarApuntes() ? "" : t("no_guarda"); pintar();
+      recientes[id] = 1; cerrada = id; aviso = guardarApuntes() ? "" : t("no_guarda"); pintar();
     },
     borrar_apunte: function (e) {
       var id = e.getAttribute("data-i");
-      if (armado !== "x" + id) { armado = "x" + id; pintar(); return; }
-      apuntes = apuntes.filter(function (a) { return a.id !== id; }); armado = null; aviso = guardarApuntes() ? "" : t("no_guarda"); pintar();
+      if (armado !== "x" + id) {
+        armado = "x" + id;
+        if (ruta().v === "tarea") { e.textContent = t("seguro"); e.classList.add("seguro"); } else pintar();      // en la tarea puede haber algo escrito
+        return;
+      }
+      var fotos = F.de(apuntes.filter(function (a) { return a.id === id; })), ok;
+      apuntes = apuntes.filter(function (a) { return a.id !== id; }); armado = null; ok = guardarApuntes(); if (ok) sinFotos(fotos);
+      if (ruta().v === "tarea") ir("#/cuaderno", true);
+      aviso = ok ? "" : t("no_guarda"); pintar();
     },
     csv: function () {
       var hoy = hoyMadrid(), l = delFiltro(apuntes.concat(hitosTodos().filter(function (a) { return a.fecha <= hoy && a.tipo !== "fin"; })));
@@ -1430,7 +1524,13 @@
       Promise.resolve().then(function () { return navigator.share ? navigator.share({ text: x }) : copiar(); }).catch(function (e) { if (!e || e.name !== "AbortError") return Promise.resolve().then(copiar).catch(function () { dice("hoja_mal"); }); });
     },
     imprimir: function () { window.print(); },
-    copia: function () { bajar("mis-parcelas-" + hoyMadrid() + ".json", JSON.stringify({ v: 1, parcelas: parcelas, apuntes: apuntes }), "application/json"); },
+    // Las fotos van dentro. Si no se pueden leer, la copia sale igual y se dice
+    copia: function () {
+      var ids = F.de(apuntes);
+      function baja(o) { bajar("mis-parcelas-" + hoyMadrid() + ".json", JSON.stringify(Object.assign({ v: 1, parcelas: parcelas, apuntes: apuntes }, ids.length ? { fotos: o } : {})), "application/json"); }
+      if (!ids.length) return baja({});
+      F.leer(ids).then(baja, function () { baja({}); aviso = t("fo_copia_no"); if (ruta().v === "mas") pintar(); });
+    },
     instalar: function () { if (instalar) { instalar.prompt(); instalar = null; pintar(); } },
     quitar: function (e) {
       if (armado !== "quitar") { armado = "quitar"; e.textContent = t("quitar_si"); e.classList.add("seguro"); return; }
@@ -1447,6 +1547,7 @@
     if (e.id === "nombre" || e.id === "finca") borrador.parcela[e.id] = e.value;
     else if (e.id === "s_prov") municipios(e.value);
     else if (e.id === "filtro") { filtro = e.value; pintar(); }
+    else if (e.id === "a_foto") leerFoto(e);
     else if (e.id === "restaura") { if (e.files[0]) restaurar(e.files[0]); }
     else if (e.getAttribute("data-z")) { borrador.zonas = borrador.zonas.map(function (z, i) { return i === +e.getAttribute("data-z") ? Object.assign({}, z, { v: e.value }) : z; }); pintarZonas(); listaZonas(); $(e.id).focus(); }
     else if (e.getAttribute("data-f")) leerCampo(e);
@@ -1478,7 +1579,7 @@
   window.addEventListener("hashchange", pintar);
   // La app instalada puede quedar abierta dias: al volver a ella, el dia de hoy, los datos y la prevision se ponen al dia
   document.addEventListener("visibilitychange", function () { var v = ruta().v; if (document.hidden) return; if (dia !== hoyMadrid()) { dia = hoyMadrid(); diaCua = mesCua = ""; cargarDatos(); } if (v === "casa" || v === "cuaderno" || (tiempo.si && v === "resumen")) pintar(); });
-  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO || e.key === CLAVE_TAREAS) && !borrador && ruta().v !== "formApunte" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); pintar(); } });
+  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO || e.key === CLAVE_TAREAS) && !borrador && ruta().v !== "formApunte" && ruta().v !== "tarea" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); pintar(); } });
   dia = hoyMadrid();
   pintar();
   cargarDatos();

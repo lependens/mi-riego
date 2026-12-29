@@ -12,7 +12,7 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
@@ -629,6 +629,21 @@ class Calculo(unittest.TestCase):
         csv = self.js(f"Q.csv(Q.limpiar({{apuntes:[{t},{c}]}}),['Fecha'],{{tipos:{{hecha:'Tarea hecha',cosecha:'Cosecha'}},cultivos:{{}}}})").split("\r\n")
         self.assertTrue(csv[1].startswith("2027-06-14;Cosecha;X;") and csv[1].endswith(";12,5"))
         self.assertTrue(csv[2].startswith("2027-06-20;Tarea hecha;") and csv[2].endswith(";Podar;"))
+
+    def test_nota_y_foto_de_una_tarea(self):
+        t = "{id:'t',tipo:'tarea',fecha:'2027-06-20',texto:'Podar',hecha:true,nota:'Fila 3',cierre:'Hecho',foto:'f1',fotoc:'<x>'}"
+        a = self.js(f"Q.limpiar({{apuntes:[{t}]}})")
+        self.assertEqual((a[0]["nota"], a[0]["cierre"], a[0]["foto"]), ("Fila 3", "Hecho", "f1"))
+        self.assertNotIn("fotoc", a[0])      # un identificador raro no pasa: acaba en el HTML
+        self.assertEqual(self.js("Q.limpiar({apuntes:[{id:'n',tipo:'nota',fecha:'2027-06-20',texto:'x',foto:'f1'}]})[0].foto||''"), "")
+        self.assertIn(";Podar · Fila 3 · Hecho;", self.js(f"Q.csv(Q.limpiar({{apuntes:[{t}]}}),['F'],{{tipos:{{}},cultivos:{{}}}})"))
+        self.assertEqual(self.js("F.de([{foto:'a'},{fotoc:'b'},{},{foto:'c',fotoc:'d'}])"), ["a", "b", "c", "d"])
+
+    def test_fotos_de_una_copia(self):
+        b = "'data:image/jpeg;base64,/9j/AA=='"
+        self.assertEqual(self.js(f"Object.keys(F.limpiar({{a1:{b},'A-':{b},b:'data:image/svg+xml;base64,AA==',c:'https://x.es/a.jpg',d:{b}+'\"onerror=',e:5}}))"), ["a1"])
+        self.assertEqual(self.js("[F.limpiar(null),F.limpiar(undefined)]"), [{}, {}])
+        self.assertEqual(self.js("[F.medidas(4000,3000),F.medidas(3000,4000),F.medidas(800,600)]"), [[1280, 960], [960, 1280], [800, 600]])
 
     def test_tareas_pendientes(self):
         l = "[{id:'a',tipo:'tarea',fecha:'2027-06-20'},{id:'b',tipo:'tarea',fecha:'2027-06-10'},{id:'c',tipo:'tarea',fecha:'2027-06-01',hecha:true},{id:'n',tipo:'nota',fecha:'2027-06-02'}]"
