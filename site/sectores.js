@@ -152,6 +152,23 @@
     return { dia: dia, total: n, fases: cu.fases_dias, desde: desde, fase: desde.filter(function (f) { return f <= hoy; }).length - 1,
       pleno: posterior(s.pleno, s, cu, hoy) ? s.pleno : "", cosecha: posterior(s.cosecha, s, cu, hoy) ? s.cosecha : "", fin: posterior(s.fin, s, cu, hoy) ? s.fin : "" };
   }
+  /* Fechas de una parcela que el cuaderno ensena sin que haya que apuntarlas: salen de lo que ya sabe cada sector.
+   * tipos: siembra, empieza (la cosecha), acaba (cultivo terminado) y fin (final de ciclo de tabla, solo si esta por venir) */
+  function hitos(p, hoy) {
+    var l = [];
+    p.sectores.forEach(function (s, i) {
+      function pon(tipo, fecha, cultivo) { if (fecha) l.push({ tipo: tipo, fecha: fecha, p: p.id, s: s.id, i: i, parcela: p.nombre, cultivo: cultivo, sigpac: p.sigpac ? p.sigpac.ref : "" }); }
+      (s.antes || []).forEach(function (x) { if (propia(Cultivos.ANUALES, x.cultivo)) { pon("siembra", x.inicio, x.cultivo); pon("acaba", x.fin, x.cultivo); } });
+      if (!propia(Cultivos.ANUALES, s.cultivo)) return;
+      var li = linea(s, hoy);
+      pon("siembra", s.inicio, s.cultivo);
+      if (s.cosecha && s.cosecha > s.inicio) pon("empieza", s.cosecha, s.cultivo);
+      if (s.fin && s.fin > s.inicio) pon("acaba", s.fin, s.cultivo);
+      if (li && !li.fin && li.desde[4] >= hoy) pon("fin", li.desde[4], s.cultivo);
+    });
+    return l;
+  }
+
   /* Al guardar otro cultivo u otra siembra en un sector ya recogido, lo de antes pasa a su historia. `nueva`: el usuario ha pulsado «Nueva siembra». Corregir la fecha o la instalacion no es otra siembra */
   var MAX_ANTES = 20;
   function resembrar(viejo, nuevo, nueva) {
@@ -504,6 +521,6 @@
     });
   }
 
-  return { DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
