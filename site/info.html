@@ -44,8 +44,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cab .w { display: flex; align-items: center; gap: 1.4rem; min-height: 64px; }
 .cab a { color: #fff; }
 .marca { font-weight: 780; font-size: 1.25rem; font-stretch: 88%; text-decoration: none; margin-right: auto; white-space: nowrap; }
-.cab nav { display: flex; gap: 1.4rem; }
-.cab nav a { text-decoration: none; padding: .6rem 0; }
+.cab nav { display: flex; gap: 1.2rem; }
+.cab nav a { flex: none; text-decoration: none; padding: .6rem 0; white-space: nowrap; border-bottom: 3px solid transparent; }
+.cab nav a[aria-current] { border-color: var(--sol); font-weight: 650; }
 .cab nav a:hover { text-decoration: underline; }
 .lengua { border: 0; background: none; min-height: 44px; padding: 0 .3rem; font-weight: 600; }
 .b { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: .5rem 1.4rem; border-radius: 12px; font-weight: 720; text-decoration: none; text-align: center; }
@@ -80,9 +81,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pasos figure { border-radius: 18px; overflow: hidden; border: 1px solid var(--linea); background: #fff; aspect-ratio: 61 / 82; margin-bottom: 1.1rem; }
 .pasos .z { background: #eaf1f3; }
 .pasos p { margin-top: .35rem; color: var(--suave); }
-.mas { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(2rem, 6vw, 5rem); margin-top: 3rem; }
-.mas li { border-top: 1px solid var(--linea); padding: 1rem 0; color: var(--suave); }
-.mas b { color: var(--tinta); }
+.hace { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); margin-top: 2.6rem; align-items: start; }
+.lado { position: sticky; top: 92px; }
+.lado ul { list-style: none; }
+.lado a { display: block; padding: .7rem 0; border-top: 1px solid var(--linea); color: var(--tinta); text-decoration: none; font-weight: 600; line-height: 1.3; }
+.lado a:hover { color: var(--agua); text-decoration: underline; }
+.lado a[aria-current] { color: var(--agua); border-top: 3px solid var(--agua); padding-top: calc(.7rem - 2px); }
+.grupo { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 1.6rem clamp(1.6rem, 4vw, 3.5rem); align-items: start; padding-block: 2.4rem; border-top: 1px solid var(--linea); }
+.grupo:first-child { padding-top: 0; border-top: 0; }
+.grupo h3 { font-size: 1.6rem; font-stretch: 88%; line-height: 1.15; }
+.grupo ul { list-style: none; margin-top: .7rem; }
+.grupo li { padding: .6rem 0; color: var(--suave); }
+.grupo li b { color: var(--tinta); }
+.grupo figure { border-radius: 18px; overflow: hidden; border: 1px solid var(--linea); aspect-ratio: 72 / 118; }
+.grupo .nota { margin-top: .6rem; padding: .8rem 1rem; background: #fff3d6; border-radius: 10px; color: var(--tinta); }
+.nuevo { display: inline-block; margin-right: .45rem; padding: 0 .5rem; border-radius: 6px; background: var(--sol); color: var(--tinta); font-size: .85rem; font-weight: 720; line-height: 1.5; }
 
 .prueba svg { display: block; width: 100%; max-width: 300px; margin-bottom: 1.1rem; overflow: visible; }
 .prueba circle { fill: var(--agua); }
@@ -138,9 +151,23 @@ footer li a { display: inline-block; padding: .55rem 0; }
 footer p + p { margin-top: .6rem; }
 footer p { max-width: 90ch; }
 
-@media (max-width: 900px) { .cab nav { display: none; } }
+/* En pantallas estrechas la cabecera se va al bajar y queda fija solo la fila de secciones, que se desliza de lado */
+@media (max-width: 1080px) {
+  html { scroll-padding-top: 62px; }
+  .cab { top: -64px; }
+  .cab .w { flex-wrap: wrap; row-gap: 0; }
+  .marca, .lengua, .cab .b { margin-block: 10px; }
+  .marca { line-height: 44px; }
+  .cab nav { order: 9; flex: 0 0 calc(100% + 2.25rem); margin-inline: -1.125rem; padding-inline: 1.125rem; overflow-x: auto; scrollbar-width: none; background: var(--hondo); }
+  .cab nav a { padding: .75rem 0 .6rem; }
+}
+@media (max-width: 960px) {
+  .hace { grid-template-columns: minmax(0, 1fr); }
+  .lado { position: static; }
+  .lado ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.2rem; }
+}
 @media (max-width: 760px) {
-  .heroe .w, .cuenta, .barras, .detalle, .preg, .mas, .cerca { grid-template-columns: minmax(0, 1fr); }
+  .heroe .w, .cuenta, .barras, .detalle, .preg, .cerca { grid-template-columns: minmax(0, 1fr); }
   .heroe .w { gap: 0; }
   .heroe .botones .b { flex: 1 1 100%; }
   .movil { height: 420px; }
@@ -148,6 +175,8 @@ footer p { max-width: 90ch; }
   .cab .w { gap: .7rem; }
   .pasos { grid-template-columns: minmax(0, 1fr); gap: 2.4rem; }
   .pasos figure { max-width: 330px; }
+  .grupo { grid-template-columns: minmax(0, 1fr); }
+  .grupo figure { width: min(300px, 100%); aspect-ratio: 72 / 88; }
   thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   table, tbody, tr, th, td { display: block; }
   tr { border-top: 1px solid var(--linea); padding: 1rem 0; }
@@ -165,7 +194,7 @@ footer p { max-width: 90ch; }
 <a class="salta" href="#contenido"><span data-l="es">Ir al contenido</span><span data-l="ca">Vés al contingut</span></a>
 <header class="cab"><div class="w">
   <a class="marca" href="#contenido"><span data-l="es">Mi riego</span><span data-l="ca">El meu reg</span></a>
-  <nav><a href="#funciona"><span data-l="es">Cómo funciona</span><span data-l="ca">Com funciona</span></a><a href="#error"><span data-l="es">El error</span><span data-l="ca">L'error</span></a><a href="#prueba"><span data-l="es">La prueba</span><span data-l="ca">La prova</span></a><a href="#datos"><span data-l="es">Los datos</span><span data-l="ca">Les dades</span></a><a href="#preguntas"><span data-l="es">Preguntas</span><span data-l="ca">Preguntes</span></a></nav>
+  <nav id="indice" aria-label="Secciones / Seccions"><a href="#funciona"><span data-l="es">Cómo funciona</span><span data-l="ca">Com funciona</span></a><a href="#hace"><span data-l="es">Qué hace</span><span data-l="ca">Què fa</span></a><a href="#error"><span data-l="es">El error</span><span data-l="ca">L'error</span></a><a href="#prueba"><span data-l="es">La prueba</span><span data-l="ca">La prova</span></a><a href="#zonas"><span data-l="es">Zonas</span><span data-l="ca">Zones</span></a><a href="#datos"><span data-l="es">Los datos</span><span data-l="ca">Les dades</span></a><a href="#preguntas"><span data-l="es">Preguntas</span><span data-l="ca">Preguntes</span></a></nav>
   <button type="button" class="lengua" id="lengua" lang="ca">Català</button>
   <a class="b b-sol" data-app href="./"><span data-l="es">Abrir la app</span><span data-l="ca">Obrir l'app</span></a>
 </div></header>
@@ -190,15 +219,15 @@ footer p { max-width: 90ch; }
       <p class="donde"><span data-l="es">Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura.</span><span data-l="ca">Funciona a les Illes Balears i, en proves, a Andalusia i Extremadura.</span></p>
     </div>
     <div class="movil">
-      <img data-l="es" src="web/movil-es.webp" width="720" height="1480" alt="Pantalla de la app con una finca de ejemplo: cítricos, 3 riegos de 4 h 45, y el dibujo de la parcela dividida en tres zonas.">
-      <img data-l="ca" src="web/movil-ca.webp" width="720" height="1480" loading="lazy" alt="Pantalla de l'app amb una finca d'exemple: cítrics, 3 regs de 4 h 45, i el dibuix de la parcel·la dividida en tres zones.">
+      <img data-l="es" src="web/movil-es.webp" width="720" height="1480" alt="Inicio de la app con una finca de ejemplo: hoy riegas 2 zonas, cítricos 4 h 45 y tomate 1 h 55, y toca regar 5 árboles sueltos.">
+      <img data-l="ca" src="web/movil-ca.webp" width="720" height="1480" loading="lazy" alt="Inici de l'app amb una finca d'exemple: avui regues 2 zones, cítrics 4 h 45 i tomàtiga 1 h 55, i toca regar 5 arbres solts.">
     </div>
   </div>
 </section>
 
 <section class="banda"><div class="w">
   <h2><span data-l="es">La cuenta entera, sin caja negra</span><span data-l="ca">El compte sencer, sense caixa negra</span></h2>
-  <p class="ent"><span data-l="es">Es el ejemplo de la pantalla de arriba: cítricos con ocho goteros por árbol, una semana de junio. Mueve la lluvia o los días y mira qué cambia.</span><span data-l="ca">És l'exemple de la pantalla de dalt: cítrics amb vuit degoters per arbre, una setmana de juny. Mou la pluja o els dies i mira què canvia.</span></p>
+  <p class="ent"><span data-l="es">Son los cítricos de la pantalla de arriba, con ocho goteros por árbol, en una semana de junio. Mueve la lluvia o los días y mira qué cambia.</span><span data-l="ca">Són els cítrics de la pantalla de dalt, amb vuit degotadors per arbre, en una setmana de juny. Mou la pluja o els dies i mira què canvia.</span></p>
   <div class="cuenta">
     <div>
       <label class="mando" for="lluvia"><span data-l="es">Lluvia de la semana</span><span data-l="ca">Pluja de la setmana</span> <output id="o-lluvia" for="lluvia">4,2 mm</output><input type="range" id="lluvia" min="0" max="30" step="0.2" value="4.2"></label>
@@ -210,7 +239,7 @@ footer p { max-width: 90ch; }
       <div><dt><span data-l="es">Lo cubre la lluvia</span><span data-l="ca">Ho cobreix la pluja</span></dt><dd id="c-lluvia">−4,2 mm</dd></div>
       <div><dt><span data-l="es">Hay que aplicar</span><span data-l="ca">Cal aplicar</span><small><span data-l="es">Con goteo se pierde cerca de un 10 %</span><span data-l="ca">Amb degoteig es perd prop d'un 10 %</span></small></dt><dd id="c-bruta">23,0 mm</dd></div>
       <div><dt><span data-l="es">Cada árbol</span><span data-l="ca">Cada arbre</span><small><span data-l="es">Marco de 5 × 4 metros</span><span data-l="ca">Marc de 5 × 4 metres</span></small></dt><dd id="c-litros">460 litros</dd></div>
-      <div class="fin"><dt><span data-l="es">Tu riego</span><span data-l="ca">El teu reg</span><small><span data-l="es">8 goteros de 4 litros por hora</span><span data-l="ca">8 degoters de 4 litres per hora</span></small></dt><dd id="c-riego"><span data-l="es">3 riegos de 4 h 45</span><span data-l="ca">3 regs de 4 h 45</span></dd></div>
+      <div class="fin"><dt><span data-l="es">Tu riego</span><span data-l="ca">El teu reg</span><small><span data-l="es">8 goteros de 4 litros por hora</span><span data-l="ca">8 degotadors de 4 litres per hora</span></small></dt><dd id="c-riego"><span data-l="es">3 riegos de 4 h 45</span><span data-l="ca">3 regs de 4 h 45</span></dd></div>
     </dl>
   </div>
 </div></section>
@@ -218,21 +247,82 @@ footer p { max-width: 90ch; }
 <section class="banda gris" id="funciona"><div class="w">
   <h2><span data-l="es">Cómo funciona</span><span data-l="ca">Com funciona</span></h2>
   <ol class="pasos">
-    <li><figure class="z"><img data-l="es" src="web/zonas-es.webp" width="656" height="1076" loading="lazy" alt="Dibujo de una parcela con tres zonas de cultivo y lo que toca en cada una."><img data-l="ca" src="web/zonas-ca.webp" width="656" height="1076" loading="lazy" alt="Dibuix d'una parcel·la amb tres zones de cultiu i el que toca a cada una."></figure>
-      <h3><span data-l="es">Sitúas la parcela</span><span data-l="ca">Situes la parcel·la</span></h3><p><span data-l="es">En el mapa o con su código SIGPAC, que trae el contorno y la superficie. Si hay varios cultivos, la divides con el dedo.</span><span data-l="ca">Al mapa o amb el codi SIGPAC, que porta el contorn i la superfície. Si hi ha més d'un cultiu, la divideixes amb el dit.</span></p></li>
-    <li><figure><img data-l="es" src="web/inst-es.webp" width="720" height="1180" loading="lazy" alt="Formulario con el sistema de riego, el marco, los goteros y los días."><img data-l="ca" src="web/inst-ca.webp" width="720" height="1180" loading="lazy" alt="Formulari amb el sistema de reg, el marc, els degoters i els dies."></figure>
+    <li><figure class="z"><img data-l="es" src="web/zonas-es.webp" width="656" height="1076" loading="lazy" alt="Dibujo de una parcela con tres zonas numeradas y lo que toca en cada una."><img data-l="ca" src="web/zonas-ca.webp" width="656" height="1076" loading="lazy" alt="Dibuix d'una parcel·la amb tres zones numerades i el que toca a cada una."></figure>
+      <h3><span data-l="es">Sitúas la parcela</span><span data-l="ca">Situes la parcel·la</span></h3><p><span data-l="es">En el mapa o con su código SIGPAC, que trae el contorno y la superficie. Si hay varios cultivos, la divides en zonas con el dedo.</span><span data-l="ca">Al mapa o amb el codi SIGPAC, que porta el contorn i la superfície. Si hi ha més d'un cultiu, la divideixes en zones amb el dit.</span></p></li>
+    <li><figure><img data-l="es" src="web/inst-es.webp" width="720" height="1180" loading="lazy" alt="Formulario con el sistema de riego, el marco, los goteros y los días."><img data-l="ca" src="web/inst-ca.webp" width="720" height="1180" loading="lazy" alt="Formulari amb el sistema de reg, el marc, els degotadors i els dies."></figure>
       <h3><span data-l="es">Dices cómo riegas</span><span data-l="ca">Dius com regues</span></h3><p><span data-l="es">Goteo, aspersión o a manta, para 31 cultivos: de cítricos, almendro, olivo, higuera y viña a hortalizas, maíz y alfalfa. Lo de secano se apunta sin dar riego.</span><span data-l="ca">Degoteig, aspersió o a manta, per a 31 cultius: de cítrics, ametler, olivera, figuera i vinya a hortalisses, blat de moro i alfals. El de secà s'apunta sense donar reg.</span></p></li>
     <li><figure><img data-l="es" src="web/hoja-es.webp" width="720" height="1180" loading="lazy" alt="Hoja de riego con las horas de cada sector, día a día."><img data-l="ca" src="web/hoja-ca.webp" width="720" height="1180" loading="lazy" alt="Full de reg amb les hores de cada sector, dia a dia."></figure>
       <h3><span data-l="es">Tienes las horas de cada día</span><span data-l="ca">Tens les hores de cada dia</span></h3><p><span data-l="es">Se actualizan a diario con el tiempo que ha hecho. La hoja de la semana se envía a quien riega o se imprime.</span><span data-l="ca">S'actualitzen cada dia amb el temps que ha fet. El full de la setmana s'envia a qui rega o s'imprimeix.</span></p></li>
   </ol>
-  <ul class="mas">
-    <li><span data-l="es"><b>Apuntas el riego con un toque</b> y te dice cuánto falta esta semana.</span><span data-l="ca"><b>Apuntes el reg amb un toc</b> i et diu quant falta aquesta setmana.</span></li>
-    <li><span data-l="es"><b>Corriges la lluvia</b> con tu pluviómetro y las horas cambian con ella.</span><span data-l="ca"><b>Corregeixes la pluja</b> amb el teu pluviòmetre i les hores canvien amb ella.</span></li>
-    <li><span data-l="es"><b>Sumas el agua del año</b> y ves cuánta te queda si tienes un límite.</span><span data-l="ca"><b>Sumes l'aigua de l'any</b> i veus quanta te'n queda si tens un límit.</span></li>
-    <li><span data-l="es"><b>Sigues la fase del cultivo</b> y la corriges si va adelantado o atrasado.</span><span data-l="ca"><b>Segueixes la fase del cultiu</b> i la corregeixes si va avançat o endarrerit.</span></li>
-    <li><span data-l="es"><b>La abres sin cobertura</b> con los últimos datos. Si son de otra semana, no da cantidades.</span><span data-l="ca"><b>L'obres sense cobertura</b> amb les darreres dades. Si són d'una altra setmana, no dona quantitats.</span></li>
-    <li><span data-l="es"><b>Descargas el cuaderno</b> para Excel con riegos, abonados, cosechas y notas.</span><span data-l="ca"><b>Descarregues el quadern</b> per a Excel amb regs, adobats, collites i notes.</span></li>
-  </ul>
+</div></section>
+
+<section class="banda" id="hace"><div class="w">
+  <h2><span data-l="es">Todo lo que hace</span><span data-l="ca">Tot el que fa</span></h2>
+  <p class="ent"><span data-l="es">Lo marcado como nuevo se añadió a finales de diciembre de 2026. Funciona, pero todavía no se ha probado en una finca regada con la app.</span><span data-l="ca">El que està marcat com a nou es va afegir a finals de desembre de 2026. Funciona, però encara no s'ha provat en una finca regada amb l'app.</span></p>
+  <div class="hace">
+    <nav class="lado" id="lado" aria-label="Funciones / Funcions"><ul><li><a href="#hoy"><span data-l="es">Regar hoy</span><span data-l="ca">Regar avui</span></a></li><li><a href="#finca"><span data-l="es">Tus parcelas y tu finca</span><span data-l="ca">Les teves parcel·les i la finca</span></a></li><li><a href="#cuaderno"><span data-l="es">Cuaderno y tareas</span><span data-l="ca">Quadern i tasques</span></a></li><li><a href="#instalacion"><span data-l="es">Instalación y goteros</span><span data-l="ca">Instal·lació i degotadors</span></a></li><li><a href="#suelo"><span data-l="es">El tipo de suelo</span><span data-l="ca">El tipus de sòl</span></a></li><li><a href="#cultivos"><span data-l="es">Cultivos, secano y riego deficitario</span><span data-l="ca">Cultius, secà i reg deficitari</span></a></li><li><a href="#arboles"><span data-l="es">Árboles sueltos con manguera</span><span data-l="ca">Arbres solts amb mànega</span></a></li></ul></nav>
+    <div>
+    <article class="grupo" id="hoy"><div><h3><span data-l="es">Regar hoy</span><span data-l="ca">Regar avui</span></h3>
+      <ul>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>El inicio va al grano.</b> Qué zonas riegas hoy y cuántas horas. Si hoy no toca, cuándo es el próximo riego.</span><span data-l="ca"><b>L'inici va al gra.</b> Quines zones regues avui i quantes hores. Si avui no toca, quan és el proper reg.</span></li>
+        <li><span data-l="es"><b>Lo apuntas con un toque.</b> Si han sido otras horas, las corriges, y te dice cuánto falta esta semana.</span><span data-l="ca"><b>Ho apuntes amb un toc.</b> Si han estat altres hores, les corregeixes, i et diu quant falta aquesta setmana.</span></li>
+        <li><span data-l="es"><b>Corriges la lluvia</b> con tu pluviómetro y las horas cambian con ella.</span><span data-l="ca"><b>Corregeixes la pluja</b> amb el teu pluviòmetre i les hores canvien amb ella.</span></li>
+        <li><span data-l="es"><b>Ves el porqué:</b> lo que gasta el cultivo, lo que ha llovido y lo que falta, día a día.</span><span data-l="ca"><b>En veus el perquè:</b> el que gasta el cultiu, el que ha plogut i el que falta, dia a dia.</span></li>
+        <li><span data-l="es"><b>Abre sin cobertura</b> con los últimos datos. Si son de otra semana, no da cantidades.</span><span data-l="ca"><b>S'obre sense cobertura</b> amb les darreres dades. Si són d'una altra setmana, no dona quantitats.</span></li>
+      </ul></div>
+      <figure><img data-l="es" src="web/agua-es.webp" width="720" height="1180" loading="lazy" alt="Gráfico del agua del suelo día a día, con el gasto del cultivo y la lluvia."><img data-l="ca" src="web/agua-ca.webp" width="720" height="1180" loading="lazy" alt="Gràfic de l'aigua del sòl dia a dia, amb la despesa del cultiu i la pluja."></figure></article>
+    <article class="grupo" id="finca"><div><h3><span data-l="es">Tus parcelas y tu finca</span><span data-l="ca">Les teves parcel·les i la finca</span></h3>
+      <ul>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Zonas con número y leyenda,</b> los mismos en el mapa, en el dibujo y en la lista.</span><span data-l="ca"><b>Zones amb número i llegenda,</b> els mateixos al mapa, al dibuix i a la llista.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Juntas parcelas en una finca</b> sin borrar nada. Al añadir otra, la app te pregunta si es de una finca que ya tienes.</span><span data-l="ca"><b>Ajuntes parcel·les en una finca</b> sense esborrar res. En afegir-ne una altra, l'app et demana si és d'una finca que ja tens.</span></li>
+        <li><span data-l="es"><b>Un resumen de la finca</b> con el riego de hoy, la lluvia caída y, si lo activas, la previsión con avisos de helada, lluvia y viento.</span><span data-l="ca"><b>Un resum de la finca</b> amb el reg d'avui, la pluja caiguda i, si l'actives, la previsió amb avisos de gelada, pluja i vent.</span></li>
+        <li><span data-l="es"><b>Una hoja para quien riega,</b> con lo que toca cada día.</span><span data-l="ca"><b>Un full per a qui rega,</b> amb el que toca cada dia.</span></li>
+      </ul></div>
+      <figure><img data-l="es" src="web/finca-es.webp" width="720" height="1180" loading="lazy" alt="Finca de ejemplo con tres parcelas juntas y lo que toca en cada zona."><img data-l="ca" src="web/finca-ca.webp" width="720" height="1180" loading="lazy" alt="Finca d'exemple amb tres parcel·les juntes i el que toca a cada zona."></figure></article>
+    <article class="grupo" id="cuaderno"><div><h3><span data-l="es">Cuaderno y tareas</span><span data-l="ca">Quadern i tasques</span></h3>
+      <ul>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Lo ves por meses:</b> riegos, siembras, cosechas y tareas, con las atrasadas a la vista.</span><span data-l="ca"><b>El veus per mesos:</b> regs, sembres, collites i tasques, amb les endarrerides a la vista.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Tareas con nota y foto,</b> al crearlas y al cerrarlas. Las fotos no salen de tu móvil.</span><span data-l="ca"><b>Tasques amb nota i foto,</b> en crear-les i en tancar-les. Les fotos no surten del teu mòbil.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Pasas una tarea al calendario del móvil,</b> que es quien te avisa.</span><span data-l="ca"><b>Passes una tasca al calendari del mòbil,</b> que és qui t'avisa.</span></li>
+        <li><span data-l="es"><b>Sumas el agua del año</b> y ves cuánta te queda si tienes un límite.</span><span data-l="ca"><b>Sumes l'aigua de l'any</b> i veus quanta te'n queda si tens un límit.</span></li>
+        <li><span data-l="es"><b>Lo descargas para Excel</b> con riegos, abonados, cosechas y notas.</span><span data-l="ca"><b>El descarregues per a Excel</b> amb regs, adobats, collites i notes.</span></li>
+      </ul>
+      <p class="nota"><span data-l="es">Es un registro personal. No sustituye al cuaderno oficial.</span><span data-l="ca">És un registre personal. No substitueix el quadern oficial.</span></p></div>
+      <figure><img data-l="es" src="web/cuaderno-es.webp" width="720" height="1180" loading="lazy" alt="Cuaderno en un calendario del mes, con riegos, cosechas y tareas pendientes."><img data-l="ca" src="web/cuaderno-ca.webp" width="720" height="1180" loading="lazy" alt="Quadern en un calendari del mes, amb regs, collites i tasques pendents."></figure></article>
+    <article class="grupo" id="instalacion"><div><h3><span data-l="es">Instalación y goteros</span><span data-l="ca">Instal·lació i degotadors</span></h3>
+      <ul>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Compruebas tus goteros.</b> Mides 16 con un vaso y te dice cuánto dan de verdad y si riegan por igual.</span><span data-l="ca"><b>Comproves els teus degotadors.</b> En mesures 16 amb un tassó i et diu quant treuen de veritat i si reguen per igual.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Usas el caudal medido</b> en vez del de catálogo. Antes de cambiar, ves cuánto varían las horas.</span><span data-l="ca"><b>Fas servir el cabal mesurat</b> en lloc del de catàleg. Abans de canviar, veus quant varien les hores.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Partes los riegos largos</b> en más días o en tandas, según las horas seguidas que puedas. El agua de la semana no cambia.</span><span data-l="ca"><b>Parteixes els regs llargs</b> en més dies o en tandes, segons les hores seguides que puguis. L'aigua de la setmana no canvia.</span></li>
+      </ul>
+      <p class="nota"><span data-l="es">Cuántas horas seguidas caben en las raíces solo tiene método publicado para el aguacate. En lo demás es un criterio nuestro, sin probar en campo.</span><span data-l="ca">Quantes hores seguides caben a les arrels només té mètode publicat per a l'alvocat. En la resta és un criteri nostre, sense provar al camp.</span></p></div>
+      <figure><img data-l="es" src="web/goteros-es.webp" width="720" height="1180" loading="lazy" alt="Revisión de goteros: uniformidad del 93 % y litros por hora de cada gotero."><img data-l="ca" src="web/goteros-ca.webp" width="720" height="1180" loading="lazy" alt="Revisió de degotadors: uniformitat del 93 % i litres per hora de cada degotador."></figure></article>
+    <article class="grupo" id="suelo"><div><h3><span data-l="es">El tipo de suelo</span><span data-l="ca">El tipus de sòl</span></h3>
+      <ul>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Lo averiguas con las manos.</b> Mojas un puñado de tierra, haces un rollo y tocas el dibujo hasta donde has llegado. Es la prueba del anillo de la FAO.</span><span data-l="ca"><b>L'esbrines amb les mans.</b> Mulles un grapat de terra, fas un rotlle i toques el dibuix fins on has arribat. És la prova de l'anell de la FAO.</span></li>
+        <li><span data-l="es"><b>Para qué sirve:</b> decide cuánta lluvia queda guardada y cuánto riego cabe de una vez.</span><span data-l="ca"><b>Per a què serveix:</b> decideix quanta pluja queda guardada i quant de reg hi cap d'una vegada.</span></li>
+      </ul>
+      <p class="nota"><span data-l="es">La app solo distingue dos suelos. Si es muy arenoso o tiene muchas piedras, cuenta más agua guardada de la que hay.</span><span data-l="ca">L'app només distingeix dos sòls. Si és molt arenós o té moltes pedres, compta més aigua guardada de la que hi ha.</span></p></div>
+      <figure><img data-l="es" src="web/suelo-es.webp" width="720" height="1180" loading="lazy" alt="Guía del suelo con cuatro dibujos: la bola se deshace, el rollo se rompe, se rompe al doblarlo o el anillo se cierra."><img data-l="ca" src="web/suelo-ca.webp" width="720" height="1180" loading="lazy" alt="Guia del sòl amb quatre dibuixos: la bola es desfà, el rotlle es romp, es romp en doblegar-lo o l'anell es tanca."></figure></article>
+    <article class="grupo" id="cultivos"><div><h3><span data-l="es">Cultivos, secano y riego deficitario</span><span data-l="ca">Cultius, secà i reg deficitari</span></h3>
+      <ul>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>31 cultivos,</b> con higuera, granado, caqui, pistacho, nogal, uva de mesa o alcachofa.</span><span data-l="ca"><b>31 cultius,</b> amb figuera, magraner, caquier, pistatxer, noguer, raïm de taula o carxofa.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Regadío o secano.</b> En secano no da riego, pero apuntas tareas y cosechas.</span><span data-l="ca"><b>Regadiu o secà.</b> En secà no dona reg, però apuntes tasques i collites.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Riego deficitario</b> en viña, almendro y olivo. Propone recortes de ensayos publicados, con un máximo que pones tú, o usa las fechas y los recortes de tu técnico.</span><span data-l="ca"><b>Reg deficitari</b> en vinya, ametler i olivera. Proposa retallades d'assajos publicats, amb un màxim que poses tu, o fa servir les dates i les retallades del teu tècnic.</span></li>
+        <li><span data-l="es"><b>Sigues la fase del cultivo</b> y la corriges si va adelantado o atrasado.</span><span data-l="ca"><b>Segueixes la fase del cultiu</b> i la corregeixes si va avançat o endarrerit.</span></li>
+      </ul>
+      <p class="nota"><span data-l="es">Los ensayos son de Extremadura, Andalucía y Cataluña, y no están probados en Baleares. Del algarrobo no hemos encontrado ningún consumo publicado, así que no da riego.</span><span data-l="ca">Els assajos són d'Extremadura, Andalusia i Catalunya, i no estan provats a les Balears. Del garrover no hem trobat cap consum publicat, així que no dona reg.</span></p></div>
+      <figure><img data-l="es" src="web/deficit-es.webp" width="720" height="1180" loading="lazy" alt="Riego deficitario en viña, con las fechas, el recorte de cada época y el máximo."><img data-l="ca" src="web/deficit-ca.webp" width="720" height="1180" loading="lazy" alt="Reg deficitari en vinya, amb les dates, la retallada de cada època i el màxim."></figure></article>
+    <article class="grupo" id="arboles"><div><h3><span data-l="es">Árboles sueltos con manguera</span><span data-l="ca">Arbres solts amb mànega</span></h3>
+      <ul>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Marcas cada árbol en el mapa:</b> olivo, almendro, higuera, limonero, melocotonero y otros.</span><span data-l="ca"><b>Marques cada arbre al mapa:</b> olivera, ametler, figuera, llimoner, melicotoner i altres.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Mides la manguera con un cubo</b> y te dice los minutos de cada árbol, según el ancho de su copa.</span><span data-l="ca"><b>Mesures la mànega amb un poal</b> i et diu els minuts de cada arbre, segons l'amplada de la capçada.</span></li>
+        <li><b class="nuevo"><span data-l="es">Nuevo</span><span data-l="ca">Nou</span></b><span data-l="es"><b>Un cronómetro te lleva de árbol en árbol</b> y lo apunta en el cuaderno.</span><span data-l="ca"><b>Un cronòmetre et du d'arbre en arbre</b> i ho apunta al quadern.</span></li>
+      </ul>
+      <p class="nota"><span data-l="es">Los litros son orientativos: las fuentes no coinciden entre sí y no están probados en campo. El cronómetro no suena, y esta agua todavía no entra en la suma del año.</span><span data-l="ca">Els litres són orientatius: les fonts no coincideixen entre si i no estan provats al camp. El cronòmetre no sona, i aquesta aigua encara no entra a la suma de l'any.</span></p></div>
+      <figure><img data-l="es" src="web/ruta-es.webp" width="720" height="1180" loading="lazy" alt="Ruta de riego: melocotonero, faltan 7 minutos y 3 segundos, con el dibujo de los árboles y el orden."><img data-l="ca" src="web/ruta-ca.webp" width="720" height="1180" loading="lazy" alt="Ruta de reg: melicotoner, falten 7 minuts i 3 segons, amb el dibuix dels arbres i l'ordre."></figure></article>
+    </div>
+  </div>
 </div></section>
 
 <section class="banda error" id="error"><div class="w">
@@ -276,7 +366,7 @@ footer p { max-width: 90ch; }
   </div>
 </div></section>
 
-<section class="banda gris"><div class="w">
+<section class="banda gris" id="zonas"><div class="w">
   <h2><span data-l="es">Qué sabemos en cada zona</span><span data-l="ca">Què sabem a cada zona</span></h2>
   <p class="ent"><span data-l="es">Una zona nueva entra en la app cuando se ha comprobado con sus propias estaciones. Donde falta una cifra, lo decimos.</span><span data-l="ca">Una zona nova entra a l'app quan s'ha comprovat amb les seves pròpies estacions. On falta una xifra, ho deim.</span></p>
   <table>
@@ -301,6 +391,8 @@ footer p { max-width: 90ch; }
     <div><dt><span data-l="es">Agua que se pierde</span><span data-l="ca">Aigua que es perd</span></dt><dd><span data-l="es">Datos de Open-Meteo, corregidos con años de medidas de las estaciones SiAR, y las propias estaciones de cada día.</span><span data-l="ca">Dades d'Open-Meteo, corregides amb anys de mesures de les estacions SiAR, i les mateixes estacions de cada dia.</span></dd></div>
     <div><dt><span data-l="es">Lluvia caída</span><span data-l="ca">Pluja caiguda</span></dt><dd><span data-l="es">En Baleares, pluviómetros de SiAR y AEMET. En Andalucía y Extremadura, estimación de Open-Meteo sin corregir.</span><span data-l="ca">A les Balears, pluviòmetres de SiAR i AEMET. A Andalusia i Extremadura, estimació d'Open-Meteo sense corregir.</span></dd></div>
     <div><dt><span data-l="es">Consumo del cultivo</span><span data-l="ca">Consum del cultiu</span></dt><dd><span data-l="es">Coeficientes de la FAO-56, la guía de riego de Naciones Unidas. En higuera, granado, caqui, pistacho y nogal, de otras fuentes que la app cita.</span><span data-l="ca">Coeficients de la FAO-56, la guia de reg de Nacions Unides. En figuera, magraner, caquier, pistatxer i noguer, d'altres fonts que l'app cita.</span></dd></div>
+    <div><dt><span data-l="es">Riego deficitario</span><span data-l="ca">Reg deficitari</span></dt><dd><span data-l="es">Ensayos publicados por CICYTEX (viña) e IFAPA (almendro y olivo). La app cita cada uno.</span><span data-l="ca">Assajos publicats per CICYTEX (vinya) i IFAPA (ametler i olivera). L'app els cita un per un.</span></dd></div>
+    <div><dt><span data-l="es">Árboles sueltos</span><span data-l="ca">Arbres solts</span></dt><dd><span data-l="es">Trabajos del IFAPA, la Universidad de California y la FAO. Cómo los juntamos es decisión nuestra.</span><span data-l="ca">Treballs de l'IFAPA, la Universitat de Califòrnia i la FAO. Com els ajuntam és decisió nostra.</span></dd></div>
     <div><dt><span data-l="es">Contorno y superficie</span><span data-l="ca">Contorn i superfície</span></dt><dd>SIGPAC (FEGA).</dd></div>
     <div><dt><span data-l="es">Fotos y mapas</span><span data-l="ca">Fotos i mapes</span></dt><dd><span data-l="es">PNOA, del Instituto Geográfico Nacional, y OpenStreetMap.</span><span data-l="ca">PNOA, de l'Instituto Geográfico Nacional, i OpenStreetMap.</span></dd></div>
     <div><dt><span data-l="es">El tiempo de tu finca</span><span data-l="ca">El temps de la teva finca</span></dt><dd><span data-l="es">Previsión de Open-Meteo, solo si la activas. Informa, pero no cambia las horas de riego.</span><span data-l="ca">Previsió d'Open-Meteo, només si l'actives. Informa, però no canvia les hores de reg.</span></dd></div>
@@ -335,7 +427,7 @@ footer p { max-width: 90ch; }
 <section class="banda gris" id="preguntas"><div class="w preg">
   <h2><span data-l="es">Preguntas frecuentes</span><span data-l="ca">Preguntes freqüents</span></h2>
   <div>
-    <details><summary><span data-l="es">¿Tengo que instalar algo en la finca?</span><span data-l="ca">He d'instal·lar res a la finca?</span></summary><p><span data-l="es">No. Basta con saber tu marco, los goteros o aspersores y su caudal. Un pluviómetro ayuda, pero no es obligatorio.</span><span data-l="ca">No. Basta saber el teu marc, els degoters o aspersors i el seu cabal. Un pluviòmetre ajuda, però no és obligatori.</span></p></details>
+    <details><summary><span data-l="es">¿Tengo que instalar algo en la finca?</span><span data-l="ca">He d'instal·lar res a la finca?</span></summary><p><span data-l="es">No. Basta con saber tu marco, los goteros o aspersores y su caudal. Un pluviómetro ayuda, pero no es obligatorio.</span><span data-l="ca">No. Basta saber el teu marc, els degotadors o aspersors i el seu cabal. Un pluviòmetre ajuda, però no és obligatori.</span></p></details>
     <details><summary><span data-l="es">¿Abre el riego sola?</span><span data-l="ca">Obre el reg tota sola?</span></summary><p><span data-l="es">No. Te dice las horas; tú decides y riegas.</span><span data-l="ca">No. Et diu les hores; tu decideixes i regues.</span></p></details>
     <details><summary><span data-l="es">¿Cómo se instala en el móvil?</span><span data-l="ca">Com s'instal·la al mòbil?</span></summary><p><span data-l="es">Se abre en el navegador, sin tienda de aplicaciones. Dentro de la app, en «Más», están los pasos para ponerla en la pantalla de inicio.</span><span data-l="ca">S'obre al navegador, sense botiga d'aplicacions. Dins l'app, a «Més», hi ha els passos per posar-la a la pantalla d'inici.</span></p></details>
     <details><summary><span data-l="es">¿Y si pierdo el móvil?</span><span data-l="ca">I si perd el mòbil?</span></summary><p><span data-l="es">Tus parcelas solo están en él. Guarda de vez en cuando una copia desde «Más»: con ella las recuperas en otro.</span><span data-l="ca">Les teves parcel·les només hi són allà. Guarda de tant en tant una còpia des de «Més»: amb ella les recuperes en un altre.</span></p></details>
@@ -402,6 +494,17 @@ footer p { max-width: 90ch; }
   }
   $("lengua").addEventListener("click", function () { idioma(lang === "es" ? "ca" : "es"); });
   $("lluvia").addEventListener("input", cuenta); $("dias").addEventListener("input", cuenta);
+  // Marca en los dos indices la seccion que se esta leyendo
+  var indices = ["indice", "lado"].map(function (id) { var l = Array.prototype.slice.call($(id).querySelectorAll("a")); return { n: $(id), l: l, s: l.map(function (a) { return $(a.hash.slice(1)); }), i: -1 }; });
+  function lugar() {
+    indices.forEach(function (x) {
+      var i = -1; x.s.forEach(function (s, k) { if (s.getBoundingClientRect().top < innerHeight * .35) i = k; });
+      if (i === x.i) return;
+      x.i = i; x.l.forEach(function (a, k) { if (k === i) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+      if (x.n.scrollWidth > x.n.clientWidth) x.n.scrollLeft = i < 0 ? 0 : x.l[i].offsetLeft - (x.n.clientWidth - x.l[i].offsetWidth) / 2;
+    });
+  }
+  addEventListener("scroll", lugar, { passive: true }); addEventListener("resize", lugar); lugar();
   idioma(/[?&]lang=ca(&|$)/.test(location.search) ? "ca" : "es");
   fetch(DATOS, { credentials: "omit" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); })
     .then(function (x) { indice = x && x.contrato === 1 && Array.isArray(x.regiones) ? x : { regiones: [] }; }, function () { indice = { regiones: [] }; }).then(errores);
