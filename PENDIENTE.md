@@ -43,6 +43,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Cuaderno por meses, con tareas propias y cosechas; las siembras y el fin de ciclo salen de cada zona (28-12).
 - [x] Riegos largos: aviso y botón para repartirlos en más días, y tandas según las horas seguidas que ponga el usuario (29-12).
 - [ ] Horas seguidas que caben en las raíces: revisarlas con un técnico, sobre todo en árboles (la FAO-56 da raíces de 1 m o más) y en suelo arcilloso (se usa el bulbo de textura media).
+- [x] Nota y foto en las tareas, al crearlas y al cerrarlas, incluidas en la copia (29-12).
+- [ ] Probar en Android y iPhone hacer una foto desde la app instalada y recuperar una copia con fotos.
 - [ ] Probar en Android y iPhone, con la app instalada, el archivo que pasa una tarea al calendario.
 - [ ] Umbrales de los avisos del tiempo (2 °C, 15 km/h, 5 mm): revisarlos con un técnico.
 - [ ] El contador va de enero a diciembre: valorar el año hidrológico (de octubre a septiembre) si alguien lo pide.

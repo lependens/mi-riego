@@ -24,7 +24,12 @@
       var o = { id: a.id, tipo: a.tipo, fecha: a.fecha, p: txt(a.p, 20), s: txt(a.s, 20), parcela: txt(a.parcela, 40), cultivo: txt(a.cultivo, 20),
         sigpac: /^[\d:]*$/.test(txt(a.sigpac, 60)) ? txt(a.sigpac, 60) : "", min: pos(a.min), mm: pos(a.mm), producto: txt(a.producto, 80), kgha: pos(a.kgha), texto: txt(a.texto, 300) };
       if (a.tipo === "cosecha") o.kg = Math.min(pos(a.kg), 1e7);
-      if (a.tipo === "tarea") o.hecha = a.hecha === true;
+      if (a.tipo === "tarea") {
+        o.hecha = a.hecha === true;
+        // Nota y foto al crearla; comentario y foto al cerrarla. La foto es solo su identificador (ver fotos.js)
+        ["nota", "cierre"].forEach(function (k) { if (txt(a[k], 300).trim()) o[k] = txt(a[k], 300); });
+        ["foto", "fotoc"].forEach(function (k) { if (typeof a[k] === "string" && /^[a-z0-9]{1,30}$/.test(a[k])) o[k] = a[k]; });
+      }
       return o;
     });
   }
@@ -101,7 +106,7 @@
     var f = [cab].concat(ordenar(apuntes).reverse().map(function (a) {
       var r = a.tipo === "riego";
       return [a.fecha, nombres.tipos[a.tipo === "tarea" && a.hecha ? "hecha" : a.tipo], a.parcela, a.sigpac, nombres.cultivos[a.cultivo] || "", r ? a.min : "", r || a.tipo === "lluvia" ? Math.round(a.mm * 10) / 10 : "",
-        r ? Math.round(a.mm * 10) : "", a.producto || "", a.kgha || "", a.texto || "", a.kg || ""];
+        r ? Math.round(a.mm * 10) : "", a.producto || "", a.kgha || "", [a.texto, a.nota, a.cierre].filter(Boolean).join(" · "), a.kg || ""];
     }));
     return "\ufeff" + f.map(function (l) { return l.map(celda).join(";"); }).join("\r\n") + "\r\n";
   }
