@@ -563,6 +563,16 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("(S.plan(d,R,p,s,{hoy:2,mm:r(0),lluvia:{'2027-06-14':10}}),S.lluviaDatos(d,R,p))")["2027-06-14"], 3)
         self.assertEqual(self.js("(()=>{const x=S.lluviaDatos(d,R,p);return [Object.keys(x).length,x['2027-06-13'],x['2027-06-16']]})()"), [14, 0, None])
 
+    def test_juntar_parcelas_en_una_finca(self):
+        def q(ids, nombre, antes="''"):
+            return self.js(f"S.enFinca([{{id:'a',finca:'Son Pi'}},{{id:'b'}},{{id:'c',finca:'Alta'}}],{ids},{nombre!r},{antes}).map(p=>p.finca||'')")
+        self.assertEqual(q("['a','b']", "Son Pi", "'Son Pi'"), ["Son Pi", "Son Pi", "Alta"])      # ampliar la que hay
+        self.assertEqual(q("['b']", " son pi "), ["Son Pi", "Son Pi", "Alta"])                    # la misma, aunque se escriba distinto
+        self.assertEqual(q("['a','c']", "Nueva", "'Son Pi'"), ["Nueva", "", "Nueva"])             # cambiar el nombre y traer una de otra
+        self.assertEqual(q("['a']", "SON PI", "'Son Pi'"), ["SON PI", "", "Alta"])
+        self.assertEqual(q("[]", "Son Pi", "'Son Pi'"), ["", "", "Alta"])                         # sin marcar ninguna, se deshace
+        self.assertEqual(q("['c']", ""), ["Son Pi", "", ""])
+
     def test_fincas(self):
         self.assertEqual(self.js("S.fincas([{id:1},{id:2,finca:'B'},{id:3,finca:'A'},{id:4,finca:'B'}]).map(g=>[g.nombre,g.parcelas.map(p=>p.id)])"), [["B", [2, 4]], ["A", [3]], ["", [1]]])
         P = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[],finca:%s}]})[0].finca||0"

@@ -132,6 +132,7 @@
     if (m[0] === "cuaderno") return m[1] === "nuevo" ? { v: "formApunte", tipo: ["abono", "nota", "tarea", "cosecha"].indexOf(m[2]) >= 0 ? m[2] : "riego" } : m[1] === "apuntar" ? { v: "elegirApunte" } : m[1] === "siembra" ? { v: "siembras" } : m[1] === "tarea" ? { v: "tarea", id: m[2] || "" } : { v: "cuaderno", lista: m[1] === "lista" };
     if (m[0] === "mas") return { v: "mas" };
     if (m[0] === "hoja" && parcelas.length) { var fi = ""; try { fi = decodeURIComponent(m[1] || ""); } catch (e) { /* direccion rota: todas */ } return { v: "hoja", finca: parcelas.some(function (x) { return x.finca === fi; }) ? fi : "" }; }
+    if (m[0] === "finca" && parcelas.length > 1) { var fn = ""; try { fn = decodeURIComponent(m[1] || ""); } catch (e) { /* direccion rota: una nueva */ } return { v: "finca", finca: parcelas.some(function (x) { return x.finca === fn; }) ? fn : "" }; }
     if (m[0] === "resumen") { var si = sitioDe(m[1], m[2]); if (si) return { v: "resumen", s: si }; }
     if (m[0] === "nueva") return { v: m[1] === "riego" ? "sector" : "parcela", nueva: true };
     var p = m[0] === "p" && parcelas.filter(function (x) { return x.id === m[1]; })[0];
@@ -159,7 +160,7 @@
     if (cambia) { aviso = ""; recientes = {}; cerrada = ""; }
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
-    ({ casa: casa, ver: ver, parcela: formParcela, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, elegirApunte: elegirApunte, siembras: siembras, tarea: verTarea, mas: mas })[r.v](r);
+    ({ casa: casa, ver: ver, parcela: formParcela, finca: formFinca, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, elegirApunte: elegirApunte, siembras: siembras, tarea: verTarea, mas: mas })[r.v](r);
     pintarPie(r); pintarBarra(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
     if (cambia && rutaAnt !== null) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
@@ -256,9 +257,13 @@
     h.push(avisosIndice(false));
     var grupos = S.fincas(parcelas), hay = grupos.some(function (g) { return g.nombre; });
     grupos.forEach(function (g) {
-      h.push('<section class="grupo"><h2>' + (g.nombre ? esc(g.nombre) : t(hay ? "fi_otras" : parcelas.length === 1 ? "tu_parcela" : "mis")) + '</h2><div class="lista">');
+      h.push('<section class="grupo"><div class="grupo-t"><h2>' + (g.nombre ? esc(g.nombre) : t(hay ? "fi_otras" : parcelas.length === 1 ? "tu_parcela" : "mis")) + "</h2>" +
+        (g.nombre && parcelas.length > 1 ? '<a href="' + rutaFinca(g.nombre) + '" aria-label="' + t("fi_cambiar") + ": " + esc(g.nombre) + '">' + t("fi_cambiar") + "</a>" : "") + '</div><div class="lista">');
       M.sitios(g).forEach(function (s) { h.push('<div class="caja">' + tiraHTML(s) + s.parcelas.map(filaHTML).join("") + "</div>"); });
-      h.push("</div></section>");
+      h.push("</div>");
+      // con una sola finca, casi siempre se quiere ampliar esa
+      if (!g.nombre && parcelas.length > 1) h.push('<a class="boton plano" href="' + rutaFinca(grupos.length === 2 ? grupos[0].nombre : "") + '">' + (grupos.length === 2 ? t("fi_ampliar", { f: esc(grupos[0].nombre) }) : t("fi_juntar")) + "</a>");
+      h.push("</section>");
     });
     h.push('<a class="boton" href="#/hoja">' + t("hoja_ir") + '</a><a class="boton plano" href="#/nueva">+ ' + t("anadir") + "</a>");
     app.innerHTML = h.join("");
@@ -681,6 +686,30 @@
   }
   function campo(id, et, extra) { return '<label class="campo" for="' + id + '">' + et + '<input id="' + id + '" autocomplete="off" ' + (extra || "") + "></label>"; }
 
+  function rutaFinca(n) { return "#/finca" + (n ? "/" + encodeURIComponent(n) : ""); }
+  // Que parcelas forman una finca: una nueva, o ampliar, partir o cambiar de nombre la que ya hay
+  function formFinca(r) {
+    var f = r.finca, dos = parcelas.length === 2;
+    app.innerHTML = volver("#/", t("mis")) + "<h1>" + (f ? esc(f) : t("fi_juntar")) + "</h1><p>" + t("fi_ay") + "</p>" +
+      campo("fi_nombre", t("fi_nombre"), 'maxlength="40" value="' + esc(f) + '"') +
+      '<fieldset class="marcar"><legend>' + t("fi_cuales") + "</legend>" + parcelas.map(function (p) {
+        return '<label><input type="checkbox" name="fi_p" value="' + p.id + '"' + ((f ? p.finca === f : dos) ? " checked" : "") + ">" + dibujo(p, 44, 44) + "<span><strong>" + esc(p.nombre) + "</strong><span>" +
+          [superficie(p), p.finca && p.finca !== f ? t("fi_esta", { f: esc(p.finca) }) : ""].filter(Boolean).join(" · ") + "</span></span></label>";
+      }).join("") + '</fieldset><p id="falta" class="ojo-t" role="alert"></p><button type="button" class="boton lleno" data-a="finca_ok">' + t("guardar") + "</button>";
+  }
+  /* En la ficha de la parcela: suelta, de una finca que ya hay, junto a otra parcela suelta (las dos forman una finca) o de una finca nueva.
+   * borrador.fi = "" | "f:" + finca | "p:" + parcela | "+" */
+  function fincaHTML(b) {
+    var otras = parcelas.filter(function (p) { return p.id !== b.id; }), g = S.fincas(otras), fi;
+    if (borrador.fi === undefined) borrador.fi = !b.finca ? "" : g.some(function (x) { return x.nombre === b.finca; }) ? "f:" + b.finca : "+";
+    if (!otras.length && !b.finca) return "";
+    fi = borrador.fi;
+    function op(v, n) { return '<option value="' + esc(v) + '"' + (v === fi ? " selected" : "") + ">" + n + "</option>"; }
+    return '<label class="campo" for="fi_que">' + t("fi_que") + '<select id="fi_que">' + op("", t("fi_suelta")) + g.map(function (x) {
+      return x.nombre ? op("f:" + x.nombre, t("fi_de", { f: esc(x.nombre) })) : x.parcelas.map(function (p) { return op("p:" + p.id, t("fi_con", { p: esc(p.nombre) })); }).join("");
+    }).join("") + op("+", t("fi_nueva")) + "</select></label>" +
+      (/^[p+]/.test(fi) ? campo("finca", t("fi_nombre"), 'maxlength="40" value="' + esc(b.finca || "") + '"') : "");
+  }
   function formParcela(r) {
     if (!borrador || !borrador.parcela || (r.p ? borrador.parcela.id !== r.p.id : !borrador.nueva)) {
       borrador = r.p ? { parcela: Object.assign({}, r.p) } : { nueva: true, cultivo: "citricos", parcela: { id: Date.now().toString(36), nombre: "", lat: null, lon: null, sigpac: null, sectores: [] } };
@@ -688,7 +717,7 @@
     var b = borrador.parcela, nueva = !!borrador.nueva;
     app.innerHTML = volver(nueva ? "#/" : "#/p/" + b.id, nueva ? t("mis") : r.p.nombre) + "<h1>" + t(nueva ? "nueva" : "editar_t") + "</h1>" +
       campo("nombre", t("nombre"), 'maxlength="40" placeholder="' + t("nombre_ej") + '" value="' + esc(b.nombre) + '"') +
-      campo("finca", t("fi_campo"), 'maxlength="40" list="fincas" value="' + esc(b.finca || "") + '"') + '<datalist id="fincas">' + S.fincas(parcelas).filter(function (g) { return g.nombre; }).map(function (g) { return '<option value="' + esc(g.nombre) + '">'; }).join("") + "</datalist>" +
+      '<div id="fi_caja">' + fincaHTML(b) + "</div>" +
       "<section><h2>" + t("donde") + '</h2><p class="suave peq">' + t("mapa_ayuda") + '</p><div id="mapa" role="application" aria-label="' + t("mapa_aria") + '"></div><p id="lugar" class="peq" aria-live="polite"></p>' +
       '<button type="button" class="boton" data-a="gps">' + t("ubicacion") + '</button><button type="button" class="boton plano" id="b_sig" data-a="sigpunto" hidden>' + t("sig_buscar") + "</button>" +
       "<details><summary>" + t("sig_codigo") + '</summary><div><label class="campo" for="s_prov">' + t("provincia") + '<select id="s_prov"><option value=""></option>' +
@@ -1384,21 +1413,31 @@
       var b = borrador.parcela;
       if (b.lat === null) { $("falta").textContent = t("falta_punto"); return; }
       b.nombre = $("nombre").value.trim() || t("nombre_ej");
-      b.finca = $("finca").value.trim(); if (!b.finca) delete b.finca;
+      var fi = borrador.fi || "", nf = fi.charAt(0) === "f" ? fi.slice(2) : fi ? $("finca").value.trim() : "";
+      if (fi && !nf) { $("falta").textContent = t("fi_falta"); $("finca").focus(); return; }
+      borrador.juntas = { ids: [b.id].concat(fi.charAt(0) === "p" ? [fi.slice(2)] : []), nombre: nf };
       if (borrador.nueva) { ir("#/nueva/riego"); return; }
       parcelas = parcelas.map(function (p) {
         if (p.id !== b.id) return p;
         if (JSON.stringify(contornoDe(p)) !== JSON.stringify(contornoDe(b))) b.zonas = [];     // otro recinto: las zonas dibujadas ya no valen
         return b;
       });
+      parcelas = S.enFinca(parcelas, borrador.juntas.ids, nf);
       guardar(); borrador = null; ir("#/p/" + b.id);
+    },
+    finca_ok: function () {
+      var f = ruta().finca, n = $("fi_nombre").value.trim(), ids = [].map.call(app.querySelectorAll("[name=fi_p]:checked"), function (x) { return x.value; });
+      var falta = !f && ids.length < 2 ? "fi_dos" : ids.length && !n ? "fi_falta" : "";
+      if (falta) { $("falta").textContent = t(falta); return; }
+      parcelas = S.enFinca(parcelas, ids, n, f);
+      var ok = guardar(); ir("#/", true); aviso = t(ok ? "fi_ok" : "no_guarda"); pintar();
     },
     sector_ok: function () {
       var b = borrador, p = b.para;
       if (!b.sector.id) b.sector.id = nuevoId();
       b.sector.ef = S.eficiencia(b.sector.ef);
       p.sectores[b.i || 0] = S.resembrar(p.sectores[b.i || 0], b.sector, b.siembra);
-      if (b.nueva) parcelas.push(p);
+      if (b.nueva) parcelas = S.enFinca(parcelas.concat([p]), b.juntas.ids, b.juntas.nombre);
       var i = b.i || 0; guardar(); borrador = null; ir("#/p/" + p.id + "/" + i, true);
     },
     unir: function (e) {
@@ -1639,6 +1678,11 @@
   app.addEventListener("input", function (ev) {
     var e = ev.target;
     if (e.id === "nombre" || e.id === "finca") borrador.parcela[e.id] = e.value;
+    else if (e.id === "fi_que") {
+      var bp = borrador.parcela, con = e.value.charAt(0) === "p" && parcelas.filter(function (p) { return "p:" + p.id === e.value; })[0];
+      borrador.fi = e.value; bp.finca = con ? con.nombre : "";
+      $("fi_caja").innerHTML = fincaHTML(bp); $("fi_que").focus();
+    }
     else if (e.id === "s_prov") municipios(e.value);
     else if (e.id === "filtro") { filtro = e.value; pintar(); }
     else if (e.id === "tope") { var rt = ruta(), sx = rt.p.sectores[rt.i]; if (+e.value) sx.max = +e.value; else delete sx.max; aviso = guardar() ? "" : t("no_guarda"); pintar(); $("tope").focus({ preventScroll: true }); }
