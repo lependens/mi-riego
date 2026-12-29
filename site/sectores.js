@@ -153,7 +153,7 @@
     var base = Cultivos.de(s.cultivo);
     if (!base) return null;
     var cu = Cultivos.conEpoca(s.cultivo, Cultivos.conCopa(s.cultivo, base, cubre(s)), s.inicio);
-    if (s.cultivo === "vina" && s.rdc) cu = Cultivos.vinaManual(cu, cubre(s));      // los recortes del manual van con su Kc
+    if (s.cultivo === "vina" && s.rdc && s.rdc !== "libre") cu = Cultivos.vinaManual(cu, cubre(s));      // los recortes del manual van con su Kc
     else if (s.cultivo === "vina" && !cubre(s)) cu = Cultivos.vinaDe(cu, s.fk);
     if (s.kc) return Object.assign({}, cu, { mes: s.kc });
     return propia(Cultivos.ANUALES, s.cultivo) && posterior(s.pleno, s, cu, d) ? Cultivos.conPleno(cu, inicioDe(s, cu, d), s.pleno) : cu;
@@ -177,9 +177,22 @@
   function kcsEnteros(s, cu, dias) {
     if (!porCalendario(s) && !s.kc) {
       var k = Balance.kcDeFase(cu, s.fase);
-      return [k, k, k, k, k, k, k];
+      return dias.map(function () { return k; });
     }
     return Cultivos.kcSerie(cu, dias, s.inicio).map(function (k, i) { return k === null && pasado(s, cu, dias[i]) ? cu.Kc_end : k; });
+  }
+
+  /* Kc dia a dia para ensenarlo: el anio natural de `hoy` o, en los anuales, el ciclo entero. null si falta la fecha de siembra.
+   * k: sin recorte (0 si no hay cultivo); p: parte que se da ese dia; desde: primer dia de cada fase en los anuales que van por fecha; hoy: { k, p } de hoy, k null si no hay cultivo */
+  function serieKc(s, hoy) {
+    var cu = cultivoDe(s, hoy), anual = propia(Cultivos.ANUALES, s.cultivo), ini = cu && (anual ? inicioDe(s, cu, hoy) : hoy.slice(0, 4) + "-01-01");
+    if (!ini) return null;
+    var n = 0, desde = null, dias = [];
+    if (anual) { desde = [ini].concat(cu.fases_dias.map(function (v) { n += v; return mas(ini, n); })); if (!porCalendario(s)) desde = null; }
+    else n = Math.round((Date.parse(mas(hoy.slice(0, 4) + "-12-31", 1)) - Date.parse(ini)) / 864e5);
+    for (var i = 0; i < n; i++) dias.push(mas(ini, i));
+    return { dias: dias, k: kcsEnteros(s, cu, dias).map(function (v) { return v || 0; }), p: dias.map(function (d) { return Cultivos.parte(s, d); }), desde: desde,
+      hoy: { k: kcsEnteros(s, cu, [hoy])[0], p: Cultivos.parte(s, hoy) } };
   }
 
   // Kc de cada mes (dia 15) sin recortes, para ensenarlo y como punto de partida del tecnico
@@ -644,6 +657,7 @@
           var res = !propia(Cultivos.ANUALES, s.cultivo) && Reserva.limpiar(s.res); if (res) o.res = res;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
           if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; var ep = Cultivos.epocas(s.epocas); if (ep.length) o.epocas = ep; if (s.cultivo === "vina" && Cultivos.enveroOk(s.envero)) o.envero = s.envero; }
+          else if (s.rdc === "libre") { var li = Cultivos.epocas(s.epocas); if (li.length) { o.rdc = "libre"; o.epocas = li; } }
           // meses de siembra (a) y cosecha (b) que ha puesto el usuario, en bits: enero es el 0
           ["a", "b"].forEach(function (k) { var v = s.mes && s.mes[k]; if (v > 0 && v < 4096 && v % 1 === 0) { o.mes = o.mes || {}; o.mes[k] = v; } });
           if (s.secano === true) o.secano = true;
@@ -666,6 +680,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
