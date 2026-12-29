@@ -132,7 +132,9 @@
     if (r.estado === "riega") return (r.regado ? t(r.n === 1 ? "falta_uno" : "faltan") + " " : "") + t(r.n === 1 ? "riego" : "riegos", { n: r.n, h: horas(r.minutos) });
     return r.estado === "cargando" ? "…" : t(r.estado);
   }
+  function notaNada(r) { return t(r.fuera ? "nada_fuera" : "nada_det"); }      // fuera: su Kc de estos dias es 0
   function cantidad(r, s) {
+    if (r.estado === "nada") return notaNada(r);
     if (r.estado !== "riega") return r.estado === "cargando" ? t("cargando") : t(r.estado + "_det", { mm: fmt(r.regado || 0, 1) });
     if (r.regado) return t(r.sinDias ? "faltan_sin" : "faltan_det", { mm: fmt(r.regado, 1), f: fmt(r.falta, 1) });
     if (s.sistema === "superficie") return t("l_total", { l: fmt(r.litros / 1000, 1) });
@@ -343,7 +345,10 @@
     if (e === "hecho" || e === "no" || e === "ya") {
       var x = o.prox && o.prox.l.length === 1 && o.prox.l[0];
       sub = !o.prox ? t("ya") + "." : t("i_prox", { d: o.prox.dia === diaDe(o, de) + 1 ? t("i_manana") : t("i_el", { d: t("dias")[o.prox.dia] }), q: x ? (sola ? "" : sitioTxt(de[x.id]) + ", ") + horas(x.min) : t("i_n", { n: o.prox.l.length }) });
-    } else if (e === "nada" || e === "sin_cultivo" || e === "secano") sub = t(e + "_det");
+    } else if (e === "nada") {
+      var notas = Object.keys(de).map(function (k) { return de[k].r; }).filter(function (r) { return r.estado === "nada"; }).map(notaNada);
+      sub = notas.every(function (n) { return n === notas[0]; }) ? notas[0] : "";
+    } else if (e === "sin_cultivo" || e === "secano") sub = t(e + "_det");
     else if (e === "sin" && uno !== "cargando" && motivos.length === 1) sub = t(uno + "_det");
     if (o.sin && e !== "sin") sub += (sub ? " " : "") + t(o.sin === 1 ? "i_sin_una" : "i_sin", { n: o.sin });
     var color = e === "toca" ? "" : e === "sin" ? " gris" : e === "falta" || e === "sin_dias" ? " ojo" : " verde";
@@ -510,11 +515,11 @@
       var u = riega.map(function (a) { return a.u; }).sort()[0], f = new Date(Date.parse(u) + x.d * 864e5).toISOString().slice(0, 10), en = AR.hace(hoy, f);
       o.txt = t("ar_no_toca"); o.det = t("ar_prox", { d: en === 1 ? t("i_manana") : t("i_el", { d: t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7] + " " + fecha(f, en > 6) }) }); o.corto = en === 1 ? mayus(t("i_manana")) : en > 6 ? fecha(f, true) : mayus(t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7]);
     } else if (x.l.some(function (a) { return o.de[a.n].estado === "nada"; })) { o.nada = true; o.txt = t("ar_no_hace"); o.det = t("ar_no_hace_det"); o.corto = t("ar_nada"); }
-    else { o.sin = !x.l.every(function (a) { return ["no", "sin_kc"].indexOf(o.de[a.n].estado) >= 0; }); o.txt = o.corto = cuantos; o.det = o.sin ? t((no || (cl ? "sin_lluvia" : "fuera")) + (no === "cargando" ? "" : "_det")) : ""; }
+    else { o.sin = !x.l.every(function (a) { return o.de[a.n].estado === "no"; }); o.txt = o.corto = cuantos; o.det = o.sin ? t((no || (cl ? "sin_lluvia" : "fuera")) + (no === "cargando" ? "" : "_det")) : ""; }
     return o;
   }
   function estadoArbol(p, a, z) {
-    return z.estado === "riega" ? litrosTxt(p, z.litros) : t({ no: "ar_noriego", sin_kc: "ar_sinkc", nada: "ar_nada" }[z.estado] || "ar_sindatos");
+    return z.estado === "riega" ? litrosTxt(p, z.litros) : t({ no: "ar_noriego", nada: "ar_nada" }[z.estado] || "ar_sindatos");
   }
   // La pantalla no se apaga durante la ruta, si el navegador lo permite. No hay alarma ni sonido
   function pantallaViva() { if (navigator.wakeLock && !arLuz) navigator.wakeLock.request("screen").then(function (l) { if (ruta().v !== "arRuta" || arLuz) return l.release(); arLuz = l; l.addEventListener("release", function () { arLuz = null; }); }).catch(function () {}); }
@@ -628,18 +633,18 @@
   }
 
   function verArbol(r) {
-    var p = r.p, a = r.a, sinKc = AR.cultivo(a.k).sin_kc;
+    var p = r.p, a = r.a;
     function regla(k, et, ay, min, max) { return '<label class="campo" for="ar_' + k + '"><span>' + t(et) + ': <strong id="ar_v' + k + '">' + fmt(a[k], a[k] % 1 ? 1 : 0) + ' m</strong></span><input type="range" id="ar_' + k + '" data-ar="' + k + '" min="' + min + '" max="' + max + '" step=".5" value="' + a[k] + '"></label><p class="suave peq">' + t(ay) + "</p>"; }
     app.innerHTML = volver("#/p/" + p.id + "/arboles", t("ar_t")) + '<h1 class="tit-ar">' + frutoSVG(a.k, 32) + " " + nombreArbol(a) + "</h1>" + (aviso ? '<p class="ojo-t" role="status">' + esc(aviso) + "</p>" : "") + '<div id="ar_res" aria-live="polite"></div>' +
-      (sinKc ? "" : "<section>" + regla("c", "ar_copa", "ar_copa_ay", .5, 12) + regla("p", "ar_poceta", "ar_poceta_ay", .5, 4) + "</section>") +
-      "<section><h2>" + t("ar_obj") + '</h2><div class="ops-ar">' + (sinKc ? ["mantener", "no"] : ["mantener", "cosecha", "no"]).map(function (o) { return '<button type="button" class="op" data-a="ar_obj" data-o="' + o + '" data-k="aro' + o + '" aria-pressed="' + (a.o === o || (sinKc && o === "mantener" && a.o === "cosecha")) + '">' + t(o === "no" ? "ar_noriego" : "ar_" + o) + "</button>"; }).join("") + "</div>" + (sinKc ? "" : '<p class="suave peq">' + t("ar_obj_ay") + "</p>") + "</section>" +
+      "<section>" + regla("c", "ar_copa", "ar_copa_ay", .5, 12) + regla("p", "ar_poceta", "ar_poceta_ay", .5, 4) + "</section>" +
+      "<section><h2>" + t("ar_obj") + '</h2><div class="ops-ar">' + ["mantener", "cosecha", "no"].map(function (o) { return '<button type="button" class="op" data-a="ar_obj" data-o="' + o + '" data-k="aro' + o + '" aria-pressed="' + (a.o === o) + '">' + t(o === "no" ? "ar_noriego" : "ar_" + o) + "</button>"; }).join("") + "</div>" + '<p class="suave peq">' + t("ar_obj_ay") + (a.k === "algarrobo" ? " " + t("como_f_algarrobo") : "") + "</p>" + "</section>" +
       '<label class="campo" for="ar_u">' + t("ar_ultimo") + '<input type="date" id="ar_u" data-ar="u" max="' + hoyMadrid() + '" value="' + a.u + '"></label>' +
       '<button type="button" class="boton" data-a="ar_mover">' + t("ar_mover") + '</button><button type="button" class="boton plano rojo" data-a="ar_borrar" data-k="ar_borrar">' + t("ar_borrar") + "</button>";
     resultadoArbol(r);
   }
   function resultadoArbol(r) {
     var p = r.p, a = r.a, x = arbolesDe(p), z = arbolesHoy(p).de[a.n], reg = !sinDatos(p) && regionDe(p), v = reg && AR.verano(a, sueloArboles(p, datos[reg.id]), x.d, 6), riega = z.estado === "riega";
-    $("ar_res").innerHTML = '<div class="caja hoy-ar"><p class="suave">' + t("ar_cadariego", { d: x.d }) + '</p><p class="gran-ar">' + estadoArbol(p, a, z) + "</p>" + (z.estado === "sin_kc" ? "<p>" + t("sin_kc_det") + "</p>" : "") + (riega && !x.q ? '<a class="boton" href="#/p/' + p.id + '/arboles/manguera">' + t("ar_medir") + "</a>" : "") + "</div>" +
+    $("ar_res").innerHTML = '<div class="caja hoy-ar"><p class="suave">' + t("ar_cadariego", { d: x.d }) + '</p><p class="gran-ar">' + estadoArbol(p, a, z) + "</p>" + (riega && !x.q ? '<a class="boton" href="#/p/' + p.id + '/arboles/manguera">' + t("ar_medir") + "</a>" : "") + "</div>" +
       (z.corto ? '<p class="aviso peq">' + t(z.dias > 1 ? "ar_nocabe" : "ar_nocabe_uno", { l: fmt(Math.round(z.cabe / 5) * 5, 0), d: z.dias }) + "</p>" : "") + (v ? '<p class="suave peq">' + t("ar_verano", { x: litrosTxt(p, v.litros), d: x.d }) + "</p>" : "");
   }
   function leerArbol(e) {
@@ -1417,7 +1422,7 @@
     var ancho = s.sistema === "goteo" && !sinQ, vid = s.cultivo === "vina" || s.cultivo === "uva_mesa";
     if (C.ARBOLES[s.cultivo]) h.push("<section><h2>" + t("copa") + "</h2>" + (ancho ? pasoHTML("c", t(vid ? "copa_c_vid" : "copa_c"), s.c || "", .5, S.MAX_COPA) + '<p class="peq" id="cubre" role="status"></p>' : "") + '<p class="suave peq">' + t(!ancho ? "copa_ay" : vid ? "copa_ojo_vid" : "copa_ojo") + '</p><div class="dos" role="group" aria-label="' + t("copa") + '">' + C.COPAS.map(function (k) {
       return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k && !(ancho && s.c)) + '">' + t(k === 20 && vid ? "copa_20_vid" : "copa_" + k) + "</button>";
-    }).join("") + "</div>" + ('<p class="peq suave" id="copa_falta">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>");
+    }).join("") + "</div>" + ('<p class="peq suave" id="copa_falta">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", algarrobo: "algarrobo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>");
   }
   // Si no se ha elegido nunca, el suelo se pregunta a la vista: antes venia puesto «Arenoso»
   function sueloHTMLForm(s) { return campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo, borrador.para); }
@@ -1426,7 +1431,7 @@
   function nombresMes(largo) { return Array.from({ length: 12 }, function (_, i) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { month: largo ? "long" : "short", timeZone: "UTC" }).format(new Date(Date.UTC(2027, i, 15))); }); }
   // El Kc que se usa cada mes, el de la FAO al lado si es otro, y el del tecnico si lo pone
   function formKc(h, s) {
-    if (C.ANUALES[s.cultivo] || C.de(s.cultivo).sin_kc) return;
+    if (C.ANUALES[s.cultivo]) return;
     var antes = $("op_kc"), m = nombresMes(true);
     h.push("<details" + (antes && antes.open ? " open" : "") + ' id="op_kc"><summary>' + t("kc_t") + '</summary><div><p class="peq">' + fuenteKc(s) + "</p>" + (s.kc ? '<p class="suave peq">' + t("kc_tuyo") + '</p><div class="dos">' + s.kc.map(function (v, i) {
       return '<label class="campo" for="kc_' + i + '">' + m[i].charAt(0).toUpperCase() + m[i].slice(1) + '<input id="kc_' + i + '" data-f="kc" data-m="' + i + '" inputmode="decimal" autocomplete="off" value="' + kcTxt(v) + '"></label>';

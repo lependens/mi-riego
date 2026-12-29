@@ -270,7 +270,7 @@
     return c;
   }
 
-  /* estado: fuera | varios (solo cuentan los arboles sueltos: sin dosis de zona) | secano (no se riega: sin dosis) | sin_kc (no hay consumo publicado: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
+  /* estado: fuera | varios (solo cuentan los arboles sueltos: sin dosis de zona) | secano (no se riega: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
     var r = planCon(datos, region, parcela, s, hecho);
@@ -289,7 +289,7 @@
     if (s.varios) { out.estado = "varios"; return out; }
     var cu = cultivoDe(s, datos.dias_semana[0]);
     if (!cu) return out;
-    if (s.secano || cu.sin_kc) { out.estado = s.secano ? "secano" : "sin_kc"; return out; }
+    if (s.secano) { out.estado = "secano"; return out; }
     if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && porCalendario(s)) { out.estado = "sin_fecha"; return out; }
     if (terminado(s, cu, datos.dias_semana[0])) { out.terminado = true; out.estado = "sin_cultivo"; return out; }
     if (preguntar(s, cu, datos.dias_semana[0])) { out.estado = "acabado"; return out; }
@@ -320,7 +320,7 @@
     out.diario.forEach(function (x, i) { x.riego = hecho && hecho.mm ? hecho.mm[i] * ef : 0; puesto += x.riego; x.queda += puesto; });
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
     out.lluvia = r.etcSemana - r.neta;                       // la parte de la lluvia que el cultivo aprovecha esta semana
-    if (r.bruta < MM_MINIMO) { out.estado = "nada"; return out; }
+    if (r.bruta < MM_MINIMO) { out.estado = "nada"; out.fuera = !kn.some(function (k) { return k > 0; }); return out; }
     if (!inst.m2 || !inst.lh || !out.n) { out.estado = "sin_caudal"; return out; }
     var falta = r.bruta, regado = hecho && hecho.hoy >= 0 ? hecho.mm.reduce(function (t, v) { return t + v; }, 0) : 0;
     if (regado > 0) {                                        // con algo apuntado: lo que falta, en los dias que quedan
@@ -370,7 +370,6 @@
       return { k: "dia" };
     }
     if (r.estado === "nada" || r.estado === "hecho" || r.estado === "sin_cultivo" || r.estado === "secano" || r.estado === "varios") return { k: "dia" };
-    if (r.estado === "sin_kc") return { k: "sin" };
     var i = instalacion(s);
     return { k: r.estado === "sin_fecha" || r.estado === "acabado" || r.estado === "sin_caudal" || !i.m2 || !i.lh ? "falta" : "sin" };
   }
