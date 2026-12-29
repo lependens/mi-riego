@@ -59,7 +59,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Probar en Android y iPhone, con la app instalada, el archivo que pasa una tarea al calendario.
 - [x] Guía para elegir el suelo con la prueba del anillo de la FAO, también en los árboles sueltos (29-12).
 - [ ] Suelo arenoso puro y suelo con muchas piedras: la app cuenta más agua guardada de la que hay. Hace falta otro valor de suelo, decidido con un agrónomo.
-- [ ] Suelo habitual según la ubicación: los mapas europeos y mundiales no están hechos para una parcela (doi 10.3390/soilsystems9040133). Usar análisis publicados por zonas.
+- [x] Suelo habitual cerca de cada parcela, con análisis publicados y guardado en la app (29-12).
+- [ ] Baleares tiene muy pocos análisis de suelo agrícola con su sitio publicados: buscar más o pedirlos (IRFAP, UIB, cooperativas).
+- [ ] La app parte de «Arenoso», y en la mayoría de los análisis de cultivo el suelo es «Medio o arcilloso». Decidir con un agrónomo si se cambia: afecta a la lluvia guardada.
 - [ ] Umbrales de los avisos del tiempo (2 °C, 15 km/h, 5 mm): revisarlos con un técnico.
 - [ ] El contador va de enero a diciembre: valorar el año hidrológico (de octubre a septiembre) si alguien lo pide.
 - [x] Revisión de goteros: caudal real y uniformidad con 16 goteros (IFAPA, según Merriam y Keller). (28-12, PR #23).
