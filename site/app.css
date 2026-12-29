@@ -176,6 +176,17 @@ section h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
 .op { min-height: 52px; padding: .3rem; border-radius: 10px; border: 2px solid var(--linea); background: #fff; font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
 .op:disabled { opacity: .45; }
+.guia { border: 1px solid var(--linea); border-radius: 10px; padding: 0 .8rem; }
+.guia ol { margin: 0; padding-left: 1.3rem; }
+.guia li + li { margin-top: .4rem; }
+.guia p { margin: 0; }
+.guia .sale { font-weight: 600; }
+.guia .sale:empty { display: none; }
+.rollo { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .6rem .4rem; }
+.rollo svg { width: 64px; height: 40px; fill: #9a5b2c; }
+.rollo .r { fill: none; stroke: #9a5b2c; stroke-width: 6; stroke-linecap: round; }
+.rollo[aria-pressed=true] svg { fill: #fff; }
+.rollo[aria-pressed=true] .r { stroke: #fff; }
 #z_util > * { margin: 0 0 .8rem; }
 .op[aria-pressed=true], .op.lleno { background: var(--agua); border-color: var(--agua); color: #fff; }
 #mapa { height: 300px; border-radius: 12px; background: #dfe7d3; z-index: 0; }

@@ -24,7 +24,7 @@
   function cultivo(k) { var c = TIPOS[k].cu; return Cultivos.ESTUDIADOS[c] || Cultivos.EXTRA[c]; }
   function m2(d) { return Math.PI * d * d / 4; }
 
-  // ------------------------------------------------------------ guardado: { id de parcela: { l: arboles, d: cada cuantos dias, q: L/min (0 = sin medir), cubo, med, g: grifo, r: ruta a medias } }
+  // ------------------------------------------------------------ guardado: { id de parcela: { l: arboles, d: cada cuantos dias, q: L/min (0 = sin medir), cubo, med, g: grifo, r: ruta a medias, s: suelo elegido (sin el, el del primer sector) } }
   function vacio() { return { l: [], d: 7, q: 0, cubo: 10, med: [], g: null, r: null }; }
   function entre(x, a, b, si) { x = +x; return isFinite(x) && x >= a && x <= b ? x : si; }
   function sitio(x) { return Array.isArray(x) && typeof x[0] === "number" && typeof x[1] === "number" && Math.abs(x[0]) <= 90 && Math.abs(x[1]) <= 180 ? [x[0], x[1]] : null; }
@@ -43,6 +43,7 @@
       });
       v.d = DIAS.indexOf(+y.d) >= 0 ? +y.d : 7; v.q = entre(y.q, .5, 200, 0); v.cubo = entre(y.cubo, 1, 200, 10); v.g = sitio(y.g);
       v.med = (Array.isArray(y.med) ? y.med : []).filter(function (q) { return entre(q, .5, 200, 0) > 0; }).slice(-3);
+      if (y.s === "franco_arenoso" || y.s === "franco_arcilloso") v.s = y.s;
       var r = y.r;
       if (r && Array.isArray(r.l) && r.h && typeof r.h === "object") {
         var l = r.l.filter(function (q) { return Array.isArray(q) && ids[q[0]] && isFinite(q[1]) && q[1] >= 0; }).map(function (q) { return [+q[0], +q[1]]; }), h = {};
