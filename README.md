@@ -16,7 +16,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - La pantalla de cada parcela enseña primero el riego, el dibujo con la zona elegida resaltada, las necesidades, el agua del suelo y los días de riego. El resto se abre desde celdas con nombre corto: «Mi cultivo», «Instalación», «Suelo», «Agua del año»…
 - «Consumo (Kc)» enseña cómo cambia el Kc con las fechas y dónde estás hoy, y cuánto cambia al marcar la fase o la copa.
-- «Recortes del riego»: en cualquier cultivo de regadío, de qué fecha a qué fecha quieres dar menos agua y qué tanto por ciento. En viña, almendro y olivo hay además recortes de ensayos publicados, con un máximo que pones tú.
+- «Recortes del riego»: en cualquier cultivo de regadío, de qué fecha a qué fecha quieres dar menos agua y qué parte de la necesidad (ETc) cubres. En viña, almendro y olivo hay además recortes de ensayos publicados, con un mínimo que pones tú.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si un riego es largo, propone repartirlo en más días. También puedes poner cuántas horas seguidas riegas como mucho, y lo parte en tandas. El agua de la semana no cambia.
