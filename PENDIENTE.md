@@ -22,7 +22,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Riego de la semana pasada: si faltó agua, el déficit no pasa a esta semana.
 - [x] Duración de los anuales según la época (FAO-56, tabla 11) y pregunta «¿sigue en el campo?» al acabar el ciclo, en vez de dejar de dar riego (28-12, PR #16).
 - [x] Trece cultivos más con su consumo y su fuente, y regadío o secano por zona (29-12).
-- [ ] Algarrobo: buscar un Kc medido. En el ensayo de Fuente Álamo (Murcia, 2023-2024) solo dan los m³ aplicados.
+- [x] Algarrobo en regadío con ET0 y un Kc estimado por mes y copa (29-12).
+- [ ] Algarrobo: buscar un Kc medido, y con qué copa. El del Algarve sale de documentación, no de un ensayo.
 - [ ] Níspero: leer la tabla de Pereira et al. (2023, Irrigation Science) o la del IVIA y añadirlo.
 - [ ] Higuera: contrastar con el original de Rodríguez y Valdés (1999) y con el lisímetro del CICYTEX.
 - [x] Olivo: Kc por mes y ajuste por copa del CICYTEX, con la FAO-56 a la vista (29-12).

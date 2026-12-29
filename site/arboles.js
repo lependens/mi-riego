@@ -67,11 +67,10 @@
   function coef(kc, o) { return kc === null || !(kc > 0) ? 0 : Math.min(o === "cosecha" ? MAX_COEF : MANTENER, 2 * kc); }
   function redondo(l) { return l >= 20 ? Math.round(l / 5) * 5 : Math.max(1, Math.round(l)); }
   /* Lo que pide un arbol. cl: lo que da Sectores.clima; suelo: datos.suelos[...]; d: dias entre riegos.
-   * estado: sin_kc | no (el usuario no lo riega) | sin_lluvia | nada | riega. Con «riega»: dia (L al dia), pide (L en d dias), cabe (L de una vez), litros (lo que se le da), corto (no le cabe), dias (cada cuantos le cabe) */
+   * estado: no (el usuario no lo riega) | sin_lluvia | nada | riega. Con «riega»: dia (L al dia), pide (L en d dias), cabe (L de una vez), litros (lo que se le da), corto (no le cabe), dias (cada cuantos le cabe) */
   function dosis(a, cl, suelo, d) {
     var cu = cultivo(a.k);
     if (a.o === "no") return { estado: "no" };
-    if (cu.sin_kc) return { estado: "sin_kc" };
     function cs(dias) { return Cultivos.kcSerie(cu, dias).map(function (k) { return coef(k, a.o); }); }
     var raw = Balance.raw(cu, suelo);
     var r = Balance.semanaEnCurso({ et0Pasada: cl.et0Pasada, kcPasada: cs(cl.diasPasada), lluviaPasada: cl.lluviaPasada, raw: raw, et0Semana: cl.et0Semana, kcSemana: cs(cl.diasSemana), lluviaSemana: cl.lluviaSemana, pasados: cl.pasados, eficiencia: 1 });
@@ -85,7 +84,7 @@
   }
   // Ejemplo de pleno verano, para ver el orden de magnitud en invierno: ET0 de `et0` mm al dia, sin lluvia, con el Kc mas alto del anio
   function verano(a, suelo, d, et0) {
-    var cu = cultivo(a.k); if (cu.sin_kc || a.o === "no") return null;
+    var cu = cultivo(a.k); if (a.o === "no") return null;
     var k = Math.max.apply(null, Cultivos.kcSerie(cu, ["2027-06-15", "2027-07-01", "2027-07-15", "2027-08-01"]).map(function (x) { return x || 0; }));
     return k ? reparto(et0 * coef(k, a.o) * m2(a.c), Balance.raw(cu, suelo) * m2(a.p), d) : null;
   }
