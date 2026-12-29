@@ -37,7 +37,14 @@
     patata: { sistema: "goteo", a: 0.8, b: 0.3, g: 1, q: 2 }, cebolla: { sistema: "goteo", a: 0.5, b: 0.3, g: 1, q: 2 },
     lechuga: { sistema: "goteo", a: 0.5, b: 0.3, g: 1, q: 2 }, pimiento: { sistema: "goteo", a: 1, b: 0.4, g: 1, q: 2 },
     melon: { sistema: "goteo", a: 2, b: 1, g: 2, q: 2 }, sandia: { sistema: "goteo", a: 2.5, b: 1, g: 2, q: 2 },
-    calabacin: { sistema: "goteo", a: 1.5, b: 0.8, g: 2, q: 2 }, maiz: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 }
+    calabacin: { sistema: "goteo", a: 1.5, b: 0.8, g: 2, q: 2 }, maiz: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    uva_mesa: { sistema: "goteo", a: 3, b: 2.5, g: 4, q: 4 }, granado: { sistema: "goteo", a: 5, b: 4, g: 8, q: 4 },
+    caqui: { sistema: "goteo", a: 5, b: 4, g: 8, q: 4 }, higuera: { sistema: "goteo", a: 6, b: 5, g: 8, q: 4 },
+    pistacho: { sistema: "goteo", a: 7, b: 6, g: 8, q: 4 }, nogal: { sistema: "goteo", a: 7, b: 7, g: 12, q: 4 },
+    algarrobo: { sistema: "goteo", a: 8, b: 8, g: 8, q: 4, secano: true }, alcachofa: { sistema: "goteo", a: 1.5, b: 0.8, g: 2, q: 2 },
+    haba: { sistema: "goteo", a: 0.8, b: 0.3, g: 1, q: 2 }, berenjena: { sistema: "goteo", a: 1.2, b: 0.5, g: 1, q: 2 },
+    col: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, judia: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
+    calabaza: { sistema: "goteo", a: 2.5, b: 1, g: 2, q: 2 }, boniato: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 }
   };
 
   function km(lat1, lon1, lat2, lon2) {
@@ -216,7 +223,7 @@
     return { et0Pasada: siar ? siar.et0 : p.et0_pasada, et0Semana: p.semana_hoy, lluviaPasada: de(datos.dias_pasada), lluviaSemana: de(datos.dias_semana) };
   }
 
-  /* estado: fuera | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
+  /* estado: fuera | secano (no se riega: sin dosis) | sin_kc (no hay consumo publicado: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon);
@@ -226,6 +233,7 @@
     out.lluviaPropia = !!mia && datos.dias_pasada.concat(datos.dias_semana).some(function (d) { return propia(mia, d); });
     var tipos = p.semana_hoy_tipo || [], cu = cultivoDe(s, datos.dias_semana[0]);
     if (!cu) return out;
+    if (s.secano || cu.sin_kc) { out.estado = s.secano ? "secano" : "sin_kc"; return out; }
     if (Cultivos.ANUALES[s.cultivo] && !cu.inicio && !s.inicio && porCalendario(s)) { out.estado = "sin_fecha"; return out; }
     if (terminado(s, cu, datos.dias_semana[0])) { out.terminado = true; out.estado = "sin_cultivo"; return out; }
     if (preguntar(s, cu, datos.dias_semana[0])) { out.estado = "acabado"; return out; }
@@ -281,7 +289,8 @@
       for (var j = hecho.hoy + 1; j < 7; j++) if (s.dias[j] && !hecho.mm[j]) return { k: "dia", prox: j };
       return { k: "dia" };
     }
-    if (r.estado === "nada" || r.estado === "hecho" || r.estado === "sin_cultivo") return { k: "dia" };
+    if (r.estado === "nada" || r.estado === "hecho" || r.estado === "sin_cultivo" || r.estado === "secano") return { k: "dia" };
+    if (r.estado === "sin_kc") return { k: "sin" };
     var i = instalacion(s);
     return { k: r.estado === "sin_fecha" || r.estado === "acabado" || r.estado === "sin_caudal" || !i.m2 || !i.lh ? "falta" : "sin" };
   }
@@ -293,7 +302,7 @@
    * hoy: [{ id, min, hecho }] los que tocan hoy y los ya regados hoy; prox: { dia: 0..6, l: [{ id, min }] } el siguiente dia de riego de la semana, o null
    * avisos: [{ id, k }] lo que tiene que mirar el usuario: sin_fecha | acabado | sin_caudal | imposible | sin_dias (falta agua y no quedan dias)
    * sin: cuantos no tienen datos
-   * estado: toca | hecho (el riego de hoy) | no (hoy no, otro dia si) | sin_dias | sin (nada se sabe) | falta (hay que completar datos) | nada | semana (hecha) | sin_cultivo | ya */
+   * estado: toca | hecho (el riego de hoy) | no (hoy no, otro dia si) | sin_dias | sin (nada se sabe) | falta (hay que completar datos) | nada | semana (hecha) | sin_cultivo | secano | ya */
   function inicio(l) {
     var o = { hoy: [], prox: null, avisos: [], sin: 0 }, sabe = [];
     l.forEach(function (x) {
@@ -313,7 +322,7 @@
     function todos(e) { return sabe.length === l.length && sabe.every(function (y) { return e.indexOf(y) >= 0; }); }
     function hay(k) { return o.avisos.some(function (y) { return y.k === k; }); }
     o.estado = o.hoy.some(function (y) { return !y.hecho; }) ? "toca" : o.hoy.length ? "hecho" : o.prox ? "no" : hay("sin_dias") ? "sin_dias" : hay("imposible") ? "falta" :
-      !sabe.length ? (o.sin ? "sin" : "falta") : todos(["sin_cultivo"]) ? "sin_cultivo" : todos(["nada", "sin_cultivo"]) ? "nada" : todos(["nada", "hecho", "sin_cultivo"]) ? "semana" : "ya";
+      !sabe.length ? (o.sin ? "sin" : "falta") : todos(["secano"]) ? "secano" : todos(["sin_cultivo", "secano"]) ? "sin_cultivo" : todos(["nada", "sin_cultivo", "secano"]) ? "nada" : todos(["nada", "hecho", "sin_cultivo", "secano"]) ? "semana" : "ya";
     return o;
   }
 
@@ -421,12 +430,13 @@
     return l.every(function (z) { return z.c; }) ? l : [];
   }
 
-  /* Zonas propuestas con lo declarado en SIGPAC (GeoJSON de cultivo_declarado, un poligono por cultivo): [{ c, cultivo }], cultivo = "" si la app no lo tiene.
+  /* Zonas propuestas con lo declarado en SIGPAC (GeoJSON de cultivo_declarado, un poligono por cultivo): [{ c, cultivo, secano }], cultivo = "" si la app no lo tiene.
+   * secano: el sistema de explotacion declarado es S.
    * Las entradas sin producto repiten el sitio de otra y se quitan. De cada poligono solo se usa el borde de fuera */
   function declaradas(g) {
     return (g && Array.isArray(g.features) ? g.features : []).filter(function (f) { return f && f.geometry && f.properties && f.properties.parc_producto > 0; }).reduce(function (l, f) {
       var k = f.properties.parc_producto, q = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
-      return l.concat(q.map(function (a) { return { c: contorno((a[0] || []).map(function (v) { return [v[1], v[0]]; })), cultivo: propia(Cultivos.DECLARADO, k) ? Cultivos.DECLARADO[k] : "" }; }));
+      return l.concat(q.map(function (a) { return { c: contorno((a[0] || []).map(function (v) { return [v[1], v[0]]; })), cultivo: propia(Cultivos.DECLARADO, k) ? Cultivos.DECLARADO[k] : "", secano: f.properties.parc_sistexp === "S" }; }));
     }, []).filter(function (z) { return z.c && area(z.c) >= MIN_ZONA; }).slice(0, MAX_ZONAS);
   }
 
@@ -508,6 +518,7 @@
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
           ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
+          if (s.secano === true) o.secano = true;
           var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);
           if (rev.length) o.goteros = rev;
           if (medias) o.mide = medias;

@@ -11,6 +11,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - El inicio dice de un vistazo qué zonas riegas hoy y cuántas horas; si hoy no toca, cuándo es el próximo riego.
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
+- Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.
@@ -35,7 +36,9 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Duración de los cultivos anuales: la general de la FAO-56 según el mes de siembra. Al acabar, la app pregunta si el cultivo sigue en el campo.
 - Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso los resultados pueden no coincidir con los de la página de Capitulo-2, que lleva su propio cálculo.
 - Previsión del tiempo del resumen: viene de Open-Meteo y no hemos medido cuánto acierta. Los umbrales de los avisos (2 °C, 15 km/h, 5 mm) son orientativos.
-- Ajuste por la copa del árbol, los doce cultivos añadidos con valores de la FAO-56 y el descuento del riego ya hecho.
+- Ajuste por la copa del árbol, los 25 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
+- Algarrobo: no hemos encontrado ningún consumo publicado, así que la app no da riego. Níspero: no está, por no haber podido leer sus valores.
+- Higuera: valores leídos en un estudio que cita el original, no en el original.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.
 - Limitaciones conocidas del cálculo: [PENDIENTE.md](PENDIENTE.md).
 
@@ -79,6 +82,6 @@ App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quant
 
 **Errors mesurats:** es veuen a l'app, a «Com ho calculam?». Surten d'estudis publicats a [Capitulo-2](https://github.com/lependens/Capitulo-2) i es llegeixen del seu [índex de dades](https://lependens.github.io/Capitulo-2/data/v1/indice.json). Són errors de l'ET0 i de la pluja, no de les hores de reg.
 
-**Què no està validat:** encara no s'ha comprovat res al camp. Tampoc el creixement de les arrels dels cultius anuals, l'ajust per la capçada, els dotze cultius afegits ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
+**Què no està validat:** encara no s'ha comprovat res al camp. Tampoc el creixement de les arrels dels cultius anuals, l'ajust per la capçada, els 25 cultius afegits ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
 
 **Com col·laborar:** explica què falla o què hi falta a [Issues](https://github.com/lependens/mi-riego/issues). És públic: no hi posis noms ni la ubicació d'una finca.
