@@ -71,6 +71,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Árboles sueltos: probar en una finca la medida de la manguera y la ruta, y revisar los coeficientes con un agrónomo.
 - [ ] Árboles sueltos: si las copas se tocan se cuenta agua de más, y las raíces de los árboles jóvenes son menores que las de tabla.
 - [ ] Árboles sueltos: su agua no entra en el contador del año. Decidir cómo sumarla.
+- [x] Árboles sueltos a la vista en «Tu parcela» y en el mapa, su copa se resta a la superficie de la zona, y zona «Varios» para lo que solo tiene árboles sueltos (29-12).
+- [ ] Árboles sueltos: en riego a manta la superficie la escribe el usuario y no se le resta la copa. Decidir si se hace.
 - [ ] Árboles sueltos: avisos del cronómetro, si se piden. Con el móvil bloqueado una web puede no sonar.
 - [ ] Marcos muy anchos con copa pequeña: la copa mínima que se puede elegir es el 20 % y la app puede pedir de más.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.

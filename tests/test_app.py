@@ -532,6 +532,18 @@ class Calculo(unittest.TestCase):
         g = lambda x: self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{secano:%s})]}]})[0].sectores[0].secano||0" % x)
         self.assertEqual([g("true"), g("false"), g("'x'")], [True, 0, 0])
 
+    def test_varios_y_copas_que_se_restan(self):
+        self.assertEqual(self.js("S.plan(d,R,p,Object.assign({},s,{varios:true})).estado"), "varios")
+        # se guarda, y con el cultivo y la instalacion que habia
+        o = self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{id:'x',varios:true,secano:true}),Object.assign({},s,{varios:1})]}]})[0].sectores")
+        self.assertEqual([o[0]["varios"], o[0]["secano"], o[0]["cultivo"], "varios" in o[1]], [True, True, self.js("s.cultivo"), False])
+        z = "const c=[[39.6,2.9],[39.6,2.901],[39.601,2.901],[39.601,2.9]], z={c}, a=(lat,lon,c)=>({lat,lon,c});"
+        x = lambda e: self.js("(()=>{" + z + "return " + e + "})()")
+        self.assertAlmostEqual(x("Z.descuento([a(39.6005,2.9005,4),a(39.602,2.9005,4)],[z])"), 12.566, 2)      # solo el de dentro
+        self.assertEqual(x("Z.descuento([a(39.6005,2.9005,4)],[])"), 0)
+        self.assertTrue(x("Z.descuento([a(39.6005,2.9005,900)],[z])===Z.m2(z)"))                                # nunca mas que la zona
+        self.assertIsNone(self.js("S.sobrantes({sectores:[Object.assign({},s,{id:'a'}),Object.assign({},s,{id:'b',varios:true})],zonas:[{s:'b'}]})[0].con"))
+
     def test_duracion_segun_la_epoca(self):
         # FAO-56, tabla 11: lechuga, 75 dias en abril, 105 de noviembre a enero y 140 en febrero; cebolla, 150 y 210
         dura = lambda c, f: self.js(f"C.conEpoca('{c}',C.EXTRA['{c}']||C.ESTUDIADOS['{c}'],'{f}').fases_dias.reduce((a,b)=>a+b)")     # noqa: E731

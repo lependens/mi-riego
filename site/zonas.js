@@ -72,6 +72,12 @@
     }, false);
   }
 
+  // m2 de copa de los arboles sueltos `l` ({ lat, lon, c: ancho en m }) que caen en alguna de las zonas. Nunca mas que las zonas
+  function descuento(l, zonas) {
+    var copa = l.reduce(function (n, a) { return n + (zonas.some(function (z) { return dentro([a.lat, a.lon], z); }) ? Math.PI * a.c * a.c / 4 : 0); }, 0);
+    return Math.min(copa, zonas.reduce(function (n, z) { return n + m2(z); }, 0));
+  }
+
   /* S.cortar, tambien con huecos: la raya ha de pasar por la mayor parte de la zona sin contar el hueco. Si no, una raya que solo
    * cruza el recinto de dentro partiria la zona que lo rodea */
   function cortar(z, a, b) {
@@ -122,5 +128,5 @@
     return deAnillo([(v || b || { q: p }).q])[0];
   }
 
-  return { m2: m2, anillos: anillos, unir: unir, cortar: cortar, recinto: recinto, pegar: pegar };
+  return { m2: m2, anillos: anillos, dentro: dentro, descuento: descuento, unir: unir, cortar: cortar, recinto: recinto, pegar: pegar };
 });

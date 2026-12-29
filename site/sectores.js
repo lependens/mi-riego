@@ -256,7 +256,7 @@
     return c;
   }
 
-  /* estado: fuera | secano (no se riega: sin dosis) | sin_kc (no hay consumo publicado: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
+  /* estado: fuera | varios (solo cuentan los arboles sueltos: sin dosis de zona) | secano (no se riega: sin dosis) | sin_kc (no hay consumo publicado: sin dosis) | sin_fecha | acabado (hay que preguntar si sigue en el campo) | incompleto | sin_lluvia | sin_cultivo | nada | sin_caudal | hecho | riega
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario } o nada */
   function plan(datos, region, parcela, s, hecho) {
     var r = planCon(datos, region, parcela, s, hecho);
@@ -272,6 +272,7 @@
     var out = { punto: p, conError: (region.dominios_con_error || []).indexOf(p.dominio) >= 0, estado: "incompleto", n: (s.dias || []).filter(Boolean).length };
     var siar = siarDe(datos, p), mia = hecho && hecho.lluvia;
     out.lluviaPropia = !!mia && datos.dias_pasada.concat(datos.dias_semana).some(function (d) { return propia(mia, d); });
+    if (s.varios) { out.estado = "varios"; return out; }
     var cu = cultivoDe(s, datos.dias_semana[0]);
     if (!cu) return out;
     if (s.secano || cu.sin_kc) { out.estado = s.secano ? "secano" : "sin_kc"; return out; }
@@ -337,7 +338,7 @@
       for (var j = hecho.hoy + 1; j < 7; j++) if (s.dias[j] && !hecho.mm[j]) return { k: "dia", prox: j };
       return { k: "dia" };
     }
-    if (r.estado === "nada" || r.estado === "hecho" || r.estado === "sin_cultivo" || r.estado === "secano") return { k: "dia" };
+    if (r.estado === "nada" || r.estado === "hecho" || r.estado === "sin_cultivo" || r.estado === "secano" || r.estado === "varios") return { k: "dia" };
     if (r.estado === "sin_kc") return { k: "sin" };
     var i = instalacion(s);
     return { k: r.estado === "sin_fecha" || r.estado === "acabado" || r.estado === "sin_caudal" || !i.m2 || !i.lh ? "falta" : "sin" };
@@ -494,7 +495,7 @@
     if (!(p.zonas || []).length) return [];
     function dibujado(s) { return p.zonas.some(function (z) { return z.s === s.id; }); }
     return p.sectores.filter(function (s) { return !dibujado(s); }).map(function (s) {
-      var i = p.sectores.filter(function (o) { return o.cultivo === s.cultivo && dibujado(o); });
+      var i = p.sectores.filter(function (o) { return o.cultivo === s.cultivo && !o.varios && dibujado(o); });
       return { s: s, con: i.length === 1 ? i[0] : null };
     });
   }
@@ -504,6 +505,7 @@
   function unirSectores(p, viejo, dibujado, apuntes) {
     var queda = Object.assign({}, instalacionAlUnir(viejo, dibujado), { id: dibujado.id }), rev = Goteros.limpiar((viejo.goteros || []).concat(dibujado.goteros || []));
     if (rev.length) queda.goteros = rev;
+    delete queda.varios;
     return {
       sectores: p.sectores.filter(function (s) { return s.id !== viejo.id; }).map(function (s) { return s.id === dibujado.id ? queda : s; }),
       apuntes: apuntes.map(function (a) { return a.p === p.id && a.s === viejo.id ? Object.assign({}, a, { s: dibujado.id }) : a; })
@@ -582,6 +584,7 @@
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
           if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; var ep = Cultivos.epocas(s.epocas); if (ep.length) o.epocas = ep; }
           if (s.secano === true) o.secano = true;
+          if (s.varios === true) o.varios = true;          // el cultivo y la instalacion se quedan guardados, por si vuelve
           var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);
           if (rev.length) o.goteros = rev;
           if (medias) o.mide = medias;

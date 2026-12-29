@@ -51,7 +51,7 @@ button { cursor: pointer; }
 .leyenda-m { max-width: 170px; padding: 0 .5rem; border-radius: 8px; background: #fff; color: var(--tinta); font: .85rem/1.25 Archivo, system-ui, sans-serif; }
 .leaflet-bottom .leyenda-m.leaflet-control { margin: 0 0 26px 8px; }
 .leyenda-m summary { gap: .6rem; min-height: 44px; padding: 0; font-weight: 700; cursor: pointer; }
-.leyenda-m ul { list-style: none; margin: 0; padding: 0 0 .3rem; max-height: 165px; overflow-y: auto; }
+.leyenda-m ul { list-style: none; margin: 0; padding: 0 0 .3rem; max-height: 215px; overflow-y: auto; }
 .leyenda-m li { display: flex; align-items: center; gap: .5rem; padding: .2rem 0; }
 .leyenda-m i:not([class]) { background: #43585e; }
 .plano-p .aviso, .junta { display: flex; flex-direction: column; gap: .6rem; }
@@ -352,6 +352,9 @@ label.boton { cursor: pointer; }
 .marca-ar.leaflet-marker-icon { display: grid; place-items: center; }
 .marca-ar { border-radius: 18px; background: #fff; border: 2px solid var(--suave); }
 .grifo-ar span { position: absolute; transform: translate(-50%, -50%); padding: .1rem .5rem; border-radius: 10px; border: 2px solid #fff; background: var(--agua); color: #fff; font: 700 .85rem/1.25 Archivo, system-ui, sans-serif; }
+.arbol-d { fill: #fff; stroke: var(--tinta); }
+.estados i.fruto-l, .leyenda-m i.fruto-l { display: grid; place-items: center; background: #fff; }
+.estados i.fruto-l { border: 1px solid var(--linea); }
 .marca-ar.toca { border-color: var(--agua); }
 .marca-ar b { position: absolute; right: -9px; bottom: -7px; min-width: 20px; padding: 0 4px; border-radius: 10px; background: var(--tinta); color: #fff; font: 700 13px/20px Archivo, system-ui, sans-serif; text-align: center; }
 .plano-ar { display: block; width: 100%; height: auto; border-radius: 14px; }
