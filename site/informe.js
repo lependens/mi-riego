@@ -32,13 +32,13 @@
   }
 
   /* e: { apuntes, semanas, hitos (siembras y finales de las zonas), de, a, lunes: el de esta semana, m2(p, s): lo que se riega ahora, o 0 }
-   * -> [{ p, parcela, sigpac, cultivos: [{ s, cultivo, siembra, acaba, n, min, mm, m3, kg, cosechas, semanas: [{ l, rec, reg }], rec, reg }], abonos, tareas, notas, lluvia: { mm, n } }]
+   * -> [{ p, parcela, sigpac, cultivos: [{ s, cultivo, siembra, acaba, n, min, mm, m3, kg, cosechas, semanas: [{ l, rec, reg }], rec, reg }], abonos, tareas, notas, lluvia: { mm, n }, manguera: litros dados a los arboles sueltos }]
    * La comparacion solo usa semanas enteras, ya acabadas y con recomendacion guardada. Lo no apuntado cuenta como no regado: hay que decirlo */
   function calcular(e) {
     var por = {}, orden = [];
     function dentro(f) { return f >= e.de && f <= e.a; }
     function parcela(a) {
-      var x = por[a.p]; if (!x) { x = por[a.p] = { p: a.p, parcela: "", sigpac: "", cultivos: [], abonos: [], tareas: [], notas: [], lluvia: { mm: 0, n: 0 } }; orden.push(x); }
+      var x = por[a.p]; if (!x) { x = por[a.p] = { p: a.p, parcela: "", sigpac: "", cultivos: [], abonos: [], tareas: [], notas: [], lluvia: { mm: 0, n: 0 }, manguera: 0 }; orden.push(x); }
       x.parcela = x.parcela || a.parcela || ""; x.sigpac = x.sigpac || a.sigpac || "";
       return x;
     }
@@ -55,7 +55,7 @@
       else if (a.tipo === "cosecha") { y = cultivo(a, a.cultivo); y.cosechas++; y.kg += a.kg || 0; }
       else if (a.tipo === "lluvia") { x.lluvia.mm += a.mm; x.lluvia.n++; }
       else if (a.tipo === "abono") x.abonos.push(a);
-      else if (a.tipo === "nota") x.notas.push(a);
+      else if (a.tipo === "nota") { x.notas.push(a); x.manguera += a.litros || 0; }
       else if (a.tipo === "tarea" && a.hecha) x.tareas.push(a);
     });
     e.hitos.forEach(function (h) {

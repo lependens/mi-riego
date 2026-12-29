@@ -918,9 +918,10 @@ class Calculo(unittest.TestCase):
 
     def test_informe_lo_demas(self):
         r = self.inf("f([ap({tipo:'cosecha',fecha:'2026-02-01',kg:800}),ap({tipo:'cosecha',fecha:'2026-02-09',kg:200}),ap({tipo:'lluvia',fecha:'2026-02-02',mm:4,s:''}),ap({tipo:'abono',fecha:'2026-02-03'}),"
-                     "ap({tipo:'tarea',fecha:'2026-02-03',hecha:true}),ap({tipo:'tarea',fecha:'2026-02-04',hecha:false}),ap({tipo:'nota',fecha:'2026-02-05'})],[],{hitos:[ap({tipo:'siembra',fecha:'2026-01-10'})]})")[0]
+                     "ap({tipo:'tarea',fecha:'2026-02-03',hecha:true}),ap({tipo:'tarea',fecha:'2026-02-04',hecha:false}),ap({tipo:'nota',fecha:'2026-02-05',litros:500})],[],{hitos:[ap({tipo:'siembra',fecha:'2026-01-10'})]})")[0]
         self.assertEqual((r["cultivos"][0]["kg"], r["cultivos"][0]["cosechas"], r["cultivos"][0]["siembra"]), (1000, 2, "2026-01-10"))
         self.assertEqual((r["lluvia"], len(r["abonos"]), len(r["tareas"]), len(r["notas"])), ({"mm": 4, "n": 1}, 1, 1, 1))
+        self.assertEqual(r["manguera"], 500)
         self.assertEqual(self.inf("f([],[])"), [])
 
     def test_recomendacion_guardada(self):

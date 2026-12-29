@@ -1665,7 +1665,8 @@
         else if (y.n) b.peq = t("inf_sin_rec");
         l.push(b);
       });
-      if (con.length > 1 && con.every(function (y) { return y.m3 !== null; })) l.push({ t: t("inf_total"), filas: [[t("inf_agua"), m3(con.reduce(function (n, y) { return n + y.m3; }, 0))]], sem: [] });
+      if (x.manguera) l.push({ t: t("inf_sueltos"), filas: [[t("inf_agua"), m3(x.manguera / 1000)]], sem: [] });
+      if (con.length + (x.manguera ? 1 : 0) > 1 && con.every(function (y) { return y.m3 !== null; })) l.push({ t: t("inf_total"), filas: [[t("inf_agua"), m3(con.reduce(function (n, y) { return n + y.m3; }, x.manguera / 1000))]], sem: [] });
       return { p: x.p, t: p ? p.nombre : x.parcela, sub: x.sigpac ? "SIGPAC " + x.sigpac : "", l: l, x: x };
     }).map(function (b) {
       function lista(k, et, v) { if (b.x[k].length) b.l.push({ t: t(et), filas: b.x[k].map(function (a) { return [fecha(a.fecha, true), v(a)]; }), sem: [] }); }
