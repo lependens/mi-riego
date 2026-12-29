@@ -13,6 +13,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
+- Si un riego es largo, propone repartirlo en más días. También puedes poner cuántas horas seguidas riegas como mucho, y lo parte en tandas. El agua de la semana no cambia.
 - Si tienes pluviómetro, corriges la lluvia de cada día y la dosis cambia con ella.
 - Apuntas lo que riegas, con un toque desde el inicio, corriges las horas si han sido otras, y te dice lo que falta. También suma el agua del año y, si tienes un límite, la que te queda. El cuaderno se descarga para Excel; no es el cuaderno oficial.
 - El cuaderno se ve por meses: riegos, siembras, cosechas y las tareas que te pongas, con las atrasadas a la vista. Una tarea se puede pasar al calendario del móvil, que es quien avisa.
@@ -34,6 +35,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Nada se ha comprobado todavía en campo, en una finca regada con la app.
 - Duración de los cultivos anuales: la general de la FAO-56 según el mes de siembra. Al acabar, la app pregunta si el cultivo sigue en el campo.
 - Raíz de los cultivos anuales, que crece desde los 15 cm, y límite a la lluvia que aprovechan (FAO-56, anexo 8). Por eso los resultados pueden no coincidir con los de la página de Capitulo-2, que lleva su propio cálculo.
+- Horas seguidas de goteo que caben en las raíces: método del IFAPA para aguacate ([Martínez-Ferri y otros, 2021](https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/32ee03ab-2ea6-489b-926f-0bb126945700/download)). En los demás cultivos usamos las raíces de la FAO-56: es una decisión nuestra, y en árboles de raíz profunda puede dar demasiadas horas.
 - Previsión del tiempo del resumen: viene de Open-Meteo y no hemos medido cuánto acierta. Los umbrales de los avisos (2 °C, 15 km/h, 5 mm) son orientativos.
 - Ajuste por la copa del árbol, los doce cultivos añadidos con valores de la FAO-56 y el descuento del riego ya hecho.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.

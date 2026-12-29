@@ -11,6 +11,8 @@
  *  - Lluvia medida por el usuario: sustituye a la de los datos en ese dia, tambien la de hoy.
  *  - Horas de cada riego = litros / caudal / numero de riegos de la semana, redondeadas a 5 minutos
  *    (a 1 minuto si son menos de 30: en riegos cortos, 5 minutos de mas pueden ser el doble de agua).
+ *  - Tandas: un riego largo se parte sin cambiar el agua de la semana. Manda el maximo de horas seguidas del usuario (s.max) y, en goteo,
+ *    lo que cabe en las raices (topeSuelo). Antes que partir un dia se proponen mas dias: ver plan().
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./balance.js"), require("./cultivos.js"), require("./goteros.js"));
@@ -108,6 +110,25 @@
   // Eficiencia escrita por el usuario, en %. Fuera de 30-100 se ignora: «0,9» por «90» pediria cien veces mas agua
   function eficiencia(x) { x = num(x); return x >= 30 && x <= 100 ? x : 0; }
   function redondear(m) { return m < 30 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5; }
+
+  /* Minutos seguidos de goteo que caben en las raices, o 0 si no se sabe. Metodo del IFAPA: Martinez-Ferri, Moreno-Ortega y Pliego (2021),
+   * «Manejo sostenible del riego en el cultivo de aguacate»: agua facil de tomar (mm) x suelo mojado por gotero (m2) / caudal.
+   *  - Suelo mojado: bulbo de diametro 0,7 + 0,11 x L/h (textura media, tabla 3.3, hasta 4 L/h), sin pasar de lo que toca a cada gotero en el marco.
+   *  - Agua facil de tomar: en aguacate, la de esa guia a 30 cm y -20 kPa (tabla 3.5). En los demas, el mismo RAW de la FAO-56 que usa el balance:
+   *    llevar el metodo a otros cultivos es una decision de esta app, sin validar en campo. */
+  var MM_AGUACATE = { franco_arenoso: 13.5, franco_arcilloso: 9 };
+  function topeSuelo(s, raw) {
+    var g = num(s.g), q = num(s.q), mm = s.cultivo === "aguacate" ? MM_AGUACATE[s.suelo || "franco_arenoso"] : raw;
+    if (s.sistema !== "goteo" || !g || !q || !(mm > 0)) return 0;
+    var db = 0.7 + 0.11 * Math.min(q, 4), m = Math.min(Math.PI * db * db / 4, num(s.a) * num(s.b) / g) * mm / q * 60;
+    return m < 30 ? Math.max(1, Math.floor(m)) : Math.floor(m / 5) * 5;
+  }
+  var TOPES = [1, 2, 3, 4, 5, 6, 8, 10, 12];                 // horas seguidas que puede elegir el usuario
+  // Parte `min` en tandas iguales de `tope` minutos como mucho (0 = sin tope): { n, min: lo que dura cada una }
+  function tandas(min, tope) {
+    var n = tope > 0 ? Math.max(1, Math.ceil(min / tope)) : 1;
+    return { n: n, min: n > 1 ? redondear(min / n) : min };
+  }
 
   function instalacion(s) {
     if (s.sistema === "superficie") return { m2: num(s.sup), lh: num(s.q) * 1000 };
@@ -268,6 +289,13 @@
     out.litros = falta * inst.m2;
     out.minutosSemana = out.litros / inst.lh * 60;
     out.minutos = redondear(out.minutosSemana / out.n);
+    // Si no cabe en las raices, primero mas dias (masDias); solo con los siete puestos se parte cada dia. El maximo del usuario parte siempre
+    var suyo = TOPES.indexOf(s.max) >= 0 ? s.max * 60 : 0, cabe = topeSuelo(s, raws ? Math.min.apply(null, raws) : Balance.raw(cu, suelo)), puestos = s.dias.filter(Boolean).length;
+    out.cabe = cabe;
+    if (cabe && out.minutos > cabe && puestos < 7) out.masDias = Math.min(7, Math.max(puestos + 1, Math.ceil(r.bruta * inst.m2 / inst.lh * 60 / cabe)));
+    out.tope = cabe && puestos === 7 ? Math.min(suyo || cabe, cabe) : suyo;
+    out.tanda = tandas(out.minutos, out.tope);
+    if (out.tanda.n > 1) out.minutos = out.tanda.n * out.tanda.min;   // asi las tandas suman justo lo que se ensena y se apunta
     out.estado = "riega";
     return out;
   }
@@ -507,6 +535,7 @@
             fase: ["calendario", "inicial", "desarrollo", "media", "final", "fuera"].indexOf(s.fase) >= 0 ? s.fase : "calendario",
             suelo: s.suelo === "franco_arcilloso" ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
           ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
+          if (TOPES.indexOf(+s.max) >= 0) o.max = +s.max;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
           var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);
           if (rev.length) o.goteros = rev;
@@ -521,6 +550,6 @@
     });
   }
 
-  return { hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
