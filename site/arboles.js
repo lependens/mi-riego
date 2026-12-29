@@ -6,7 +6,7 @@
  *                (IFAPA, https://core.ac.uk/download/48516135.pdf): el marco se cancela. El 1,45 lo calculamos con los datos del resumen de
  *                Goodwin y otros, 2006 (https://doi.org/10.1007/s00271-005-0010-z): UN melocotonero aislado.
  *   «mantener» = 0,5 (Universidad de California, arboles aislados de jardin: https://www.ucanr.edu/node/131596). No promete cosecha.
- *                Nunca mas que 2 x Kc: sin hojas no hay consumo.
+ *                Nunca mas que 2 x Kc: sin hojas no hay consumo. El algarrobo no tiene Kc: 0,5 de abril a julio, sus meses de riego, y sin «cosecha».
  * Agua que cabe de una vez = agua facil de tomar (FAO-56) x m2 de la poceta. Llevarlo a la manguera es decision nuestra, sin probar en campo. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory(require("./balance.js"), require("./cultivos.js"));
@@ -66,13 +66,16 @@
   // ------------------------------------------------------------ litros
   function coef(kc, o) { return kc === null || !(kc > 0) ? 0 : Math.min(o === "cosecha" ? MAX_COEF : MANTENER, 2 * kc); }
   function redondo(l) { return l >= 20 ? Math.round(l / 5) * 5 : Math.max(1, Math.round(l)); }
+  function sinKc(k) { return propia(Cultivos.DOSIS, TIPOS[k].cu); }
+  function coefs(a, cu, dias) {
+    return sinKc(a.k) ? dias.map(function (f) { return Cultivos.enEpoca(TIPOS[a.k].cu, f) ? MANTENER : 0; }) : Cultivos.kcSerie(cu, dias).map(function (k) { return coef(k, a.o); });
+  }
   /* Lo que pide un arbol. cl: lo que da Sectores.clima; suelo: datos.suelos[...]; d: dias entre riegos.
-   * estado: sin_kc | no (el usuario no lo riega) | sin_lluvia | nada | riega. Con «riega»: dia (L al dia), pide (L en d dias), cabe (L de una vez), litros (lo que se le da), corto (no le cabe), dias (cada cuantos le cabe) */
+   * estado: no (el usuario no lo riega) | sin_lluvia | nada | riega. Con «riega»: dia (L al dia), pide (L en d dias), cabe (L de una vez), litros (lo que se le da), corto (no le cabe), dias (cada cuantos le cabe) */
   function dosis(a, cl, suelo, d) {
     var cu = cultivo(a.k);
     if (a.o === "no") return { estado: "no" };
-    if (cu.sin_kc) return { estado: "sin_kc" };
-    function cs(dias) { return Cultivos.kcSerie(cu, dias).map(function (k) { return coef(k, a.o); }); }
+    function cs(dias) { return coefs(a, cu, dias); }
     var raw = Balance.raw(cu, suelo);
     var r = Balance.semanaEnCurso({ et0Pasada: cl.et0Pasada, kcPasada: cs(cl.diasPasada), lluviaPasada: cl.lluviaPasada, raw: raw, et0Semana: cl.et0Semana, kcSemana: cs(cl.diasSemana), lluviaSemana: cl.lluviaSemana, pasados: cl.pasados, eficiencia: 1 });
     if (r.neta === null) return { estado: "sin_lluvia" };
@@ -85,9 +88,9 @@
   }
   // Ejemplo de pleno verano, para ver el orden de magnitud en invierno: ET0 de `et0` mm al dia, sin lluvia, con el Kc mas alto del anio
   function verano(a, suelo, d, et0) {
-    var cu = cultivo(a.k); if (cu.sin_kc || a.o === "no") return null;
-    var k = Math.max.apply(null, Cultivos.kcSerie(cu, ["2027-06-15", "2027-07-01", "2027-07-15", "2027-08-01"]).map(function (x) { return x || 0; }));
-    return k ? reparto(et0 * coef(k, a.o) * m2(a.c), Balance.raw(cu, suelo) * m2(a.p), d) : null;
+    var cu = cultivo(a.k); if (a.o === "no") return null;
+    var k = Math.max.apply(null, coefs(a, cu, ["2027-06-15", "2027-07-01", "2027-07-15", "2027-08-01"]));
+    return k ? reparto(et0 * k * m2(a.c), Balance.raw(cu, suelo) * m2(a.p), d) : null;
   }
 
   // ------------------------------------------------------------ manguera
@@ -124,6 +127,6 @@
     return { n: r.l[i][0], litros: l };
   }
 
-  return { TIPOS: TIPOS, DIAS: DIAS, MAX: MAX, MIN_CUBO: MIN_CUBO, vacio: vacio, limpiar: limpiar, nuevo: nuevo, cultivo: cultivo, coef: coef, dosis: dosis, verano: verano, m2: m2, caudal: caudal, pesado: pesado, media: media,
+  return { TIPOS: TIPOS, DIAS: DIAS, MAX: MAX, MIN_CUBO: MIN_CUBO, vacio: vacio, limpiar: limpiar, nuevo: nuevo, cultivo: cultivo, sinKc: sinKc, coef: coef, dosis: dosis, verano: verano, m2: m2, caudal: caudal, pesado: pesado, media: media,
            toca: toca, hace: hace, orden: orden, metros: metros, empezar: empezar, actual: actual, segundos: segundos, reloj: reloj, cerrar: cerrar };
 });

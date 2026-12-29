@@ -1,6 +1,6 @@
 /* Cultivos de la app de riego: valores, calendario de Kc y ajuste por copa. Son de esta app: no se leen de los datos semanales.
  * Fuente: Allen et al. (1998), FAO-56. T11 = duracion de fases, T12 = Kc, T22 = raices (extremo inferior) y p.
- * Lo que no es de la FAO-56 lleva su fuente al lado y en FUENTE. Lo que no tiene Kc publicado no se inventa: sin_kc, y la app no da dosis.
+ * Lo que no es de la FAO-56 lleva su fuente al lado y en FUENTE. Lo que no tiene Kc publicado no se inventa: va con el agua de un anio que dan los ensayos (DOSIS).
  * ESTUDIADOS: los 6 del estudio 05 de Capitulo-2, copiados el 28-12-2026 (config/thresholds_v5.json, Apache 2.0). EXTRA: anadidos aqui.
  */
 (function (root, factory) {
@@ -54,8 +54,8 @@
     pistacho: m([0, 0, 0, 0.25, 0.80, 1.13, 1.19, 1.16, 0.93, 0.56, 0.35, 0], 1.0, 0.4),
     // Nogal: Goldhamer (2012), por quincenas en Dossier Tecnic 88 (Girona, IRTA). Aqui, la media de cada mes; la quincena sin valor cuenta 0
     nogal: m([0, 0, 0.06, 0.61, 0.83, 0.97, 1.14, 1.14, 1.03, 0.70, 0.14, 0], 1.7, 0.5),
-    // Algarrobo: no hemos encontrado ningun Kc publicado (29-12-2026)
-    algarrobo: { sin_kc: true },
+    // Algarrobo: no hemos encontrado ningun Kc publicado (29-12-2026). Se riega por dosis anual (DOSIS). Raiz y p, solo para la poceta de los arboles sueltos: las del olivo (supuesto)
+    algarrobo: { Zr_m: 1.2, p: 0.65 },
     alcachofa: c(0.50, 1.00, 0.95, [40, 40, 250, 30], null, null, 0.6, 0.45),
     haba: c(0.50, 1.15, 1.10, [20, 30, 35, 15], null, null, 0.5, 0.45),               // en verde
     berenjena: c(0.60, 1.05, 0.90, [30, 45, 40, 25], null, null, 0.7, 0.45),
@@ -76,7 +76,30 @@
   var FAO_MES = { olivo: [0.50, 0.50, 0.65, 0.60, 0.55, 0.50, 0.45, 0.45, 0.55, 0.60, 0.65, 0.50] };
   function de(clave) { return [PROPIO, EXTRA, ESTUDIADOS].reduce(function (x, l) { return x || (Object.prototype.hasOwnProperty.call(l, clave) ? l[clave] : null); }, null); }
   // De donde sale el Kc de los que no son de la FAO-56 (textos como_f_*)
-  var FUENTE = { olivo: "olivo", granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "no" };
+  var FUENTE = { olivo: "olivo", granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "algarrobo" };
+  /* Cultivos sin Kc que se riegan por el agua de un anio, en m3/ha YA APLICADOS (no se divide por la eficiencia ni se le resta la lluvia). Todo se puede cambiar.
+   * Algarrobo adulto, eleccion de Josep, ingeniero agronomo, el 29-12-2026: 1.500 en general (IVIA, Malagon, 2020, y Tous, 2024: de 1.500 a 2.000, de abril a julio)
+   *   y 1.000 en Baleares (IRFAP, 2024, finca Son Real: unos 1.000). En Fuente Alamo (Murcia) se regaron de 352 a 675 (https://doi.org/10.1016/j.scienta.2025.114590).
+   *   https://redivia.gva.es/handle/20.500.11939/6783 y https://www.irfap.org/es/2126re-ea-algarrobo_25-2024/
+   * mes: peso de cada mes. Los ensayos no publican el reparto: usamos la ET0 media de cada mes en las 9 estaciones SiAR de Baleares, 2020-2025 (mm). Decision de esta app.
+   * joven: litros por arbol y mes de los tres primeros anios (CNCFS, Portugal: https://cncfs.pt/sites/default/files/documentos/2024-04/alfarrobeiraproducao.pdf) */
+  var DOSIS = {
+    algarrobo: { general: 1500, region: { baleares: 1000 }, mes: [0, 0, 0, 92.8, 128.7, 151.7, 165.6, 0, 0, 0, 0, 0], joven: [0, 0, 0, 40, 60, 70, 80, 60, 50, 0, 0, 0] }
+  };
+  var MAX_DOSIS = 6000, MAX_LITROS = 20000;
+  function suma(l) { return l.reduce(function (t, v) { return t + v; }, 0); }
+  /* Agua de un anio para un sector, o null si el cultivo no va por dosis: { joven, propia, anual: m3/ha, o litros por arbol si es joven, mes: lo de cada mes, en lo mismo }.
+   * El marco solo se sabe con goteo: sin el no se puede pasar de litros por arbol a mm */
+  function dosisDe(s, region) {
+    var d = Object.prototype.hasOwnProperty.call(DOSIS, s.cultivo) && DOSIS[s.cultivo]; if (!d) return null;
+    var j = s.joven === true && s.sistema === "goteo", pesos = j ? d.joven : d.mes, suya = j ? s.litros : s.dosis;
+    var a = suya > 0 ? suya : j ? suma(d.joven) : d.region[region] || d.general;
+    return { joven: j, propia: suya > 0, regional: !!d.region[region], anual: a, mes: pesos.map(function (v) { return a * v / suma(pesos); }) };
+  }
+  // Lo que toca en esos dias, en la unidad de la dosis
+  function dosisEn(d, dias) { return suma(dias.map(function (f) { var m = +f.slice(5, 7) - 1; return d.mes[m] / DIAS_MES[m]; })); }
+  // Si ese dia es de la epoca de riego del arbol adulto. Febrero no cuenta en ninguno, asi que da igual el bisiesto
+  function enEpoca(clave, f) { return DOSIS[clave].mes[+f.slice(5, 7) - 1] > 0; }
   /* Riego deficitario: parte de las necesidades que se da en cada epoca, segun ensayos. [desde, hasta, parte], MM-DD incluidos; fuera de ellas, todo.
    * vina: CICYTEX, Manual practico de riego de vid para vinificacion, tabla 3 (Extremadura): antes y despues del envero. No da fecha: el cambio a 1 de agosto es el de su tabla 4.
    * almendro: IFAPA, recomendaciones de riego del almendro, estrategia RDC_1: 50 % en el llenado; critico de marzo a mediados de mayo y en septiembre y octubre.
@@ -245,5 +268,6 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { de: de, FAO_MES: FAO_MES, recortes: recortes, joven: joven, envero: envero, enveroOk: enveroOk, ENVERO: ENVERO, cubierto: cubierto, vinaManual: vinaManual, DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
+  return { de: de, FAO_MES: FAO_MES, recortes: recortes, joven: joven, envero: envero, enveroOk: enveroOk, ENVERO: ENVERO, cubierto: cubierto, vinaManual: vinaManual, DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices,
+           DOSIS: DOSIS, MAX_DOSIS: MAX_DOSIS, MAX_LITROS: MAX_LITROS, dosisDe: dosisDe, dosisEn: dosisEn, enEpoca: enEpoca };
 });
