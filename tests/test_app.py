@@ -12,7 +12,7 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), AR=require('./arboles.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), AR=require('./arboles.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), SU=require('./suelos.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
@@ -439,6 +439,20 @@ class Calculo(unittest.TestCase):
         self.assertEqual(a, b)
         a, b = netas(200)
         self.assertAlmostEqual(a - b, 25 * self.js("C.ESTUDIADOS.citricos.p*C.ESTUDIADOS.citricos.Zr_m"))
+
+    def test_suelo_cerca(self):
+        def c(lat, lon):
+            x = self.js(f"SU.cerca({lat},{lon})")
+            return x["n"], x["a"], (x["isla"] or {}).get("k"), x["s"]
+        self.assertEqual(c(39.555, 2.74), (9, 1, "mallorca", "franco_arcilloso"))        # Pla de Sant Jordi: 10 puntos en 9 casillas
+        self.assertEqual(c(39.70, 3.10), (0, 0, "mallorca", "franco_arcilloso"))         # sin analisis: solo el pliego
+        self.assertEqual([c(39.95, 4.05)[2:], c(38.98, 1.43)[2:], c(38.70, 1.45)[2:]], [("menorca", ""), ("eivissa", "franco_arcilloso"), ("formentera", "")])
+        self.assertEqual(c(36.0, -10.0), (0, 0, None, ""))
+        # nunca se propone con menos de 3 sitios ni sin una mayoria clara
+        for x in self.js("[36.5,37,37.5,38,38.5,39].flatMap(a=>[-7,-6.5,-6,-5.5,-5,-4.5,-4,-3.5,-3].map(o=>SU.cerca(a,o)))"):
+            f = x["a"] / x["n"] if x["n"] else .5
+            self.assertTrue(x["n"] == 0 or x["n"] >= 3)
+            self.assertEqual(x["s"], "franco_arenoso" if f >= .8 else "franco_arcilloso" if 1 - f >= .8 else "")
 
     def test_maximo_de_horas_guardado(self):
         self.assertEqual(self.js("[4,'4',7,-1,'x'].map(m=>S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{max:m})]}]})[0].sectores[0].max||0)"), [4, 4, 0, 0, 0])

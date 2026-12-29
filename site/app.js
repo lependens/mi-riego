@@ -4,7 +4,7 @@
  * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, T = window.TEXTOS_PARCELAS;
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, T = window.TEXTOS_PARCELAS;
   var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
@@ -526,7 +526,7 @@
     h.push('<ul class="lista-ar">' + x.l.map(function (a) {
       return '<li><a href="' + base + "/" + a.n + '">' + frutoSVG(a.k, 28) + "<span><strong>" + nombreArbol(a) + '</strong><span class="suave peq">' + t("ar_copa_l", { m: fmt(a.c, a.c % 1 ? 1 : 0) + "\u00a0m" }) + (a.u === hoy ? " · " + t("ar_regado") : "") + "</span></span><b>" + estadoArbol(p, a, y.de[a.n]) + "</b></a></li>";
     }).join("") + "</ul>");
-    h.push(campoSuelo("ar_s", 'data-ar="s"', sueloDeArboles(p)) + guiaSuelo(arTacto.p === p.id ? arTacto.k : "", sueloDeArboles(p)));
+    h.push(campoSuelo("ar_s", 'data-ar="s"', sueloDeArboles(p)) + guiaSuelo(arTacto.p === p.id ? arTacto.k : "", sueloDeArboles(p), p));
     $("ar_lista").innerHTML = h.join("");
   }
   var arTacto = {};                                          // la prueba del suelo hecha en esta pantalla: { p: parcela, k: resultado }
@@ -1360,15 +1360,26 @@
   function campoSuelo(id, at, suelo) {
     return '<label class="campo" for="' + id + '">' + t("suelo") + '<select id="' + id + '" ' + at + ">" + ["franco_arenoso", "franco_arcilloso"].map(function (k) { return '<option value="' + k + '"' + (suelo === k ? " selected" : "") + ">" + t(k) + "</option>"; }).join("") + "</select></label>";
   }
+  // Lo que se ha analizado cerca, con su fuente. Propone, pero no elige: el boton lo hace el usuario
+  function zonaSuelo(p, suelo) {
+    var x = p && typeof p.lat === "number" ? SU.cerca(p.lat, p.lon) : null; if (!x) return "";
+    var h = [], f = [];
+    if (x.n) { h.push(t("sz_n", { n: x.n, a: x.a, m: x.n - x.a, km: SU.KM })); f.push('<a href="https://doi.org/10.1594/PANGAEA.884517">CARBOSOL</a>'); }
+    if (x.isla) { h.push(t("sz_" + x.isla.k)); if (x.n) f = ['<a href="https://info.igme.es/SidPDF/166000/772/166772_0000001.pdf">IGME</a>']; f.push('<a href="' + x.isla.url + '">' + t("sz_pliego") + "</a>"); }
+    if (!h.length) return '<p class="suave peq">' + t("sz_nada", { km: SU.KM }) + "</p>";
+    return '<div class="plano-p zona-s"><p><strong>' + t("sz_t") + "</strong></p><p>" + h.join(" ") + "</p><p>" + (x.s ? t("sz_propone", { s: t(x.s) }) : t("sz_duda")) + "</p>" +
+      (x.s && x.s !== suelo ? '<button type="button" class="boton" data-a="suelo_zona" data-c="' + x.s + '" data-k="sz">' + t("sz_usar", { s: t(x.s) }) + "</button>" : "") +
+      '<p class="suave peq">' + (x.n && !x.isla ? t("sz_monte") + " " : "") + t("sz_fuente") + " " + f.join(" · ") + "</p></div>";
+  }
   // k: resultado marcado, si lo hay. Al repintar sigue abierta si lo estaba
-  function guiaSuelo(k, suelo) {
+  function guiaSuelo(k, suelo, p) {
     var antes = $("op_suelo");
-    return '<details class="guia"' + (antes && antes.open ? " open" : "") + ' id="op_suelo"><summary>' + t("gs_t") + "</summary><div><ol>" + [1, 2, 3].map(function (i) { return "<li>" + t("gs_" + i) + "</li>"; }).join("") + '</ol><p><strong id="gs_que">' + t("gs_que") + '</strong></p><div class="dos" role="group" aria-labelledby="gs_que">' + Object.keys(S.TACTO).map(function (x) {
+    return zonaSuelo(p, suelo) + '<details class="guia"' + (antes && antes.open ? " open" : "") + ' id="op_suelo"><summary>' + t("gs_t") + "</summary><div><ol>" + [1, 2, 3].map(function (i) { return "<li>" + t("gs_" + i) + "</li>"; }).join("") + '</ol><p><strong id="gs_que">' + t("gs_que") + '</strong></p><div class="dos" role="group" aria-labelledby="gs_que">' + Object.keys(S.TACTO).map(function (x) {
       return '<button type="button" class="op rollo" data-a="tacto" data-c="' + x + '" data-k="ts' + x + '" aria-pressed="' + (k === x) + '"><svg aria-hidden="true" viewBox="0 0 64 40">' + ROLLO[x] + "</svg>" + t("gs_" + x) + "</button>";
     }).join("") + '</div><p id="gs_sale" class="sale" role="status">' + (k ? t("gs_sale", { s: t(suelo) }) + (k === "bola" ? " " + t("gs_arena") : "") : "") + '</p><p class="suave peq">' + t("gs_piedras") + '</p><p class="suave peq">' + t("gs_para") + '</p><p class="suave peq">' + t("gs_fuente") + "</p></div></details>";
   }
   function formOpciones(h, s) {
-    h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t("opciones") + '</summary><div>' + campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo) + '<label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
+    h.push("<details" + (borrador.abierto ? " open" : "") + ' id="op_mas"><summary>' + t("opciones") + '</summary><div>' + campoSuelo("f_suelo", 'data-f="suelo"', s.suelo) + guiaSuelo(borrador.tacto, s.suelo, borrador.para) + '<label class="campo" for="f_fase">' + t("fase") + '<select id="f_fase" data-f="fase">' + Object.keys(T.es.fases).map(function (k) { return '<option value="' + k + '"' + (s.fase === k ? " selected" : "") + ">" + T[lang].fases[k] + "</option>"; }).join("") + '</select></label><label class="campo" for="f_ef">' + t("eficiencia") + '<input id="f_ef" data-f="ef" data-max="100" inputmode="decimal" placeholder="' + { goteo: 90, aspersion: 75, superficie: 60 }[s.sistema] + '" value="' + (s.ef || "") + '"></label><p id="ef_mal" class="ojo-t peq" role="status"' + (!s.ef || S.eficiencia(s.ef) ? " hidden" : "") + ">" + t("ef_mal") + "</p></div></details>");
   }
   function previo() {
     var el = $("previo"); if (!el) return;
@@ -1662,6 +1673,11 @@
       var c = ["s_prov", "s_mun", "s_pol", "s_par", "s_rec"].map(function (i) { return parseInt($(i).value, 10); });
       if (c.some(function (n) { return !(n > 0); })) { lugar(t("sig_nada")); return; }
       sigpac("recinfo/" + [c[0], c[1], 0, 0, c[2], c[3], c[4]].join("/"));
+    },
+    suelo_zona: function (e) {
+      var k = e.getAttribute("data-c");
+      if (ruta().v === "arboles") { ponSueloArboles(ruta().p, k, ""); $("ar_s").focus({ preventScroll: true }); return; }
+      delete borrador.tacto; borrador.sector.suelo = k; borrador.abierto = true; pintar(); $("f_suelo").focus({ preventScroll: true });
     },
     tacto: function (e) {
       var k = e.getAttribute("data-c");
