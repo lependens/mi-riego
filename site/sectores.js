@@ -334,7 +334,7 @@
     out.dosis = Object.assign({ mm: mm(d.anual), dado: hecho && hecho.anio || 0, semana: toca }, d);
     out.bruta = Math.min(toca, queda);
     var llovido = lluviaDe(datos.dias_semana, p.lluvia_semana, mia).reduce(function (t, v, i) { return t + (pasados[i] && v > 0 ? v : 0); }, 0);
-    if (!inst.m2 || !inst.lh || (d.joven && !arbol)) { out.estado = "sin_caudal"; if (toca) return out; }
+    if (d.joven && !arbol) { out.estado = "sin_caudal"; return out; }
     // Al arbol joven la lluvia de toda la parcela no le llega al hoyo: no se descuenta y la app lo avisa
     out.motivo = !toca ? "epoca" : out.bruta < toca * 0.1 ? "anio" : !d.joven && llovido >= toca ? "lluvia" : "";
     if (out.motivo) { out.bruta = 0; out.estado = "nada"; return out; }
@@ -362,6 +362,23 @@
     if (out.tanda.n > 1) out.minutos = out.tanda.n * out.tanda.min;   // asi las tandas suman justo lo que se ensena y se apunta
     out.estado = "riega";
     return out;
+  }
+
+  /* Consulta rapida: un cultivo en un sitio, sin parcela guardada. n: riegos por semana. regado: { mm } o { horas } desde el lunes.
+   * Los riegos se reparten solo entre los dias que quedan. Sin caudal no hay horas: `falta` son los litros por m2 */
+  function consulta(datos, region, lugar, s, hoy, regado) {
+    var i = instalacion(s), n = Math.max(1, (s.dias || []).filter(Boolean).length), mm = regado && regado.horas ? (i.m2 ? regado.horas * i.lh / i.m2 : 0) : regado && regado.mm || 0;
+    var l = [0, 0, 0, 0, 0, 0, 0]; if (mm > 0) l[Math.max(0, hoy - 1)] = mm;
+    var de = mm > 0 && hoy === 0 ? 1 : hoy;
+    function con(k) { return plan(datos, region, lugar, Object.assign({}, s, { dias: l.map(function (_, j) { return j >= de && j < de + k; }) }), { hoy: hoy, mm: l, lluvia: {} }); }
+    var r = con(Math.min(n, 7 - de));
+    if (r.bruta === undefined || r.estado === "nada") return r;
+    var falta = Math.max(0, r.bruta - mm);
+    // con parte del agua puesta quedan menos riegos, de una duracion parecida a la de siempre
+    if (mm > 0 && r.estado === "riega") r = con(Math.min(Math.max(1, Math.round(n * falta / r.bruta)), 7 - de));
+    if (r.estado === "sin_caudal" && mm > 0) { r.regado = mm; if (falta < MM_MINIMO) r.estado = "hecho"; }
+    r.falta = falta;
+    return r;
   }
 
   /* Como esta un sector hoy, para el color del dibujo. r = lo que da plan(); hecho = lo mismo que se le paso.
@@ -645,6 +662,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

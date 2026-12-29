@@ -31,6 +31,24 @@ class Calculo(unittest.TestCase):
         self.assertEqual(o.returncode, 0, o.stderr)
         return json.loads(o.stdout)
 
+    def test_consulta_rapida(self):
+        def co(hoy, regado="null", sector="s"):
+            return self.js(f"(x=>[x.estado,x.n,x.falta,x.minutos||0,x.bruta])(S.consulta(d,R,p,{sector},{hoy},{regado}))")
+        lunes = co(0)
+        self.assertEqual(lunes[:2], ["riega", 5])
+        self.assertEqual(lunes[2], lunes[4])
+        self.assertEqual(co(5)[1], 2)                               # sabado: solo caben dos riegos, con la misma agua
+        self.assertEqual(co(5)[4], lunes[4])
+        self.assertEqual(co(6)[1], 1)
+        sin = co(2, sector="Object.assign({},s,{q:0})")              # sin caudal hay litros, pero nunca horas
+        self.assertEqual((sin[0], sin[2], sin[3]), ("sin_caudal", lunes[4], 0))
+        self.assertAlmostEqual(co(2, "{mm:3}", "Object.assign({},s,{q:0})")[2], lunes[4] - 3)
+        self.assertAlmostEqual(co(2, "{horas:1}")[2], lunes[4] - 8 * 4 / 20)
+        self.assertLess(co(2, "{mm:%f}" % (lunes[4] / 2))[1], 5)
+        for q in ("4", "0"):
+            self.assertEqual(co(2, "{mm:99}", "Object.assign({},s,{q:%s})" % q)[0], "hecho")
+        self.assertEqual(co(6, "{mm:3}")[1], 1)                      # con riego apuntado y en domingo sigue saliendo uno
+
     def test_horas_por_riego(self):
         r = self.js("S.plan(d,R,p,s)")
         # ETc 21 mm - lluvia 3 mm = 18 netos; /0,9 = 20 mm; x 20 m2 = 400 L; / 32 L/h = 12,5 h; / 5 riegos = 2 h 30
@@ -610,6 +628,14 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.alg("alg({},{mm:[6.94,0,0,0,0,0,0]}).estado"), "hecho")
         self.assertAlmostEqual(self.alg("alg({},{mm:[3,0,0,0,0,0,0]}).falta"), 3.94, 2)
         self.assertEqual(self.alg("alg({q:0}).estado"), "sin_caudal")
+
+    def test_algarrobo_en_consulta_rapida(self):
+        # sin caudal: litros por m2 de aqui al domingo; si ya ha llovido bastante, nada
+        q = lambda ll: self.alg("(e=>{e.dias_semana=D('2027-07-05');e.puntos[0].lluvia_semana=[%s,0,null,null,null,null,null];const r=S.consulta(e,R,p,Object.assign(S.sectorNuevo('algarrobo'),{secano:false,q:0}),2,{mm:2});return [r.estado,r.motivo,r.falta||0]})(JSON.parse(JSON.stringify(d)))" % ll)
+        r = q(0)
+        self.assertEqual(r[0], "sin_caudal")
+        self.assertAlmostEqual(r[2], (1500 if self.js("R.id") != "baleares" else 1000) / 10 * 165.6 / 538.8 / 31 * 7 - 2)
+        self.assertEqual(q(20), ["nada", "lluvia", 0])
 
     def test_algarrobo_joven(self):
         # 80 L por arbol en julio: 7/31 = 18 L a la semana; con 32 L/h, 34 min en 3 riegos. Son 0,28 mm y aun asi se riega
