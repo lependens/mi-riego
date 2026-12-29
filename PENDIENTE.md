@@ -75,6 +75,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Árboles sueltos: en riego a manta la superficie la escribe el usuario y no se le resta la copa. Decidir si se hace.
 - [ ] Árboles sueltos: avisos del cronómetro, si se piden. Con el móvil bloqueado una web puede no sonar.
 - [ ] Marcos muy anchos con copa pequeña: la copa mínima que se puede elegir es el 20 % y la app puede pedir de más.
+- [x] Informe de campaña por parcela y cultivo, con lo recomendado cada semana, que se guarda desde ahora (29-12).
+- [ ] Informe: probar en Android y iPhone el envío y el PDF.
+- [ ] Informe: los abonados van en kg de producto, no en N, P y K.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.
 - [ ] Lluvia de Andalucía y Extremadura: esperar al estudio 05.3 de Capitulo-2.
 - [ ] Usar la superficie de SIGPAC para dar los m³ de toda la parcela.
