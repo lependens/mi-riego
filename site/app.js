@@ -628,6 +628,7 @@
     h.push('<section class="plano-p"><h2>' + t("tu_parcela") + "</h2>" + (contornoDe(p) ?
       dibujo(p, 340, 210, i) + (p.sectores.length > 1 ? listaEstados(p, i) : "") + '<p class="suave peq">' + [superficie(p), t(zonasDe(p).length ? "z_toca" : "z_invita")].filter(Boolean).join(". ") + '</p><div class="dos"><a class="op" href="#/p/' + p.id + '/zonas">' + t(zonasDe(p).length ? "z_cambiar" : "z_dividir") + '</a><a class="op" href="#/p/' + p.id + '/mapa">' + t("ver_mapa") + "</a></div>" + sobrantesHTML(p) :
       '<p class="suave peq">' + t(p.sigpac ? "sin_contorno" : "sin_sigpac") + '</p><button type="button" class="boton" data-a="contorno" data-k="contorno">' + t(p.sigpac ? "sig_contorno" : "sig_buscar") + "</button>" + (p.sectores.length > 1 ? listaEstados(p, i) : "")) + "</section>");
+    h.push("<section><h2>" + t("reg_de", { c: nombreSector(p, i) }) + "</h2>" + regimenHTML(s, "regimen_ya") + '<p class="suave peq">' + t("reg_ay") + "</p></section>");
     if (x.adulto) h.push('<p class="aviso peq"><strong>' + t("adulto_t") + "</strong> " + t("adulto") + ' <a href="#/p/' + p.id + "/sector/" + i + '">' + t("adulto_ir") + "</a></p>");
     if (x.estado === "riega" || x.estado === "sin_caudal" || x.estado === "hecho") {
       h.push("<section><h2>" + t("dias_t") + '</h2><div class="semana">' + s.dias.map(function (on, j) {
@@ -972,6 +973,11 @@
     return '<div class="paso"><label for="f_' + id + '">' + et + '</label><span><button type="button" data-a="paso" data-f="' + id + '" data-d="-' + d + '" aria-label="' + t("menos") + ": " + et + '">−</button><input id="f_' + id + '" data-f="' + id +
       '" inputmode="decimal" autocomplete="off" data-max="' + max + '" value="' + String(v).replace(".", ",") + '"><button type="button" data-a="paso" data-f="' + id + '" data-d="' + d + '" aria-label="' + t("mas") + ": " + et + '">+</button></span></div>';
   }
+  function regimenHTML(s, accion) {
+    return '<div class="dos regimen" role="group" aria-label="' + t("regimen") + '">' + ["regadio", "secano"].map(function (k) {
+      return '<button type="button" class="op" data-a="' + accion + '" data-c="' + k + '" data-k="g' + k + '" aria-pressed="' + ((k === "secano") === !!s.secano) + '">' + t("r_" + k) + "</button>";
+    }).join("") + "</div>";
+  }
   var siembra = false;                                      // se llega por «Nueva siembra»: la fecha sale vacia
   function formSector(r) {
     var p = r.nueva ? borrador.parcela : r.p, otro = !r.nueva && !p.sectores[r.i];
@@ -985,9 +991,7 @@
     var s = borrador.sector, h = [];
     h.push(volver(r.nueva ? "#/nueva" : "#/p/" + p.id + "/" + (otro ? 0 : r.i), r.nueva ? t("nueva") : p.nombre) + "<h1>" + t("riegas") + '</h1><p class="suave">' + esc(p.nombre) + (r.nueva ? " · " + T[lang].cultivos[s.cultivo] : "") + "</p>");
     if (!r.nueva) h.push("<section><h2>" + t("cultivas") + "</h2>" + cultivosHTML(s.cultivo) + "</section>");
-    h.push('<div class="dos regimen" role="group" aria-label="' + t("regimen") + '">' + ["regadio", "secano"].map(function (k) {
-      return '<button type="button" class="op" data-a="regimen" data-c="' + k + '" data-k="g' + k + '" aria-pressed="' + ((k === "secano") === !!s.secano) + '">' + t("r_" + k) + "</button>";
-    }).join("") + "</div>");
+    h.push(regimenHTML(s, "regimen"));
     if (!s.secano) formRiego(h, s, r, otro);
     if (C.ANUALES[s.cultivo]) h.push('<label class="campo" for="f_inicio">' + t("siembra") + '<input type="date" id="f_inicio" data-f="inicio" value="' + s.inicio + '"></label>' + (s.cultivo === "tomate_verano" ? '<p class="suave peq">' + t("siembra_tomate") + "</p>" : ""));
     if (!s.secano) { formDeficit(h, s); formOpciones(h, s); }
@@ -1019,9 +1023,35 @@
     h.push("<section><h2>" + t("rd_t") + '</h2><p class="suave peq">' + t("rd_ay") + '</p><div class="' + (l.length > 2 ? "tres" : "dos") + '" role="group" aria-label="' + t("rd_t") + '">' + l.map(function (k) {
       return '<button type="button" class="op" data-a="rdc" data-c="' + k + '" data-k="d' + k + '" aria-pressed="' + ((s.rdc || "") === k) + '">' + t("rd_" + (k || "no")) + "</button>";
     }).join("") + "</div>");
-    if (s.rdc) h.push('<ul class="peq">' + e[s.rdc].map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round((1 - x[2]) * 100) }) + "</li>"; }).join("") + '</ul><label class="campo" for="f_tope">' + t("rd_tope") + '<select id="f_tope" data-f="tope">' +
-      C.TOPES.map(function (k) { return '<option value="' + k + '"' + (k === (s.tope || C.TOPE) ? " selected" : "") + ">" + k + "\u00a0%</option>"; }).join("") + '</select></label><p class="suave peq">' + t("rd_f_" + s.cultivo) + " " + t("rd_ojo") + "</p>" + (s.copa > 0 && s.copa <= C.COPA_JOVEN ? '<p class="ojo-t peq">' + t("rd_joven") + "</p>" : ""));
+    if (s.rdc && s.epocas) formEpocas(h, s);
+    else if (s.rdc) h.push('<ul class="peq">' + e[s.rdc].map(function (x) { return "<li>" + t("rd_epoca", { a: fecha("2027-" + x[0], true), b: fecha("2027-" + x[1], true), p: Math.round((1 - x[2]) * 100) }) + "</li>"; }).join("") + '</ul><label class="campo" for="f_tope">' + t("rd_tope") + '<select id="f_tope" data-f="tope">' +
+      C.TOPES.map(function (k) { return '<option value="' + k + '"' + (k === (s.tope || C.TOPE) ? " selected" : "") + ">" + k + "\u00a0%</option>"; }).join("") + '</select></label><p class="suave peq">' + t("rd_f_" + s.cultivo) + " " + t("rd_ojo") + "</p>" + (s.copa > 0 && s.copa <= C.COPA_JOVEN ? '<p class="ojo-t peq">' + t("rd_joven") + "</p>" : "") + '<button type="button" class="boton" data-a="rd_ajusta" data-k="rda">' + t("rd_ajusta") + "</button>");
     h.push("</section>");
+  }
+  // Fechas y recortes que pone cada uno con su tecnico
+  function formEpocas(h, s) {
+    var meses = Array.from({ length: 12 }, function (_, i) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2027, i, 15))); });
+    var lista = function (i, x, et, v, l) { return '<label class="campo" for="ep_' + i + x + '">' + et + '<select id="ep_' + i + x + '" data-f="epoca" data-e="' + i + '" data-x="' + x + '">' + l.map(function (y, j) { return '<option value="' + (j + 1) + '"' + (j + 1 === v ? " selected" : "") + ">" + y + "</option>"; }).join("") + "</select></label>"; };
+    var dias = Array.from({ length: 31 }, function (_, i) { return i + 1; });
+    h.push('<p class="peq">' + t("rd_tuyo") + "</p>" + s.epocas.map(function (e, i) {
+      var f = function (k, a, b) { return '<div class="dos">' + lista(i, k + "d", t(a), +e[k].slice(3), dias) + lista(i, k + "m", t(b), +e[k].slice(0, 2), meses) + "</div>"; };
+      return '<fieldset class="linea-g epoca"><legend>' + t("rd_n", { n: i + 1 }) + "</legend>" + f(0, "rd_de_d", "rd_de_m") + f(1, "rd_a_d", "rd_a_m") +
+        '<label class="campo" for="ep_' + i + 'p">' + t("rd_pct") + '<input id="ep_' + i + 'p" data-f="epoca" data-e="' + i + '" data-x="p" inputmode="numeric" autocomplete="off" value="' + e[2] + '"></label></fieldset>';
+    }).join("") + '<p id="ep_mal" class="ojo-t peq" role="status">' + epocasMal(s.epocas) + "</p>" +
+      (s.epocas.length < C.MAX_EPOCAS ? '<button type="button" class="boton" data-a="rd_mas" data-k="rdm">' + t("rd_mas") + "</button>" : "") + '<button type="button" class="boton plano" data-a="rd_vuelve" data-k="rdv">' + t("rd_vuelve") + "</button>");
+  }
+  function epocasMal(l) {
+    if (l.some(function (x) { return x[0] > x[1]; })) return t("rd_mal");
+    return l.some(function (x, i) { return l.some(function (y, j) { return j > i && x[0] <= y[1] && y[0] <= x[1]; }); }) ? t("rd_pisa") : "";
+  }
+  function leerEpoca(e) {
+    var x = borrador.sector.epocas[+e.getAttribute("data-e")], k = e.getAttribute("data-x"), j = +k.charAt(0), v = parseFloat(e.value.replace(",", "."));
+    if (k === "p") x[2] = isFinite(v) ? Math.round(Math.max(0, Math.min(100, v))) : 0;
+    else {
+      x[j] = k.charAt(1) === "m" ? C.mmdd(v, +x[j].slice(3)) : C.mmdd(+x[j].slice(0, 2), v);
+      $("ep_" + e.getAttribute("data-e") + j + "d").value = +x[j].slice(3);      // 31 de junio no existe: se queda en 30
+    }
+    $("ep_mal").textContent = epocasMal(borrador.sector.epocas);
   }
   // Lo que cambia el recorte esta semana
   function recorteTxt(x) { return !x.recorte ? "" : x.recorte.pct ? t("rd_ahora", { p: x.recorte.pct, a: fmt(x.recorte.bruta, 1), b: fmt(x.bruta, 1) }) : t("rd_ahora_no"); }
@@ -1247,6 +1277,7 @@
   function leerCampo(inp) {
     var f = inp.getAttribute("data-f"), s = borrador.sector;
     if (f === "tope") s.tope = +inp.value;
+    else if (f === "epoca") leerEpoca(inp);
     else if (f === "suelo" || f === "fase" || f === "inicio") {
       s[f] = inp.value;
       if (f !== "suelo") olvida(s);
@@ -1322,14 +1353,19 @@
       var c = e.getAttribute("data-c");
       if (borrador.sector && ruta().v === "sector") {
         var nuevo = !borrador.para.sectores[borrador.i];
-        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
+        if (nuevo) borrador.sector = S.sectorNuevo(c); else { borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; delete borrador.sector.epocas; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
         pintar();
       } else {
         borrador.cultivo = c; borrador.sector = null;
         app.querySelectorAll("[data-a=cultivo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === e)); });
       }
     },
-    rdc: function (e) { var s = borrador.sector, k = e.getAttribute("data-c"); if (k) { s.rdc = k; s.tope = s.tope || C.TOPE; } else { delete s.rdc; delete s.tope; } borrador.abierto = $("op_mas").open; pintar(); },
+    rdc: function (e) { var s = borrador.sector, k = e.getAttribute("data-c"); if (k === (s.rdc || "")) return; delete s.epocas; if (k) { s.rdc = k; s.tope = s.tope || C.TOPE; } else { delete s.rdc; delete s.tope; } borrador.abierto = $("op_mas").open; pintar(); },
+    rd_ajusta: function () { var s = borrador.sector; s.epocas = C.epocasDe(s); borrador.abierto = $("op_mas").open; pintar(); },
+    rd_vuelve: function () { delete borrador.sector.epocas; borrador.abierto = $("op_mas").open; pintar(); },
+    rd_mas: function () { var l = borrador.sector.epocas, u = l.map(function (x) { return x[1]; }).sort().pop(), d = new Date(Date.parse("2027-" + u + "T12:00:00Z") + 864e5), m = d.getUTCFullYear() > 2027 ? 12 : d.getUTCMonth() + 1;
+      l.push([C.mmdd(m, m === 12 && u === "12-31" ? 31 : d.getUTCDate()), C.mmdd(m, 31), 0]); borrador.abierto = $("op_mas").open; pintar(); },
+    regimen_ya: function (e) { var r = ruta(), s = r.p.sectores[r.i]; if (e.getAttribute("data-c") === "secano") s.secano = true; else delete s.secano; aviso = guardar() ? "" : t("no_guarda"); pintar(); },
     regimen: function (e) { var s = borrador.sector; if (e.getAttribute("data-c") === "secano") s.secano = true; else delete s.secano; if ($("op_mas")) borrador.abierto = $("op_mas").open; pintar(); },
     sistema: function (e) {
       var k = e.getAttribute("data-c"), s = borrador.sector; if (k === s.sistema) return;

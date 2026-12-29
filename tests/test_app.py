@@ -408,6 +408,18 @@ class Calculo(unittest.TestCase):
         g = lambda c, o: self.js(f"(q=>[q.rdc||0,q.tope||0])(S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('{c}'),{o})]}}]}})[0].sectores[0])")
         self.assertEqual([g("vina", "{rdc:'calidad',tope:30}"), g("vina", "{rdc:'x'}"), g("olivo", "{rdc:'si',tope:99}"), g("citricos", "{rdc:'si'}")], [["calidad", 30], [0, 0], ["si", 50], [0, 0]])
 
+    def test_riego_deficitario_del_tecnico(self):
+        f = lambda e, d, x="cultivo:'vina',rdc:'calidad',tope:10,copa:20": self.js(f"C.parte({{{x},epocas:{e}}},'2027-{d}')")
+        e = "[['05-01','07-20',30],['07-21','09-15',100]]"          # manda lo suyo, sin maximo y tambien con poca copa
+        self.assertEqual([f(e, d) for d in ("04-30", "05-01", "07-20", "07-21", "09-15", "09-16")], [1, .7, .7, 0, 0, 1])
+        self.assertEqual([f("[['07-01','06-01',50]]", "07-01"), f("[['06-01','07-01',20],['06-15','08-01',50]]", "06-20")], [1, .8])      # al reves no recorta; si se pisan, la primera
+        self.assertEqual(f(e, "06-01", "cultivo:'vina',rdc:''"), 1)          # apagado, nada
+        self.assertEqual(self.js("[C.epocasDe({cultivo:'vina',rdc:'calidad',tope:50}),C.epocasDe({cultivo:'olivo',rdc:'si',tope:50,copa:20})]"), [[["04-01", "07-31", 50], ["08-01", "10-31", 50]], [["07-01", "09-15", 0]]])
+        self.assertEqual(self.js("[C.mmdd(6,31),C.mmdd(2,30),C.mmdd(12,5)]"), ["06-30", "02-28", "12-05"])
+        g = lambda o: self.js(f"S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('vina'),{o})]}}]}})[0].sectores[0].epocas||0")
+        self.assertEqual(g("{rdc:'calidad',epocas:[['05-01','07-20',130],['x','07-20',5]]}"), [["05-01", "07-20", 100]])
+        self.assertEqual([g("{epocas:[['05-01','07-20',30]]}"), g("{rdc:'calidad',epocas:'x'}")], [0, 0])
+
     def test_secano_y_sin_consumo_publicado(self):
         plan = lambda x: self.js(f"(r=>[r.estado,r.minutos||0])(S.plan(d,R,p,{x}))")
         self.assertEqual(plan("Object.assign({},s,{secano:true})"), ["secano", 0])
