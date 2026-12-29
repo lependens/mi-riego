@@ -21,6 +21,13 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Viña joven: ni se ajusta por copa ni se avisa.
 - [ ] Riego de la semana pasada: si faltó agua, el déficit no pasa a esta semana.
 - [x] Duración de los anuales según la época (FAO-56, tabla 11) y pregunta «¿sigue en el campo?» al acabar el ciclo, en vez de dejar de dar riego (28-12, PR #16).
+- [x] Trece cultivos más con su consumo y su fuente, y regadío o secano por zona (29-12).
+- [ ] Algarrobo: buscar un Kc medido. En el ensayo de Fuente Álamo (Murcia, 2023-2024) solo dan los m³ aplicados.
+- [ ] Níspero: leer la tabla de Pereira et al. (2023, Irrigation Science) o la del IVIA y añadirlo.
+- [ ] Higuera: contrastar con el original de Rodríguez y Valdés (1999) y con el lisímetro del CICYTEX.
+- [ ] Olivo: la nota 24 de la tabla 12 de la FAO-56 da para España 0,45 en verano con un 60 % de copa, y la app usa 0,70. Decidirlo con un agrónomo.
+- [ ] Viña: ajustar el Kc por la copa. El 0,70 de la FAO-56 no incluye estrés, pero las viñas con más o menos copa van de 0,35 a 1,05 (Pereira et al., 2023).
+- [ ] Riego deficitario: propuesta con números, sin construir.
 - [ ] Cambio de fase dentro de una semana: revisar (C6 de la auditoría 10 de Capitulo-2).
 - [ ] Revisión de un agrónomo antes de un piloto: raíces, copa, cultivos añadidos y marcos de partida.
 

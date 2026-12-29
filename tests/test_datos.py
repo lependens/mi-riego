@@ -153,9 +153,9 @@ class Muestra(unittest.TestCase):
         codigo = """const S=require('./sectores.js'),fs=require('fs');const o=[],lee=f=>JSON.parse(fs.readFileSync('../tests/muestra/'+f,'utf8'));
         for(const R of S.indice(lee('indice.json')).regiones){const r=R.id,d=lee(R.fichero);if(!S.datosOk(d,R))throw r;
           for(const p of d.puntos)for(const c of Object.keys(S.PARTIDA)){const x=S.plan(d,R,p,Object.assign(S.sectorNuevo(c),{inicio:d.dias_semana[0]}));
-            o.push([r,p.id,c,x.estado,x.punto&&x.punto.id,x.estado==='sin_cultivo'||Number.isFinite(x.bruta)])}}console.log(JSON.stringify(o))"""
+            o.push([r,p.id,c,x.estado,x.punto&&x.punto.id,x.estado==='sin_cultivo'||x.estado==='secano'||Number.isFinite(x.bruta)])}}console.log(JSON.stringify(o))"""
         for r, pid, c, estado, punto, ok in json.loads(subprocess.run([NODE, "-e", codigo], cwd=RAIZ / "site", capture_output=True, text=True, check=True).stdout):
-            self.assertIn(estado, ("riega", "nada", "sin_cultivo"), (r, pid, c))
+            self.assertIn(estado, ("secano",) if c == "algarrobo" else ("riega", "nada", "sin_cultivo"), (r, pid, c))
             self.assertEqual(punto, pid)
             self.assertTrue(ok, (r, pid, c))
 

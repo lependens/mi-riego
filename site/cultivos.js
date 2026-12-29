@@ -1,5 +1,6 @@
 /* Cultivos de la app de riego: valores, calendario de Kc y ajuste por copa. Son de esta app: no se leen de los datos semanales.
  * Fuente: Allen et al. (1998), FAO-56. T11 = duracion de fases, T12 = Kc, T22 = raices (extremo inferior) y p.
+ * Lo que no es de la FAO-56 lleva su fuente al lado y en FUENTE. Lo que no tiene Kc publicado no se inventa: sin_kc, y la app no da dosis.
  * ESTUDIADOS: los 6 del estudio 05 de Capitulo-2, copiados el 28-12-2026 (config/thresholds_v5.json, Apache 2.0). EXTRA: anadidos aqui.
  */
 (function (root, factory) {
@@ -10,6 +11,12 @@
   var DIA = 864e5;
   function c(ini, mid, end, fases, inicio, fuera, zr, p) {
     return { Kc_ini: ini, Kc_mid: mid, Kc_end: end, fases_dias: fases, inicio: inicio, Kc_fuera_temporada: fuera, Zr_m: zr, p: p };
+  }
+  /* Kc de cada mes (enero a diciembre), tal como se publica. 0 = la fuente no da valor porque el arbol esta sin hojas.
+   * Las fases a mano usan el primer mes con hojas, el mayor y el ultimo. La raiz y p son las de T22 si estan; si no, las de los frutales de hueso (supuesto) */
+  function m(mes, zr, p) {
+    var con = mes.filter(function (v) { return v > 0; });
+    return { Kc_ini: con[0], Kc_mid: Math.max.apply(null, mes), Kc_end: con[con.length - 1], mes: mes, fases_dias: null, inicio: null, Kc_fuera_temporada: 0, Zr_m: zr, p: p };
   }
   var ESTUDIADOS = {
     citricos: c(0.70, 0.65, 0.70, [60, 90, 120, 95], "01-01", null, 1.2, 0.5),        // plantacion adulta sin cubierta, 70 % de copa
@@ -35,9 +42,35 @@
     melon: c(0.50, 1.05, 0.75, [25, 35, 40, 20], null, null, 0.8, 0.4),
     sandia: c(0.40, 1.00, 0.75, [20, 30, 30, 30], null, null, 0.8, 0.4),
     calabacin: c(0.50, 0.95, 0.75, [25, 35, 25, 15], null, null, 0.6, 0.5),
-    maiz: c(0.30, 1.20, 0.60, [30, 40, 50, 30], null, null, 1.0, 0.55)
+    maiz: c(0.30, 1.20, 0.60, [30, 40, 50, 30], null, null, 1.0, 0.55),
+    // Uva de mesa: T12 «Table or raisin»; T11 da la fila de California, marzo
+    uva_mesa: c(0.30, 0.85, 0.45, [20, 50, 75, 60], "03-01", 0.2, 1.0, 0.35),
+    // Granado y caqui adultos: IVIA (Intrigliolo y Bonet), en Dossier Tecnic 88, Generalitat de Catalunya, 2017
+    granado: m([0, 0, 0.29, 0.39, 0.48, 0.58, 0.63, 0.64, 0.70, 0.70, 0.39, 0], 1.0, 0.5),
+    caqui: m([0, 0, 0.18, 0.42, 0.52, 0.66, 0.84, 0.89, 0.95, 0.78, 0.48, 0], 1.0, 0.5),
+    // Higuera: Rodriguez y Valdes (1999), leido en Martinez-Macias et al. (2023, Rev. Mex. Cienc. Agric. 14-7), no en el original
+    higuera: m([0.14, 0.15, 0.16, 0.45, 0.60, 0.63, 0.65, 0.65, 0.65, 0.50, 0.22, 0.14], 1.0, 0.5),
+    // Pistacho: Goldhamer et al. (1985), el que publica El Chaparrillo (Junta de Castilla-La Mancha)
+    pistacho: m([0, 0, 0, 0.25, 0.80, 1.13, 1.19, 1.16, 0.93, 0.56, 0.35, 0], 1.0, 0.4),
+    // Nogal: Goldhamer (2012), por quincenas en Dossier Tecnic 88 (Girona, IRTA). Aqui, la media de cada mes; la quincena sin valor cuenta 0
+    nogal: m([0, 0, 0.06, 0.61, 0.83, 0.97, 1.14, 1.14, 1.03, 0.70, 0.14, 0], 1.7, 0.5),
+    // Algarrobo: no hemos encontrado ningun Kc publicado (29-12-2026)
+    algarrobo: { sin_kc: true },
+    alcachofa: c(0.50, 1.00, 0.95, [40, 40, 250, 30], null, null, 0.6, 0.45),
+    haba: c(0.50, 1.15, 1.10, [20, 30, 35, 15], null, null, 0.5, 0.45),               // en verde
+    berenjena: c(0.60, 1.05, 0.90, [30, 45, 40, 25], null, null, 0.7, 0.45),
+    col: c(0.70, 1.05, 0.95, [20, 30, 20, 10], null, null, 0.4, 0.45),                // brocoli, coliflor y repollo: mismos Kc
+    judia: c(0.50, 1.05, 0.90, [20, 30, 30, 10], null, null, 0.5, 0.45),              // verde
+    calabaza: c(0.50, 1.00, 0.80, [20, 30, 30, 20], null, null, 1.0, 0.35),
+    boniato: c(0.50, 1.15, 0.65, [20, 30, 60, 40], null, null, 1.0, 0.65)
   };
-  var ANUALES = { tomate_verano: 1, patata: 1, cebolla: 1, lechuga: 1, pimiento: 1, melon: 1, sandia: 1, calabacin: 1, maiz: 1 };
+  // De donde sale el Kc de los que no son de la FAO-56 (textos como_f_*)
+  var FUENTE = { granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "no" };
+  // Orden y grupos de las listas de la app
+  var GRUPOS = [["arboles", ["citricos", "almendro", "olivo", "vina", "uva_mesa", "algarrobo", "higuera", "granado", "caqui", "frutal_hueso", "frutal_pepita", "aguacate", "pistacho", "nogal"]],
+    ["huerta", ["tomate_verano", "patata", "cebolla", "lechuga", "pimiento", "berenjena", "calabacin", "calabaza", "melon", "sandia", "col", "alcachofa", "haba", "judia", "boniato"]],
+    ["otros", ["maiz", "alfalfa", "cesped"]]];
+  var ANUALES = { tomate_verano: 1, patata: 1, cebolla: 1, lechuga: 1, pimiento: 1, melon: 1, sandia: 1, calabacin: 1, maiz: 1, alcachofa: 1, haba: 1, berenjena: 1, col: 1, judia: 1, calabaza: 1, boniato: 1 };
   /* Fases segun el mes de siembra o trasplante: otras filas de T11, solo donde la tabla da otra duracion para esa epoca.
    * De clima mediterraneo si la hay; si no, de clima arido o de California. Los meses sin fila propia usan la de arriba. Son una guia: la FAO pide datos locales */
   var EPOCAS = {
@@ -45,7 +78,10 @@
     cebolla: [[[10, 11, 12, 1], [20, 35, 110, 45]]],
     pimiento: [[[10], [30, 40, 110, 30]]],
     melon: [[[12, 1], [30, 45, 65, 20]]],
-    tomate_verano: [[[10, 11], [35, 45, 70, 30]]]
+    tomate_verano: [[[10, 11], [35, 45, 70, 30]]],
+    haba: [[[10, 11, 12], [90, 45, 40, 0]]],
+    col: [[[2], [25, 35, 25, 10]], [[9], [35, 50, 40, 15]], [[10, 11], [30, 35, 90, 40]]],
+    judia: [[[8, 9], [15, 25, 25, 10]]]
   };
   function conEpoca(clave, cultivo, inicio) {
     var mes = inicio ? +inicio.slice(5, 7) : 0, f = (EPOCAS[clave] || []).filter(function (x) { return x[0].indexOf(mes) >= 0; })[0];
@@ -61,7 +97,9 @@
    * Citricos: T12 da Kc y T22 raices (extremo inferior) para 20, 50 y 70 % de copa, y se interpola. El resto: factor de la ec. 98 de FAO-56 relativo al de ref,
    * con Kc minimo 0,15. La ec. 98 es para Kcb; usarla con el Kc unico es una simplificacion de esta app, sin validar en campo. */
   var ARBOLES = { citricos: {}, almendro: { ref: 0.7, h: 5 }, olivo: { ref: 0.5, h: 4 }, frutal_hueso: { ref: 0.7, h: 3 },
-    frutal_pepita: { ref: 0.7, h: 4 }, aguacate: { ref: 0.7, h: 3 } };
+    frutal_pepita: { ref: 0.7, h: 4 }, aguacate: { ref: 0.7, h: 3 },
+    // granado: ref de Intrigliolo et al. (2019). Higuera: ref deducida de Pereira et al. (2024), 0,60 con 20-30 % y 0,80 con 30-50 %. El resto, supuesta como en los demas frutales
+    granado: { ref: 0.56, h: 3 }, higuera: { ref: 0.3, h: 2 }, caqui: { ref: 0.7, h: 4 }, pistacho: { ref: 0.7, h: 4 }, nogal: { ref: 0.7, h: 4.5 } };
   var COPAS = [20, 35, 50, 70];
   var CIT = [[20, 0.50, 0.45, 0.55, 0.8], [50, 0.65, 0.60, 0.65, 1.1], [70, 0.70, 0.65, 0.70, 1.2]];
 
@@ -75,10 +113,9 @@
       ["Kc_ini", "Kc_mid", "Kc_end", "Zr_m"].forEach(function (k, j) { o[k] = CIT[i][j + 1] + w * (CIT[i + 1][j + 1] - CIT[i][j + 1]); });
       return o;
     }
-    var f = Math.min(1, kd(copa / 100, a.h) / kd(a.ref, a.h));
-    ["Kc_ini", "Kc_mid", "Kc_end", "Kc_fuera_temporada"].forEach(function (k) {
-      if (typeof o[k] === "number") o[k] = Math.min(o[k], 0.15 + Math.max(0, o[k] - 0.15) * f);
-    });
+    var f = Math.min(1, kd(copa / 100, a.h) / kd(a.ref, a.h)), baja = function (v) { return Math.min(v, 0.15 + Math.max(0, v - 0.15) * f); };
+    ["Kc_ini", "Kc_mid", "Kc_end", "Kc_fuera_temporada"].forEach(function (k) { if (typeof o[k] === "number") o[k] = baja(o[k]); });
+    if (o.mes) o.mes = o.mes.map(baja);
     return o;
   }
 
@@ -104,6 +141,7 @@
   }
   // Kc de cada dia (ISO). inicio: fecha de siembra del usuario (AAAA-MM-DD) o vacio para el calendario del cultivo
   function kcSerie(cu, dias, inicio) {
+    if (cu.mes) return dias.map(function (d) { return cu.mes[+d.slice(5, 7) - 1]; });
     if (!cu.fases_dias) return dias.map(function () { return cu.Kc_mid; });
     var total = cu.fases_dias.reduce(function (s, v) { return s + v; }, 0), fuera = typeof cu.Kc_fuera_temporada === "number" ? cu.Kc_fuera_temporada : null;
     return dias.map(function (d) {
@@ -114,9 +152,10 @@
   /* Codigo de producto de SIGPAC -> cultivo de la app (codigossigpac/cod_producto.json del FEGA, leido el 28-12-2026).
    * Solo los que son claramente el mismo cultivo; las mezclas y lo demas quedan sin proponer */
   var DECLARADO = {};
-  [["citricos", 204, 205, 206, 207, 208, 209, 210, 356, 911, 915, 1005, 1011], ["almendro", 104], ["olivo", 101], ["vina", 102, 103, 221], ["tomate_verano", 197, 198],
+  [["citricos", 204, 205, 206, 207, 208, 209, 210, 356, 911, 915, 1005, 1011], ["almendro", 104], ["olivo", 101], ["vina", 102], ["uva_mesa", 103, 221], ["algarrobo", 122], ["higuera", 218], ["granado", 217], ["caqui", 213], ["pistacho", 124], ["nogal", 112],
+    ["alcachofa", 164], ["berenjena", 162], ["col", 154, 160, 172, 173, 174], ["judia", 180], ["calabaza", 185], ["boniato", 121], ["tomate_verano", 197, 198],
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { DECLARADO: DECLARADO, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
+  return { DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });

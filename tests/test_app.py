@@ -369,6 +369,39 @@ class Calculo(unittest.TestCase):
         self.assertAlmostEqual(r["etc"], 1.2 * 42)
         self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2027-07-01'})).estado"), "sin_cultivo")
         self.assertEqual(self.js("Object.keys(C.EXTRA).concat(Object.keys(C.ESTUDIADOS)).sort()"), self.js("Object.keys(S.PARTIDA).sort()"))
+        self.assertEqual(self.js("C.GRUPOS.flatMap(g=>g[1]).sort()"), self.js("Object.keys(S.PARTIDA).sort()"))      # todos salen una vez en las listas
+
+    def test_kc_por_meses(self):
+        kc = lambda c, *f: self.js(f"C.kcSerie(C.EXTRA.{c},{json.dumps(f)})")
+        self.assertEqual(kc("granado", "2027-06-30", "2027-07-01", "2027-01-15"), [.58, .63, 0])       # tabla del IVIA; sin hojas no gasta
+        self.assertEqual(kc("caqui", "2027-09-10"), [.95])
+        self.assertEqual(kc("pistacho", "2027-07-10", "2027-12-31"), [1.19, 0])
+        # la copa baja tambien los meses: granado con el 20 % de copa (ref 56 %), factor 0,4 / 0,56^(1/4); un mes a 0 sigue a 0
+        f = min(1, .4) / min(1, .56 ** .25)
+        x = self.js("C.conCopa('granado',C.EXTRA.granado,20).mes")
+        self.assertAlmostEqual(x[8], .15 + .55 * f)
+        self.assertEqual(x[0], 0)
+        # junio: 42 mm de ET0 x 0,58
+        r = self.js("S.plan(d,R,p,S.sectorNuevo('granado'))")
+        self.assertAlmostEqual(r["etc"], .58 * 42)
+        self.assertEqual(self.js("['inicial','media','final','fuera'].map(f=>B.kcDeFase(C.EXTRA.granado,f))"), [.29, .70, (.70 + .39) / 2, 0])
+
+    def test_haba_de_otono(self):       # la fila de noviembre no tiene fase final
+        x = self.js("S.linea({cultivo:'haba',fase:'calendario',inicio:'2026-11-01'},'2027-04-24')")
+        self.assertEqual((x["total"], x["dia"], x["fase"]), (175, 175, 2))
+        self.assertEqual(self.js("S.linea({cultivo:'haba',fase:'calendario',inicio:'2026-11-01'},'2027-04-25').fase"), 4)
+
+    def test_secano_y_sin_consumo_publicado(self):
+        plan = lambda x: self.js(f"(r=>[r.estado,r.minutos||0])(S.plan(d,R,p,{x}))")
+        self.assertEqual(plan("Object.assign({},s,{secano:true})"), ["secano", 0])
+        self.assertEqual(plan("S.sectorNuevo('algarrobo')"), ["secano", 0])                      # de partida, secano
+        self.assertEqual(plan("Object.assign(S.sectorNuevo('algarrobo'),{secano:false})"), ["sin_kc", 0])
+        self.assertEqual(plan("Object.assign(S.sectorNuevo('maiz'),{secano:true})"), ["secano", 0])      # sin pedir la siembra
+        l = lambda *x: self.js("(H=>S.inicio([" + ",".join(x) + "]).estado)({hoy:2,mm:r(0),lluvia:{}})")
+        sec, kc, riega = ("{id:'%s',s:s,hecho:H,r:%s}" % y for y in (("a", "{estado:'secano'}"), ("b", "{estado:'sin_kc'}"), ("c", "S.plan(d,R,p,s)")))
+        self.assertEqual([l(sec), l(kc), l(sec, "{id:'n',s:s,hecho:H,r:{estado:'nada'}}"), l(sec, riega)], ["secano", "sin", "nada", l(riega)])
+        g = lambda x: self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{secano:%s})]}]})[0].sectores[0].secano||0" % x)
+        self.assertEqual([g("true"), g("false"), g("'x'")], [True, 0, 0])
 
     def test_duracion_segun_la_epoca(self):
         # FAO-56, tabla 11: lechuga, 75 dias en abril, 105 de noviembre a enero y 140 en febrero; cebolla, 150 y 210
@@ -574,6 +607,7 @@ class Calculo(unittest.TestCase):
         self.assertEqual(x("S.declaradas(g).map(z=>z.cultivo)"), ["olivo", "", "citricos"])
         self.assertEqual(x("S.declaradas(g)[0].c[1]"), [39.6, 2.901])
         self.assertEqual(x("[S.declaradas(null),S.declaradas({}),S.declaradas({features:[null,{}]})]"), [[], [], []])
+        self.assertEqual(x("[['S'],['R'],[undefined]].map(([e])=>{const f=q(122,2.9);f.properties.parc_sistexp=e;const z=S.declaradas({features:[f]})[0];return [z.cultivo,z.secano]})"), [["algarrobo", True], ["algarrobo", False], ["algarrobo", False]])
         self.assertEqual(x("Object.values(C.DECLARADO).filter(c=>!S.PARTIDA[c])"), [])
 
     def test_agua_del_suelo_dia_a_dia(self):
