@@ -62,6 +62,12 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Revisión de goteros: caudal real y uniformidad con 16 goteros (IFAPA, según Merriam y Keller). (28-12, PR #23).
 - [x] Botón para calcular el riego con el caudal medido: enseña antes cuánto cambian las horas y se puede volver atrás (28-12).
 - [ ] Probar la revisión de goteros en una finca, y sus límites con un técnico.
+- [x] Árboles sueltos con manguera: símbolos en el mapa, minutos por árbol y ruta con cronómetro sin alarmas (29-12).
+- [ ] Árboles sueltos: probar en una finca la medida de la manguera y la ruta, y revisar los coeficientes con un agrónomo.
+- [ ] Árboles sueltos: si las copas se tocan se cuenta agua de más, y las raíces de los árboles jóvenes son menores que las de tabla.
+- [ ] Árboles sueltos: su agua no entra en el contador del año. Decidir cómo sumarla.
+- [ ] Árboles sueltos: avisos del cronómetro, si se piden. Con el móvil bloqueado una web puede no sonar.
+- [ ] Marcos muy anchos con copa pequeña: la copa mínima que se puede elegir es el 20 % y la app puede pedir de más.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.
 - [ ] Lluvia de Andalucía y Extremadura: esperar al estudio 05.3 de Capitulo-2.
 - [ ] Usar la superficie de SIGPAC para dar los m³ de toda la parcela.
