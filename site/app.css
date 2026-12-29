@@ -377,3 +377,9 @@ label.boton { cursor: pointer; }
 .inf .datos strong { text-align: right; }
 .papel { display: none; }
 @media print { .papel { display: block; } .inf .datos li { break-inside: avoid; } .inf h2, .inf h3 { break-after: avoid; } .inf summary::after { content: none !important; } }
+
+/* Kc de cada mes */
+.tabla-kc { width: 100%; border-collapse: collapse; }
+.tabla-kc th, .tabla-kc td { padding: .45rem .4rem; border-bottom: 1px solid var(--linea); text-align: right; font-variant-numeric: tabular-nums; }
+.tabla-kc th:first-child { text-align: left; font-weight: 500; }
+.tabla-kc .es-hoy th, .tabla-kc .es-hoy td { font-weight: 800; background: var(--fondo); }

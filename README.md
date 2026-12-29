@@ -45,7 +45,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Ajuste por la copa del árbol, los 25 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
 - Algarrobo: no hemos encontrado ningún consumo publicado, así que la app no da riego. Níspero: no está, por no haber podido leer sus valores.
 - Higuera: valores leídos en un estudio que cita el original, no en el original.
-- Riego deficitario: recortes de ensayos de Extremadura, Andalucía y Cataluña, sin probar en Baleares. El envero se supone a principios de agosto.
+- Riego deficitario: recortes de ensayos de Extremadura, Andalucía y Cataluña, que pueden no valer igual en otras zonas. El envero parte del 1 de agosto, o de la fecha publicada si hay una a menos de 100 km, y se puede cambiar.
 - Tipo de suelo: solo hay dos (franco arenoso y franco arcillo-limoso, de la FAO-56). La guía usa la [prueba del anillo de la FAO](https://www.fao.org/fileadmin/user_upload/GSP/GSDP/Field_exercises/New_Format_ES/P01a-Texture-Ring-ES.pdf); juntar en dos sus resultados es una decisión nuestra. En suelos muy arenosos o con muchas piedras, la app cuenta más agua guardada de la que hay.
 - Suelo habitual de cada sitio: sale de análisis publicados a menos de 10 km ([CARBOSOL](https://doi.org/10.1594/PANGAEA.884517), muchos de monte) y, en Baleares, de los pliegos oficiales de sus vinos y de unos pocos análisis. El suelo cambia mucho en poca distancia: es una pista, no un dato de tu parcela.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.

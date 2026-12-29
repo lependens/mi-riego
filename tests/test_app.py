@@ -499,14 +499,74 @@ class Calculo(unittest.TestCase):
         self.assertEqual([f("olivo", "si", d) for d in ("06-30", "07-01", "09-15", "09-16")], [1, .5, .5, 1])
         self.assertAlmostEqual(f("vina", "calidad", "07-01", ",tope:30"), .7)                 # manda el maximo del usuario
         self.assertEqual([f("olivo", "si", "07-01", ",copa:20"), f("olivo", "si", "07-01", ",copa:50"), f("citricos", "si", "07-01")], [1, .5, 1])      # joven, adulto y sin ensayo
-        # olivo, semana del 12 de julio: Kc 0,7 (dia 134), ET0 6, sin lluvia: 29,4 mm netos, 14,7 con recorte y 23,52 con un maximo del 20 %
+        # olivo, semana del 12 de julio: Kc 0,55 x 0,91 (copa del 50 %), ET0 6, sin lluvia: 21,021 mm netos; la mitad con recorte y 0,8 con un maximo del 20 %
         x = lambda o: self.js(f"(()=>{{const e=JSON.parse(JSON.stringify(d));e.dias_pasada=dias('2027-07-05');e.dias_semana=dias('2027-07-12');e.puntos[0].lluvia_semana=[0,0,null,null,null,null,null];const q=S.plan(e,R,p,Object.assign(S.sectorNuevo('olivo'),{o}));return [q.neta,q.recorte||0]}})()")
-        self.assertAlmostEqual(x("{}")[0], 29.4); self.assertEqual(x("{}")[1], 0)
+        self.assertAlmostEqual(x("{}")[0], 21.021); self.assertEqual(x("{}")[1], 0)
         n, r = x("{rdc:'si',tope:50}")
-        self.assertAlmostEqual(n, 14.7); self.assertEqual(r["pct"], 50); self.assertAlmostEqual(r["bruta"], 29.4 / .9)
-        self.assertAlmostEqual(x("{rdc:'si',tope:20}")[0], 23.52)
+        self.assertAlmostEqual(n, 10.5105); self.assertEqual(r["pct"], 50); self.assertAlmostEqual(r["bruta"], 21.021 / .9)
+        self.assertAlmostEqual(x("{rdc:'si',tope:20}")[0], 21.021 * .8)
         g = lambda c, o: self.js(f"(q=>[q.rdc||0,q.tope||0])(S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('{c}'),{o})]}}]}})[0].sectores[0])")
         self.assertEqual([g("vina", "{rdc:'calidad',tope:30}"), g("vina", "{rdc:'x'}"), g("olivo", "{rdc:'si',tope:99}"), g("citricos", "{rdc:'si'}")], [["calidad", 30], [0, 0], ["si", 50], [0, 0]])
+
+    def julio(self, c, o):       # mm netos de la semana del 12 de julio, con ET0 6 y sin lluvia, y el recorte
+        return self.js(f"(()=>{{const e=JSON.parse(JSON.stringify(d));e.dias_pasada=dias('2027-07-05');e.dias_semana=dias('2027-07-12');e.puntos[0].lluvia_semana=[0,0,null,null,null,null,null];const q=S.plan(e,R,p,Object.assign(S.sectorNuevo('{c}'),{o}));return [q.neta/42,q.recorte?q.recorte.pct:null,!!q.adulto]}})()")
+
+    def test_olivo_cicytex_y_ancho_de_copa(self):
+        k = lambda x: self.js(f"C.kcSerie(C.conCopa('olivo',C.de('olivo'),{x}),['2027-07-15','2027-01-15'])")
+        for copa, kr in ((5, .15), (20, .48), (22.5, .525), (35, .73), (50, .91), (60, .99), (70, 1), (100, 1), (0, .91)):
+            a, b = k(copa)
+            self.assertAlmostEqual(a, .55 * kr); self.assertAlmostEqual(b, .75 * kr)
+        # olivo de 3,5 m a 8 x 8: circulo de 9,62 m2 en 64 = 15,03 %; antes no se podia bajar del 20 %
+        cub = 3.14159265 * 3.5 ** 2 / 4 / 64 * 100
+        self.assertAlmostEqual(self.js("S.cubre({cultivo:'olivo',sistema:'goteo',a:8,b:8,c:3.5,copa:70})"), cub, 5)
+        neta, _, adulto = self.julio("olivo", "{a:8,b:8,c:3.5}")
+        self.assertAlmostEqual(neta, .55 * (.38 + (cub - 15) / 5 * .10), 5); self.assertFalse(adulto)
+        # en seto, como mucho la franja; en vina siempre la franja; sin marco de arboles (aspersion, a manta), a ojo
+        x = lambda o: self.js(f"S.cubre({{sistema:'goteo',{o}}})")
+        self.assertAlmostEqual(x("cultivo:'olivo',a:3.75,b:1.35,c:2"), 2 / 3.75 * 100)
+        self.assertAlmostEqual(x("cultivo:'vina',a:2.5,b:1.2,c:.5"), 20)
+        self.assertEqual([x("cultivo:'olivo',a:2,b:2,c:9"), x("cultivo:'olivo',a:6,b:0,c:3"), x("cultivo:'olivo',a:12,b:12,c:3,copa:35,sistema:'aspersion'")], [100, 0, 35])
+        # el suelto usa el doble del Kc del mes
+        self.assertAlmostEqual(self.js("AR.coef(C.kcSerie(AR.cultivo('olivo'),['2027-07-15'])[0],'cosecha')"), 1.1)
+
+    def test_vina_por_copa_y_con_el_manual(self):
+        mid = lambda x: self.js(f"C.conCopa('vina',C.de('vina'),{x}).Kc_mid")
+        for a, b in ((0, .7), (5, .35), (25, .6), (42.5, .8), (50, .875), (57.5, .95), (90, 1.05)):
+            self.assertAlmostEqual(mid(a), b)
+        # deficitario: 70 % de 0,85 en julio; sin copa, la del manual; el recorte se mide contra ese Kc
+        n, pct, _ = self.julio("vina", "{rdc:'producir',tope:80}")
+        self.assertAlmostEqual(n, .85 * .7); self.assertEqual(pct, 30)
+        self.assertAlmostEqual(self.julio("vina", "{rdc:'producir',tope:80,copa:20}")[0], .85 * .7 * (.35 + .25 * 12.5 / 17.5) / .95)
+        self.assertAlmostEqual(self.julio("vina", "{}")[0], .7)
+
+    def test_envero(self):
+        f = lambda e, d: self.js(f"C.parte({{cultivo:'vina',rdc:'producir',tope:80,envero:'{e}'}},'2027-{d}')")
+        self.assertEqual([f("07-17", d) for d in ("07-16", "07-17")] + [f("", d) for d in ("07-31", "08-01")] + [f("12-01", "08-01")], [.7, .4, .7, .4, .4])
+        # Badajoz y Lleida, su fecha; Mallorca, la general
+        self.assertEqual(self.js("[[38.9,-6.8],[41.6,.9],[39.6,2.9]].map(q=>{const e=C.envero(...q);return [e.f,e.k]})"), [["07-17", "badajoz"], ["08-01", "lleida"], ["08-01", ""]])
+        self.assertEqual(self.js("['07-17','05-30','x','09-31','06-02'].map(C.enveroOk)"), ["07-17", "", "", "", "06-02"])
+
+    def test_kc_del_tecnico(self):
+        kc = "[1,1,1,1,1,1,.4,1,1,1,1,1]"
+        self.assertAlmostEqual(self.julio("olivo", f"{{kc:{kc},c:1,fase:'media'}}")[0], .4)            # ni copa ni fase
+        self.assertAlmostEqual(self.julio("olivo", f"{{kc:{kc},rdc:'si',tope:50}}")[0], .2)
+        g = lambda c, o: self.js(f"(q=>[q.kc||0,q.c||0,q.suelo,q.envero||0])(S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('{c}'),{o})]}}]}})[0].sectores[0])")
+        self.assertEqual(g("olivo", f"{{kc:{kc},c:'3.5'}}"), [[1] * 6 + [.4] + [1] * 5, 3.5, "", 0])
+        self.assertEqual(g("olivo", "{kc:[1,2],c:-1,suelo:'nose',envero:'07-17'}"), [0, 0, "nose", 0])
+        self.assertEqual(g("olivo", "{kc:Array(12).fill(9),c:99,suelo:'<b>'}"), [0, 15, "franco_arenoso", 0])
+        self.assertEqual(g("lechuga", f"{{kc:{kc},c:3}}")[:2], [0, 0])
+        self.assertEqual(g("vina", "{rdc:'calidad',envero:'07-17'}")[3], "07-17")
+        self.assertEqual(self.js("S.kcMeses(S.sectorNuevo('aguacate'),'2027').length"), 12)
+
+    def test_suelo_sin_elegir(self):
+        # se cuenta el arenoso, y lo guardado antes no cambia
+        self.assertEqual(self.js("['','nose','franco_arenoso'].map(k=>S.plan(d,R,p,Object.assign({},s,{suelo:k})).neta)"), [18, 18, 18])
+        self.assertEqual(self.js("['','nose','franco_arcilloso'].map(S.sueloDe)"), ["franco_arenoso", "franco_arenoso", "franco_arcilloso"])
+        self.assertEqual(self.js("S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[s]}]})[0].sectores[0].suelo"), "franco_arenoso")
+
+    def test_agua_de_arboles_sueltos(self):
+        x = self.js("(()=>{const a=Q.limpiar({apuntes:[{id:'n1',tipo:'nota',fecha:'2027-06-01',p:'x',texto:'r',litros:850},{id:'n2',tipo:'nota',fecha:'2026-06-01',p:'x',texto:'r',litros:100},{id:'n3',tipo:'nota',fecha:'2027-06-02',p:'y',texto:'r',litros:7},{id:'n4',tipo:'abono',fecha:'2027-06-02',p:'x',producto:'z',litros:9},{id:'n5',tipo:'nota',fecha:'2027-06-02',p:'x',texto:'r',litros:'-3'}]});return [Q.deArboles(a,'x','2027'),Q.anual(a,'x','2027',()=>1),a[3].litros||0,a[4].litros||0]})()")
+        self.assertEqual(x, [.85, [], 0, 0])
 
     def test_riego_deficitario_del_tecnico(self):
         f = lambda e, d, x="cultivo:'vina',rdc:'calidad',tope:10,copa:20": self.js(f"C.parte({{{x},epocas:{e}}},'2027-{d}')")

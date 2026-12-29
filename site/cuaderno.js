@@ -23,6 +23,7 @@
     }).map(function (a) {
       var o = { id: a.id, tipo: a.tipo, fecha: a.fecha, p: txt(a.p, 20), s: txt(a.s, 20), parcela: txt(a.parcela, 40), cultivo: txt(a.cultivo, 20),
         sigpac: /^[\d:]*$/.test(txt(a.sigpac, 60)) ? txt(a.sigpac, 60) : "", min: pos(a.min), mm: pos(a.mm), producto: txt(a.producto, 80), kgha: pos(a.kgha), texto: txt(a.texto, 300) };
+      if (a.tipo === "nota" && pos(a.litros)) o.litros = Math.min(pos(a.litros), 1e7);      // lo que salio de la manguera en una ruta de arboles sueltos
       if (a.tipo === "cosecha") o.kg = Math.min(pos(a.kg), 1e7);
       if (a.tipo === "tarea") {
         o.hecha = a.hecha === true;
@@ -55,6 +56,10 @@
     apuntes.forEach(function (a) { if (a.tipo === "riego" && a.p === p && a.fecha.slice(0, 4) === anio) m[a.s] = (m[a.s] || 0) + a.mm; });
     return Object.keys(m).map(function (s) { var x = area(s); return { s: s, mm: m[s], m3: x > 0 ? m[s] * x / 1000 : null }; });
   }
+
+  /* m3 dados con la manguera a los arboles sueltos en un anio. No se cuentan dos veces con los del sector: en goteo y aspersion la copa ya se resta de su superficie,
+   * y a manta los m3 salen del caudal y el tiempo */
+  function deArboles(apuntes, p, anio) { return apuntes.reduce(function (n, a) { return n + (a.p === p && a.fecha.slice(0, 4) === anio && a.litros ? a.litros : 0); }, 0) / 1000; }
 
   // El ultimo riego apuntado de un sector, o null
   function ultimo(apuntes, p, s) { return ordenar(apuntes.filter(function (a) { return a.tipo === "riego" && a.p === p && a.s === s; }))[0] || null; }
@@ -110,5 +115,5 @@
     }));
     return "\ufeff" + f.map(function (l) { return l.map(celda).join(";"); }).join("\r\n") + "\r\n";
   }
-  return { mm: mm, limpiar: limpiar, semana: semana, lluvias: lluvias, anual: anual, ultimo: ultimo, ordenar: ordenar, csv: csv, repartir: repartir, pendientes: pendientes, mes: mes, otroMes: otroMes, numero: numero, ics: ics, fechaOk: fechaOk };
+  return { mm: mm, limpiar: limpiar, semana: semana, lluvias: lluvias, anual: anual, deArboles: deArboles, ultimo: ultimo, ordenar: ordenar, csv: csv, repartir: repartir, pendientes: pendientes, mes: mes, otroMes: otroMes, numero: numero, ics: ics, fechaOk: fechaOk };
 });
