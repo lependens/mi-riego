@@ -176,6 +176,8 @@ section h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
 .op { min-height: 52px; padding: .3rem; border-radius: 10px; border: 2px solid var(--linea); background: #fff; font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
 .op:disabled { opacity: .45; }
+.zona-s { display: flex; flex-direction: column; gap: .6rem; }
+.zona-s p { margin: 0; }
 .guia { border: 1px solid var(--linea); border-radius: 10px; padding: 0 .8rem; }
 .guia ol { margin: 0; padding-left: 1.3rem; }
 .guia li + li { margin-top: .4rem; }

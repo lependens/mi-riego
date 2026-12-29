@@ -24,6 +24,14 @@ site/polygon-clipping.js: polygon-clipping 0.15.7, de Mike Fogel y otros, con
 licencia MIT (LICENCIAS/polygon-clipping-MIT.txt). Sin cambios, salvo la última
 línea, que apuntaba a un mapa de fuentes.
 
+site/suelos.js: resumen de la base CARBOSOL, de Mireia Llorente, Pere Rovira,
+Agustín Merino, Agustín Rubio, MaBelén Turrión, David Badía, Joan Romanya, Jordi
+Cortina y José Antonio González (2018), PANGAEA,
+https://doi.org/10.1594/PANGAEA.884517, con licencia CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/). Cambios: solo la textura de los
+primeros 30 cm, en dos grupos y por casillas de 0,01 grados, sin los perfiles mal
+situados ni los de Baleares.
+
 Tipografía Archivo (Omnibus-Type): SIL OFL 1.1 (site/fuentes/ARCHIVO-OFL.txt).
 
 Datos de tests/muestra/: SiAR (Ministerio de Agricultura, Pesca y Alimentación)

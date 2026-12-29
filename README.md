@@ -11,7 +11,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - El inicio dice de un vistazo qué zonas riegas hoy y cuántas horas; si hoy no toca, cuándo es el próximo riego.
 - Sitúas la parcela en el mapa o por SIGPAC, que da su contorno y superficie, eliges el cultivo y dices cómo riegas (goteo, aspersión o a manta).
 - Si hay varios cultivos, divides la parcela en zonas sobre la foto aérea: cortas con el dedo, marcas un recinto con puntos o partes de lo declarado en SIGPAC. Las zonas vecinas se pueden volver a unir. El dibujo dice con color y texto dónde toca regar hoy.
-- Si no sabes qué suelo tienes, una guía con dibujos te lo dice: mojas un puñado de tierra, haces un rollo y tocas hasta dónde has llegado.
+- Si no sabes qué suelo tienes, una guía con dibujos te lo dice: mojas un puñado de tierra, haces un rollo y tocas hasta dónde has llegado. Encima, la app dice qué suelos se han analizado cerca de tu parcela y, si casi todos coinciden, te propone ese. La ubicación no sale del móvil.
 - Si tienes frutales sueltos que riegas con manguera, los marcas en el mapa con su símbolo, mides el caudal de la manguera con un cubo (de litros conocidos o pesándolo) y te dice cuántos minutos necesita cada uno. Un cronómetro te lleva de árbol en árbol, sin alarmas, y lo apunta en el cuaderno.
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - En viña, almendro y olivo puedes activar el riego deficitario, con los recortes de ensayos publicados y un máximo que pones tú, o poner las fechas y los recortes que te diga tu técnico.
@@ -47,6 +47,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Higuera: valores leídos en un estudio que cita el original, no en el original.
 - Riego deficitario: recortes de ensayos de Extremadura, Andalucía y Cataluña, sin probar en Baleares. El envero se supone a principios de agosto.
 - Tipo de suelo: solo hay dos (franco arenoso y franco arcillo-limoso, de la FAO-56). La guía usa la [prueba del anillo de la FAO](https://www.fao.org/fileadmin/user_upload/GSP/GSDP/Field_exercises/New_Format_ES/P01a-Texture-Ring-ES.pdf); juntar en dos sus resultados es una decisión nuestra. En suelos muy arenosos o con muchas piedras, la app cuenta más agua guardada de la que hay.
+- Suelo habitual de cada sitio: sale de análisis publicados a menos de 10 km ([CARBOSOL](https://doi.org/10.1594/PANGAEA.884517), muchos de monte) y, en Baleares, de los pliegos oficiales de sus vinos y de unos pocos análisis. El suelo cambia mucho en poca distancia: es una pista, no un dato de tu parcela.
 - Marcos, goteros y caudales de partida: son ejemplos para rellenar el formulario.
 - Limitaciones conocidas del cálculo: [PENDIENTE.md](PENDIENTE.md).
 
