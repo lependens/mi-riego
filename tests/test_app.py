@@ -31,6 +31,26 @@ class Calculo(unittest.TestCase):
         self.assertEqual(o.returncode, 0, o.stderr)
         return json.loads(o.stdout)
 
+    def test_meses_de_siembra_y_cosecha(self):
+        def e(x):
+            return self.js(f"(E=>{x})(require('./epocas.js'))")
+        self.assertEqual(e("[E.provincia('7:1:0:0:1:2:3'),E.provincia(''),E.provincia('99:1'),E.provincia(null)]"), [7, 0, 0, 0])
+        # la alcachofa: en Espana de agosto a septiembre; en Baleares el dato no cuadra y se ensena el de Espana, diciendolo
+        esp = e("E.de('alcachofa','a',0)")
+        self.assertEqual(esp, {"m": 1 << 7 | 1 << 8, "de": "sin"})
+        self.assertEqual(e("E.de('alcachofa','a',7)"), {"m": esp["m"], "de": "dudoso"})
+        self.assertEqual(e("E.de('melon','a',7)"), {"m": 1 << 3 | 1 << 4, "de": "prov"})
+        self.assertEqual(e("E.de('aguacate','b',7).de"), "falta")
+        self.assertEqual(e("E.de('alcachofa','a',7,{a:4})"), {"m": 4, "de": "mio"})
+        self.assertEqual(e("[E.de('cesped','a',7),E.de('pistacho','b',7)]"), [None, None])
+        self.assertEqual(e("[E.tramos(1<<11|1|2),E.tramos(4095),E.tramos(8|32)]"), [[[11, 1]], [[0, 11]], [[3, 3], [5, 5]]])
+        # todos los cultivos de la lista son de la app, y solo faltan los que no estan en la fuente
+        self.assertEqual(sorted(e("Object.keys(S.PARTIDA).filter(c=>!E.de(c,'b',0))")), ["cesped", "pistacho"])
+        self.assertEqual(e("E.CULTIVOS.filter(c=>!S.PARTIDA[c])"), [])
+        g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{mes:%s})]}]})[0].sectores[0].mes||null"
+        self.assertEqual(self.js(g % "{a:4,b:9999}"), {"a": 4})
+        self.assertIsNone(self.js(g % "'x'"))
+
     def test_consulta_rapida(self):
         def co(hoy, regado="null", sector="s"):
             return self.js(f"(x=>[x.estado,x.n,x.falta,x.minutos||0,x.bruta])(S.consulta(d,R,p,{sector},{hoy},{regado}))")

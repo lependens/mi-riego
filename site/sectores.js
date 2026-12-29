@@ -617,6 +617,8 @@
           var kc = !propia(Cultivos.ANUALES, s.cultivo) && kcPropio(s.kc); if (kc) o.kc = kc;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
           if (propia(Cultivos.DEFICIT, s.cultivo) && propia(Cultivos.DEFICIT[s.cultivo], s.rdc)) { o.rdc = s.rdc; o.tope = Cultivos.TOPES.indexOf(+s.tope) >= 0 ? +s.tope : Cultivos.TOPE; var ep = Cultivos.epocas(s.epocas); if (ep.length) o.epocas = ep; if (s.cultivo === "vina" && Cultivos.enveroOk(s.envero)) o.envero = s.envero; }
+          // meses de siembra (a) y cosecha (b) que ha puesto el usuario, en bits: enero es el 0
+          ["a", "b"].forEach(function (k) { var v = s.mes && s.mes[k]; if (v > 0 && v < 4096 && v % 1 === 0) { o.mes = o.mes || {}; o.mes[k] = v; } });
           if (s.secano === true) o.secano = true;
           if (s.varios === true) o.varios = true;          // el cultivo y la instalacion se quedan guardados, por si vuelve
           var rev = Goteros.limpiar(s.goteros), medias = Goteros.medias(s.mide);
