@@ -31,9 +31,10 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Ancho de la copa en árboles y viña con goteo: con el marco da el suelo cubierto exacto (29-12).
 - [ ] Almendro y frutales con poca copa: el ajuste general de la FAO-56 puede pedir de más. Falta una fuente propia de cada cultivo.
 - [ ] Cítricos con menos del 20 % de copa: la FAO-56 no da valor y se usa el del 20 %.
-- [ ] Viña sin riego deficitario: sin decir la copa se usa el 0,70 de la FAO-56, y el manual del CICYTEX da de 0,85 a 0,95. Decidir cuál.
+- [x] Viña sin decir la copa: Kc de la FAO-56 de partida, y para elegir, el del CICYTEX o el de Cajamar, con su cita (29-12).
 - [ ] Valores por región: hoy el Kc es general para todas y el envero solo tiene fecha propia cerca de Badajoz y de Lleida. Afinar al encontrar datos.
-- [ ] La lluvia que sobra solo se guarda de una semana a la siguiente: la reserva del invierno no llega a la primavera.
+- [x] Reserva del invierno, si se activa: el usuario dice cómo está el suelo o se usa la lluvia pasada de Open-Meteo. De partida cuenta la mitad (29-12).
+- [ ] Reserva del invierno: contrastarla en campo y, cuando acabe el estudio 05.3, valorar que la lluvia acumulada la publique Capitulo-2.
 - [x] Riego deficitario en viña, almendro y olivo, con recorte máximo (29-12).
 - [x] Riego deficitario: cambiar fechas y recortes según el técnico de cada uno (29-12).
 - [x] Riego deficitario: Kc del mismo manual en viña, fecha de envero y olivo solo de almazara (29-12).

@@ -383,6 +383,7 @@ label.boton { cursor: pointer; }
 @media print { .papel { display: block; } .inf .datos li { break-inside: avoid; } .inf h2, .inf h3 { break-after: avoid; } .inf summary::after { content: none !important; } }
 
 /* Kc de cada mes */
+#copa_falta { display: grid; gap: .65rem; }
 .tabla-kc { width: 100%; border-collapse: collapse; }
 .tabla-kc th, .tabla-kc td { padding: .45rem .4rem; border-bottom: 1px solid var(--linea); text-align: right; font-variant-numeric: tabular-nums; }
 .tabla-kc th:first-child { text-align: left; font-weight: 500; }

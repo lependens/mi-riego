@@ -190,6 +190,16 @@
     var f = copa > 0 ? Math.min(1, interpola(VID, copa)[1] / 0.95) : 1;
     return Object.assign({}, cultivo, { Kc_ini: 0.25 * f, Kc_mid: 0.90 * f, Kc_end: 0.80 * f, mes: KC_VINA.map(function (k) { return k * f; }) });
   }
+  /* Vina sin decir la copa: de partida la FAO-56 (T12: 0,30-0,70-0,45), y otros valores publicados para elegir (s.fk). Decision de Josep, ingeniero agronomo, el 29-12-2026.
+   * cicytex: KC_VINA, espaldera adulta sin limitaciones, Extremadura.
+   * cajamar: Buesa et al. (2017), «Manejo del agua y la vegetacion en el vinedo mediterraneo», Cajamar, Documentos Tecnicos 10, tablas 3 y 6 (Requena, maximizar produccion;
+   *   la 9, de Ontur, igual). Ya llevan dentro el riego deficitario. https://core.ac.uk/download/480703149.pdf . Diciembre, 0; noviembre, 0,2 solo en la 3 y la 9.
+   * Para contrastar la FAO-56: lisimetro de Albacete, maximos de 0,75, 0,60 y 0,70 con el 45, 33 y 40 % de suelo cubierto (Lopez-Urrea et al., 2012, https://doi.org/10.1016/j.agwat.2012.05.009) */
+  var KC_VINAS = { cicytex: KC_VINA, cajamar: [0, 0, 0, 0.2, 0.3, 0.4, 0.6, 0.6, 0.4, 0.3, 0.2, 0] };
+  function vinaDe(cultivo, k) {
+    var m = Object.prototype.hasOwnProperty.call(KC_VINAS, k) && KC_VINAS[k];
+    return m ? Object.assign({}, cultivo, { Kc_ini: m[3], Kc_mid: (m[6] + m[7]) / 2, Kc_end: m[9], mes: m }) : cultivo;
+  }
   function kd(f, h) { return Math.min(1, 2 * f, Math.pow(f, 1 / (1 + h))); }
   function conCopa(clave, cultivo, copa) {
     var a = ARBOLES[clave];
@@ -256,5 +266,5 @@
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 326, 585], ["alfalfa", 60]
   ].forEach(function (x) { x.slice(1).forEach(function (k) { DECLARADO[k] = x[0]; }); });
-  return { de: de, FAO_MES: FAO_MES, recortes: recortes, joven: joven, envero: envero, enveroOk: enveroOk, ENVERO: ENVERO, cubierto: cubierto, vinaManual: vinaManual, DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
+  return { de: de, FAO_MES: FAO_MES, recortes: recortes, joven: joven, envero: envero, enveroOk: enveroOk, ENVERO: ENVERO, cubierto: cubierto, vinaManual: vinaManual, KC_VINAS: KC_VINAS, vinaDe: vinaDe, DECLARADO: DECLARADO, FUENTE: FUENTE, GRUPOS: GRUPOS, DEFICIT: DEFICIT, TOPES: TOPES, TOPE: TOPE, COPA_JOVEN: COPA_JOVEN, MAX_EPOCAS: MAX_EPOCAS, mmdd: mmdd, epocas: epocas, epocasDe: epocasDe, parte: parte, ESTUDIADOS: ESTUDIADOS, EXTRA: EXTRA, ANUALES: ANUALES, ARBOLES: ARBOLES, COPAS: COPAS, conCopa: conCopa, conEpoca: conEpoca, conPleno: conPleno, diaCiclo: diaCiclo, kcSerie: kcSerie, raices: raices };
 });

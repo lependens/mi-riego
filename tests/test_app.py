@@ -567,6 +567,61 @@ class Calculo(unittest.TestCase):
         # el suelto usa el doble del Kc del mes
         self.assertAlmostEqual(self.js("AR.coef(C.kcSerie(AR.cultivo('olivo'),['2027-07-15'])[0],'cosecha')"), 1.1)
 
+    def test_vina_sin_copa_y_otras_fuentes(self):
+        # julio: FAO-56, CICYTEX y Cajamar. La copa, el deficitario y el Kc del tecnico mandan sobre la fuente elegida
+        k = lambda x: self.js(f"S.kcMeses({{cultivo:'vina',sistema:'aspersion'{x}}},'2027')[6]")
+        for x, v in (("", .70), (",fk:'cicytex'", .85), (",fk:'cajamar'", .60), (",fk:'cajamar',copa:50", .875), (",fk:'cajamar',rdc:'producir'", .85), (",fk:'cicytex',kc:Array(12).fill(.33)", .33)):
+            self.assertAlmostEqual(k(x), v, 6, x)
+        l = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{cultivo:'%s',fk:'%s'})]}]})[0].sectores[0].fk||null"
+        self.assertEqual([self.js(l % x) for x in (("vina", "cajamar"), ("vina", "constructor"), ("olivo", "cajamar"))], ["cajamar", None, None])
+
+    def test_reserva_del_invierno(self):
+        V = "require('./reserva.js')"
+        f = lambda res, h="null": self.js(f"(x=>[x.neta,x.reserva||null,x.sobrante/x.raw,x.raw])(S.plan(d,R,p,Object.assign({{}},s,{{res:{res}}}),{h}))")
+        base = f("null")
+        raw = base[3]
+        self.assertAlmostEqual(base[0], 6 * .5 * 7 - 3)                       # 21 mm de gasto y 3 de lluvia
+        self.assertIsNone(base[1])
+        # dicha esta semana: se resta entera. Dicha para el lunes pasado: antes paga los 21 mm de esa semana
+        x = f("{m:'dicho',p:50,niv:50,l:'2027-06-14',x:.1}")
+        self.assertAlmostEqual(x[0], 18 - .1 * raw)
+        self.assertAlmostEqual(x[1]["mm"], .1 * raw)
+        self.assertAlmostEqual(f("{m:'dicho',p:50,niv:100,l:'2027-06-07',x:.4}")[0], max(0, 18 - (.4 * raw - 21)))
+        self.assertAlmostEqual(f("{m:'dicho',p:50,niv:100,l:'2027-05-31',x:.5,n:.4}")[2], (.4 * raw - 21) / raw)
+        # tres semanas sin abrir la app: no se cuenta y se avisa; si ya estaba a cero no hay nada que avisar
+        self.assertEqual([f("{m:'dicho',p:50,niv:100,l:'2027-05-24',x:.5,n:%s}" % n)[1] for n in (".2", "0")], [{"k": "caduca", "mm": 0}, {"k": "", "mm": 0}])
+        # paso de semana: la cuenta sigue desde lo guardado, sin pasar de la parte elegida, y repetirla no la mueve
+        z = self.js(f"(V=>{{const r={{m:'dicho',p:50,niv:100,l:'2027-06-07',x:.5}},a=V.avanza(r,'2027-06-14',.3),b=V.avanza(a,'2027-06-14',.3),c=V.avanza(a,'2027-06-21',.9),e=V.avanza(r,'2027-06-07',.3);return [a,a===b,c,e===r,V.conParte(a,25)]}})({V})")
+        self.assertEqual(z, [{"m": "dicho", "p": 50, "niv": 100, "l": "2027-06-07", "x": .5, "n": .3}, True, {"m": "dicho", "p": 50, "niv": 100, "l": "2027-06-14", "x": .3, "n": .5}, True,
+                             {"m": "dicho", "p": 25, "niv": 100, "l": "2027-06-07", "x": .25, "n": .15}])
+        # dicho un miercoles: desde el lunes han entrado 3 mm y se han gastado 6, asi que el lunes habia 3 mas
+        y = self.js("S.declara(S.plan(d,R,p,s),s,100,50,'2027-06-14',2)")
+        self.assertAlmostEqual(y["x"], .5 + 3 / raw, 3)
+        self.assertEqual(self.js("S.declara(null,s,50,50,'2027-06-14',2)"), {"m": "dicho", "p": 50, "niv": 50, "l": "2027-06-14", "x": .25})
+        # con la lluvia pasada: del 1 de octubre al 6 de junio son 249 dias; llueven 100 mm el ultimo. Tope, la mitad del RAW
+        h = "(l=>({hoy:-1,mm:r(0),lluvia:{},hist:{de:'2026-10-01',l:l,e:Array(249).fill(2)}}))(Array(249).fill(0).map((_,i)=>i===248?%s:0))"
+        self.assertAlmostEqual(f("{m:'lluvia',p:50}", h % 100)[2], max(0, min(.5 * raw, 99) - 21) / raw)
+        self.assertAlmostEqual(f("{m:'lluvia',p:50}", h % 30)[2], (29 - 21) / raw)
+        self.assertEqual(f("{m:'lluvia',p:50}")[:2], [base[0], {"k": "pidiendo", "mm": 0}])
+        self.assertEqual(f("{m:'lluvia',p:50}", "{hoy:-1,mm:r(0),lluvia:{},hist:{de:'2026-10-01',l:[9],e:[1]}}")[1]["k"], "pidiendo")      # se queda corta
+        # los anuales no la usan, y lo que no tiene forma se descarta
+        g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{cultivo:'%s',res:%s})]}]})[0].sectores[0].res||null"
+        self.assertEqual(self.js(g % ("olivo", "{m:'lluvia',p:50,z:1}")), {"m": "lluvia", "p": 50})
+        for c, res in (("melon", "{m:'lluvia',p:50}"), ("olivo", "{m:'lluvia',p:33}"), ("olivo", "{m:'dicho',p:50,niv:50,l:'x',x:1}"), ("olivo", "{m:'dicho',p:50,niv:50,l:'2027-06-14',x:7}"), ("olivo", "'x'")):
+            self.assertIsNone(self.js(g % (c, res)), res)
+
+    def test_lluvia_pasada_de_open_meteo(self):
+        v = lambda x: self.js(f"(V=>{x})(require('./reserva.js'))")
+        self.assertEqual(v("[V.tramo('2026-12-21'),V.tramo('2027-06-07').n,V.tramo('2026-10-01'),V.tramo('2026-09-28').de]"),
+                         [{"de": "2026-10-01", "hasta": "2026-12-20", "n": 81}, 249, None, "2025-10-01"])
+        u = v("V.url(M.clave({lat:39.61234,lon:2.98765}),V.tramo('2026-12-21'))")
+        self.assertIn("latitude=39.61&longitude=2.99&start_date=2026-10-01&end_date=2026-12-20", u)
+        lee = "V.leer({daily:{time:['2026-10-01','2026-10-02'],precipitation_sum:[%s],et0_fao_evapotranspiration:[2.123,2]}},{de:'2026-10-01',hasta:'2026-10-02',n:2})"
+        self.assertEqual(v(lee % "0,5.26"), {"de": "2026-10-01", "l": [0, 5.3], "e": [2.12, 2]})
+        for mal in ("0,null", "0", "0,-1", "0,'<b>'"):                          # un dia sin dato no es un dia sin lluvia
+            self.assertIsNone(v(lee % mal), mal)
+        self.assertEqual(v("Object.keys(V.guardadas({'39.61,2.99':{de:'2026-10-01',l:[1],e:[1]},'x':{de:'2026-10-01',l:[1],e:[1]},'1.00,1.00':5}))"), ["39.61,2.99"])
+
     def test_vina_por_copa_y_con_el_manual(self):
         mid = lambda x: self.js(f"C.conCopa('vina',C.de('vina'),{x}).Kc_mid")
         for a, b in ((0, .7), (5, .35), (25, .6), (42.5, .8), (50, .875), (57.5, .95), (90, 1.05)):
@@ -1098,7 +1153,7 @@ class Pagina(unittest.TestCase):
         txt = self.ui + self.idx + self.tx
         for x in ("document.cookie", "XMLHttpRequest", "sendBeacon", "googletagmanager", "fonts.googleapis", "<form", "POST"):
             self.assertNotIn(x, txt)
-        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["M.url(s),", "S.DATOS", "SIG", "SIG", "SIG"])
+        self.assertEqual(sorted(re.findall(r"fetch\((\S+)", self.ui)), ["M.url(s),", "RV.url(k,", "S.DATOS", "SIG", "SIG", "SIG"])
         self.assertIn("indice.atribucion", self.ui)
         # el tiempo solo se pide si el usuario lo ha activado
         self.assertLess(self.ui.index("if (!tiempo.si || pidiendo"), self.ui.index("fetch(M.url(s)"))
