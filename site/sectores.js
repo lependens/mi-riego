@@ -510,6 +510,19 @@
     };
   }
 
+  /* Las parcelas `ids` pasan a la finca `nombre`, y las que eran de la finca `antes` y no estan en la lista quedan sueltas.
+   * Si ya hay una finca que se llama igual salvo mayusculas, es esa. Devuelve copias: no cambia lo que recibe */
+  function enFinca(l, ids, nombre, antes) {
+    nombre = nombre.trim().slice(0, 40);
+    var ya = l.filter(function (p) { return p.finca && p.finca !== antes && p.finca.toLowerCase() === nombre.toLowerCase(); })[0];
+    return l.map(function (p) {
+      var q = Object.assign({}, p), esta = ids.indexOf(p.id) >= 0;
+      if (esta && nombre) q.finca = ya ? ya.finca : nombre;
+      else if (esta || (antes && p.finca === antes)) delete q.finca;
+      return q;
+    });
+  }
+
   /* Parcelas por finca: [{ nombre, parcelas }], en el orden en que se anadieron; las que no tienen finca, al final con nombre "" */
   function fincas(l) {
     var g = [], sin = { nombre: "", parcelas: [] };
@@ -587,6 +600,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
