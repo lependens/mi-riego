@@ -326,6 +326,43 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:-1,mm:[4,4,0,0,0,0,0]}).n"), 5)
         self.assertAlmostEqual(self.js("Q.mm(S.instalacion(s),150)"), 4)
 
+    def test_tandas(self):
+        def plan(mas="", hecho="null"):
+            r = self.js(f"S.plan(d,R,p,Object.assign({{}},s,{{{mas}}}),{hecho})")
+            return r["n"], r["minutos"], r["tanda"], r.get("masDias")
+        # 750 min a la semana en 5 riegos de 150. Con 1 h seguida como mucho: 3 tandas de 50, y el agua no cambia
+        self.assertEqual(plan(), (5, 150, {"n": 1, "min": 150}, None))
+        self.assertEqual(plan("max:1"), (5, 150, {"n": 3, "min": 50}, None))
+        self.assertEqual(plan("max:3")[2]["n"], 1)
+        self.assertEqual(self.js("S.plan(d,R,p,s).litros"), self.js("S.plan(d,R,p,Object.assign({},s,{max:1})).litros"))
+        self.assertEqual(self.js("[S.tandas(540,240),S.tandas(480,240),S.tandas(540,0)]"), [{"n": 3, "min": 180}, {"n": 2, "min": 240}, {"n": 1, "min": 540}])
+        # las tandas suman lo que se apunta, y al apuntarlas juntas no queda nada que regar hoy
+        for m in (1, 2, 5):
+            _, total, q, _ = plan(f"max:{m},q:1.3")
+            self.assertEqual(total, q["n"] * q["min"])
+            self.assertLessEqual(q["min"], m * 60)
+
+    def test_lo_que_cabe_en_las_raices(self):
+        # ejemplo del IFAPA (2021): 10 goteros de 4 L/h, bulbo de 1,14 m; con 13,5 mm, 13,8 L por gotero = 3 h 27
+        ag = "{cultivo:'aguacate',sistema:'goteo',a:7,b:4,g:10,q:4,suelo:'franco_arenoso'}"
+        self.assertEqual(self.js(f"S.topeSuelo({ag},45.5)"), 205)
+        # goteros juntos: el suelo mojado no pasa del marco. 0,15 m2 x 11,7 mm = 1,755 L a 2 L/h = 52 min
+        self.assertEqual(self.js("S.topeSuelo({cultivo:'lechuga',sistema:'goteo',a:.5,b:.3,g:1,q:2},11.7)"), 50)
+        self.assertEqual(self.js("[S.topeSuelo({cultivo:'cesped',sistema:'aspersion',a:5,b:5,g:1,q:300},30),S.topeSuelo({cultivo:'lechuga',sistema:'goteo',a:.5,b:.3,g:0,q:2},11.7)]"), [0, 0])
+        def plan(dias, mas=""):
+            r = self.js(f"S.plan(d,R,p,Object.assign({ag},{{dias:S.dias({dias}){mas}}}))")
+            return r["minutos"], r["cabe"], r.get("masDias"), r["tanda"]["n"]
+        m, cabe, mas, n = plan(3)                                                    # primero se proponen mas dias, sin partir
+        self.assertGreater(m, cabe)
+        self.assertEqual((mas, n), (7, 1))
+        self.assertEqual(plan(3, ",max:3")[3], -(-m // 180))                          # el maximo del usuario parte siempre
+        m, cabe, mas, n = plan(7, ",q:2,g:6")                                        # con los siete dias puestos, si no cabe, se parte
+        self.assertGreater(m, cabe)
+        self.assertEqual((mas, n), (None, -(-m // cabe)))
+
+    def test_maximo_de_horas_guardado(self):
+        self.assertEqual(self.js("[4,'4',7,-1,'x'].map(m=>S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{max:m})]}]})[0].sectores[0].max||0)"), [4, 4, 0, 0, 0])
+
     def test_cultivos_nuevos(self):
         self.assertEqual(self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:''})).estado"), "sin_fecha")
         r = self.js("S.plan(d,R,p,Object.assign(S.sectorNuevo('maiz'),{inicio:'2027-04-01'}))")   # dia 75: Kc medio 1,2
