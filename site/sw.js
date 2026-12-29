@@ -5,7 +5,7 @@
 // y solo se borran y se leen las propias.
 var PROPIAS = "mi-riego-";
 var CACHE = "mi-riego-v2";
-var BASE = ["./", "app.css?v=18", "balance.js?v=2", "cultivos.js?v=8", "goteros.js?v=2", "sectores.js?v=23", "polygon-clipping.js?v=1", "zonas.js?v=1", "cuaderno.js?v=6", "fotos.js?v=1", "tiempo.js?v=1", "textos.js?v=27", "app.js?v=29",
+var BASE = ["./", "app.css?v=19", "balance.js?v=2", "cultivos.js?v=8", "goteros.js?v=2", "sectores.js?v=23", "polygon-clipping.js?v=1", "zonas.js?v=1", "cuaderno.js?v=6", "fotos.js?v=1", "tiempo.js?v=1", "textos.js?v=28", "app.js?v=30",
   "fuentes/archivo.woff2", "app.webmanifest", "icono-192.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {
