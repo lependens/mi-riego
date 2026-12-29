@@ -215,7 +215,15 @@ var TEXTOS_PARCELAS = {
     lunas: ["Nueva", "Creciente", "Cuarto creciente", "Gibosa creciente", "Llena", "Gibosa menguante", "Cuarto menguante", "Menguante"],
     pie_web: "Cómo funciona y cuánto se equivoca", pie_boletin: "Recibir el riego por correo los lunes", pie_datos: "Página con el mapa y todos los datos", pie_acierto: "¿Cómo acertamos?", pie_priv: "Privacidad",
     pie_fuentes: "Parcelas: SIGPAC (FEGA). Cultivos: FAO-56 y las fuentes citadas en cada uno. Mapas: © OpenStreetMap contributors y PNOA (© Instituto Geográfico Nacional, CC BY 4.0).",
-    pie_priv_txt: "Sin cookies, anuncios ni analítica. El mapa se descarga de OpenStreetMap y del IGN. Si buscas en SIGPAC, el punto o el código de la parcela se envía al FEGA. Si activas el tiempo, un punto redondeado a 1 km se envía a Open-Meteo."
+    pie_priv_txt: "Sin cookies, anuncios ni analítica. El mapa se descarga de OpenStreetMap y del IGN. Si buscas en SIGPAC, el punto o el código de la parcela se envía al FEGA. Si activas el tiempo, un punto redondeado a 1 km se envía a Open-Meteo.",
+    // ---------------- informe de campania (informe.js)
+    inf_t: "Informe de campaña", inf_ay: "Lo apuntado en el periodo que elijas, por parcela y cultivo. Envíalo a tu técnico o guárdalo.", inf_desde: "Desde", inf_hasta: "Hasta", inf_de_a: "Del {a} al {b}",
+    inf_mal: "La primera fecha tiene que ir antes que la segunda.", inf_vacio: "No hay nada apuntado en ese periodo.", inf_antes: "ya no está", inf_general: "Toda la parcela", inf_total: "Toda la parcela",
+    inf_sueltos: "Árboles sueltos, con manguera", inf_acaba: "Cultivo acabado", inf_riegos: "Riegos apuntados", inf_ninguno: "Ninguno", inf_agua: "Agua regada", inf_cosecha: "Cosecha", inf_sin_kg: "Sin kilos apuntados",
+    inf_rec: "Recomendado (semanas: {n})", inf_reg: "Regado esas semanas", inf_sem: "Recomendado {r} · regado {g} m³/ha", inf_semanas: "Semana a semana",
+    inf_sin_rec: "Aún no hay semanas acabadas para comparar con lo recomendado. La app lo guarda desde ahora, cada semana que la abras.",
+    inf_abonos: "Abonados", inf_lluvia: "Lluvia medida por ti", inf_lluvia_n: "Total de los días apuntados ({n})", inf_tareas: "Tareas hechas", inf_notas: "Notas",
+    inf_notas_pie: ["El agua regada sale de los riegos que apuntaste, tu caudal y la superficie de ahora. No es la lectura de un contador.", "Un riego sin apuntar cuenta como no regado.", "Lo recomendado es lo último que calculó la app cada semana que la abriste, con la lluvia caída hasta entonces. Es una orientación, sin validar en campo.", "No sustituye al cuaderno oficial."]
   },
   ca: {
     i_zonas: "Avui regues {n} zones", i_una: "Avui regues 1\u00a0zona", i_horas: "Avui regues {h}", i_queda: "Et queda 1\u00a0zona per regar", i_quedan: "Et queden {n}\u00a0zones per regar", i_hecho: "Reg d'avui, fet", i_no: "Avui no toca regar", i_nada: "Aquesta setmana no cal regar",
@@ -432,7 +440,15 @@ var TEXTOS_PARCELAS = {
     lunas: ["Nova", "Creixent", "Quart creixent", "Gibosa creixent", "Plena", "Gibosa minvant", "Quart minvant", "Minvant"],
     pie_web: "Com funciona i quant s'equivoca", pie_boletin: "Rebre el reg per correu els dilluns (en castellà)", pie_datos: "Pàgina amb el mapa i totes les dades", pie_acierto: "Com encertam?", pie_priv: "Privadesa",
     pie_fuentes: "Parcel·les: SIGPAC (FEGA). Cultius: FAO-56 i les fonts citades a cada un. Mapes: © OpenStreetMap contributors i PNOA (© Instituto Geográfico Nacional, CC BY 4.0).",
-    pie_priv_txt: "Sense galetes, anuncis ni analítica. El mapa es descarrega d'OpenStreetMap i de l'IGN. Si cerques al SIGPAC, el punt o el codi de la parcel·la s'envia al FEGA. Si actives el temps, un punt arrodonit a 1 km s'envia a Open-Meteo."
+    pie_priv_txt: "Sense galetes, anuncis ni analítica. El mapa es descarrega d'OpenStreetMap i de l'IGN. Si cerques al SIGPAC, el punt o el codi de la parcel·la s'envia al FEGA. Si actives el temps, un punt arrodonit a 1 km s'envia a Open-Meteo.",
+    // ---------------- informe de campanya (informe.js)
+    inf_t: "Informe de campanya", inf_ay: "El que has apuntat en el període que triïs, per parcel·la i cultiu. Envia'l al teu tècnic o guarda'l.", inf_desde: "Des de", inf_hasta: "Fins a", inf_de_a: "Període: {a} – {b}",
+    inf_mal: "La primera data ha d'anar abans que la segona.", inf_vacio: "No hi ha res apuntat en aquest període.", inf_antes: "ja no hi és", inf_general: "Tota la parcel·la", inf_total: "Tota la parcel·la",
+    inf_sueltos: "Arbres solts, amb mànega", inf_acaba: "Cultiu acabat", inf_riegos: "Regs apuntats", inf_ninguno: "Cap", inf_agua: "Aigua regada", inf_cosecha: "Collita", inf_sin_kg: "Sense quilos apuntats",
+    inf_rec: "Recomanat (setmanes: {n})", inf_reg: "Regat aquestes setmanes", inf_sem: "Recomanat {r} · regat {g} m³/ha", inf_semanas: "Setmana a setmana",
+    inf_sin_rec: "Encara no hi ha setmanes acabades per comparar amb el que es recomana. L'app ho guarda des d'ara, cada setmana que l'obris.",
+    inf_abonos: "Adobats", inf_lluvia: "Pluja mesurada per tu", inf_lluvia_n: "Total dels dies apuntats ({n})", inf_tareas: "Tasques fetes", inf_notas: "Notes",
+    inf_notas_pie: ["L'aigua regada surt dels regs que vas apuntar, el teu cabal i la superfície d'ara. No és la lectura d'un comptador.", "Un reg sense apuntar compta com a no regat.", "El que es recomana és el darrer que va calcular l'app cada setmana que la vas obrir, amb la pluja caiguda fins aleshores. És una orientació, sense validar al camp.", "No substitueix el quadern oficial."]
   }
 };
 if (typeof module === "object" && module.exports) module.exports = TEXTOS_PARCELAS;

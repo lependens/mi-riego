@@ -371,6 +371,12 @@ label.boton { cursor: pointer; }
 .crono .otro { background: none; color: #fff; }
 .barra-ar { height: 10px; border-radius: 5px; background: #ffffff40; overflow: hidden; }
 .barra-ar i { display: block; height: 100%; background: #fff; }
+/* informe de campania */
+.fechas-i { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem; }
+.inf .datos li { overflow-wrap: anywhere; }
+.inf .datos strong { text-align: right; }
+.papel { display: none; }
+@media print { .papel { display: block; } .inf .datos li { break-inside: avoid; } .inf h2, .inf h3 { break-after: avoid; } .inf summary::after { content: none !important; } }
 
 /* Kc de cada mes */
 .tabla-kc { width: 100%; border-collapse: collapse; }

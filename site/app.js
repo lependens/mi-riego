@@ -4,8 +4,8 @@
  * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, T = window.TEXTOS_PARCELAS;
-  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", SIG = "https://sigpac-hubcloud.es/";
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, IN = window.Informe, T = window.TEXTOS_PARCELAS;
+  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", SIG = "https://sigpac-hubcloud.es/";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
   // Provincias de SIGPAC por codigo (1 a 50). Estan todas: donde hay datos lo dice el indice, no esta lista
@@ -13,7 +13,7 @@
     "Huelva,Huesca,Jaén,León,Lleida,La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,Santa Cruz de Tenerife,Cantabria,Segovia,Sevilla,Soria," +
     "Tarragona,Teruel,Toledo,Valencia,Valladolid,Bizkaia,Zamora,Zaragoza").split(",").map(function (n, i) { return { codigo: i + 1, nombre: n }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
   var app = document.getElementById("app"), pie = document.getElementById("pie"), barra = document.getElementById("barra");
-  var indice = null, datos = {}, parcelas = [], apuntes = [], sueltos = {}, filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, dia = "", rutaAnt = null,
+  var indice = null, datos = {}, parcelas = [], apuntes = [], sueltos = {}, semanas = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, dia = "", rutaAnt = null,
     diaCua = "", mesCua = "", recientes = {}, cerrada = "", fotoF = null;      // cuaderno: dia elegido ("" = hoy), mes a la vista, tareas recien marcadas, la ultima y la foto del formulario
 
   function t(k, v) {
@@ -32,6 +32,7 @@
   function guardar() {
     var ok = escribir(CLAVE, JSON.stringify({ v: 1, parcelas: parcelas }));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    anotarSemanas();
     return ok;
   }
   // Tareas y cosechas van en su propia clave (ver cuaderno.js); en memoria y en la copia, todo junto
@@ -40,7 +41,22 @@
   }
   function guardarApuntes() {
     var x = Q.repartir(apuntes), a = escribir(CLAVE_CUADERNO, JSON.stringify({ v: 1, apuntes: x[0] })), b = escribir(CLAVE_TAREAS, JSON.stringify({ v: 1, apuntes: x[1] }));
+    anotarSemanas();
     return a && b;
+  }
+  // Lo recomendado cada semana, para el informe: los datos de semanas anteriores no se pueden volver a pedir. Si falla, la app sigue igual
+  function cargarSemanas() { try { semanas = IN.limpiar(JSON.parse(leer(CLAVE_SEMANAS) || "null")); } catch (e) { semanas = []; } }
+  function guardarSemanas(l) { if (l !== semanas) { semanas = l; escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas })); } }
+  function anotarSemanas() {
+    var l = [];
+    parcelas.forEach(function (p) {
+      if (sinDatos(p)) return;
+      p.sectores.forEach(function (s) {
+        var r = s.id && !s.varios && planDe(p, s);
+        if (r && typeof r.bruta === "number" && isFinite(r.bruta)) l.push({ p: p.id, s: s.id, l: datos[regionDe(p).id].dias_semana[0], c: s.cultivo, mm: Math.round(r.bruta * 10) / 10 });
+      });
+    });
+    guardarSemanas(IN.anotar(semanas, l));
   }
   // Arboles sueltos: en su propia clave, para que una version antigua de la app no los borre al guardar la parcela
   function cargarArboles() { try { sueltos = AR.limpiar(JSON.parse(leer(CLAVE_ARBOLES) || "null")); } catch (e) { sueltos = {}; } }
@@ -133,7 +149,7 @@
   // ------------------------------------------------------------ rutas
   function ruta() {
     var m = location.hash.replace(/^#\/?/, "").split("/");
-    if (m[0] === "cuaderno") return m[1] === "nuevo" ? { v: "formApunte", tipo: ["abono", "nota", "tarea", "cosecha"].indexOf(m[2]) >= 0 ? m[2] : "riego" } : m[1] === "apuntar" ? { v: "elegirApunte" } : m[1] === "siembra" ? { v: "siembras" } : m[1] === "tarea" ? { v: "tarea", id: m[2] || "" } : { v: "cuaderno", lista: m[1] === "lista" };
+    if (m[0] === "cuaderno") return m[1] === "nuevo" ? { v: "formApunte", tipo: ["abono", "nota", "tarea", "cosecha"].indexOf(m[2]) >= 0 ? m[2] : "riego" } : m[1] === "apuntar" ? { v: "elegirApunte" } : m[1] === "siembra" ? { v: "siembras" } : m[1] === "informe" ? { v: "informe" } : m[1] === "tarea" ? { v: "tarea", id: m[2] || "" } : { v: "cuaderno", lista: m[1] === "lista" };
     if (m[0] === "mas") return { v: "mas" };
     if (m[0] === "hoja" && parcelas.length) { var fi = ""; try { fi = decodeURIComponent(m[1] || ""); } catch (e) { /* direccion rota: todas */ } return { v: "hoja", finca: parcelas.some(function (x) { return x.finca === fi; }) ? fi : "" }; }
     if (m[0] === "finca" && parcelas.length > 1) { var fn = ""; try { fn = decodeURIComponent(m[1] || ""); } catch (e) { /* direccion rota: una nueva */ } return { v: "finca", finca: parcelas.some(function (x) { return x.finca === fn; }) ? fn : "" }; }
@@ -170,7 +186,7 @@
     if (cambia) { aviso = ""; recientes = {}; cerrada = ""; }
     app.className = r.v === "casa" ? "casa" : "";
     app.tabIndex = -1;
-    ({ casa: casa, ver: ver, parcela: formParcela, finca: formFinca, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, arboles: verArboles, arbol: verArbol, arManguera: verManguera, arRuta: verRutaArboles, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, elegirApunte: elegirApunte, siembras: siembras, tarea: verTarea, mas: mas })[r.v](r);
+    ({ casa: casa, ver: ver, parcela: formParcela, finca: formFinca, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, arboles: verArboles, arbol: verArbol, arManguera: verManguera, arRuta: verRutaArboles, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, elegirApunte: elegirApunte, siembras: siembras, informe: informe, tarea: verTarea, mas: mas })[r.v](r);
     if (location.hash !== clave) return;                       // la vista ha llevado a otra: ya esta pintada
     pintarPie(r); pintarBarra(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
@@ -185,7 +201,7 @@
     pie.innerHTML = r.v === "casa" ? "<p>" + t(guarda ? "guardado" : "no_guarda") + "</p>" : r.v === "ver" || r.v === "resumen" || r.v === "arboles" ? fuentes() : r.v === "parcela" ? "<p>" + t("pie_priv_txt") + "</p>" : "";
   }
   function pintarBarra(r) {
-    var act = r.v === "cuaderno" || r.v === "elegirApunte" || r.v === "siembras" || r.v === "tarea" || (r.v === "formApunte" && !r.p) ? "cuaderno" : r.v === "mas" ? "mas" : "riego";
+    var act = r.v === "cuaderno" || r.v === "elegirApunte" || r.v === "siembras" || r.v === "informe" || r.v === "tarea" || (r.v === "formApunte" && !r.p) ? "cuaderno" : r.v === "mas" ? "mas" : "riego";
     var hoy = hoyMadrid(), n = Q.pendientes(apuntes).filter(function (a) { return a.fecha <= hoy; }).length;      // tareas de hoy o atrasadas
     barra.setAttribute("aria-label", t("menu"));
     barra.innerHTML = [["riego", "#/", "M12 3c4 5.200 7 8.600 7 12a7 7 0 0 1-14 0c0-3.400 3-6.800 7-12z"], ["cuaderno", "#/cuaderno", "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"], ["mas", "#/mas", "M4 7h16M4 12h16M4 17h16"]].map(function (x) {
@@ -1529,6 +1545,7 @@
       h.push('<nav class="vistas no-papel" aria-label="' + t("b_cuaderno") + '">' + [["c_mes", "#/cuaderno", !r.lista], ["c_lista", "#/cuaderno/lista", r.lista]].map(function (x) { return '<a class="op" href="' + x[1] + '"' + (x[2] ? ' aria-current="page"' : "") + ">" + t(x[0]) + "</a>"; }).join("") + "</nav>");
       if (nombres.length > 1) h.push('<label class="filtro no-papel" for="filtro">' + t("parcela") + '<select id="filtro" data-k="filtro"><option value="">' + t("todas") + "</option>" + nombres.map(function (n) { return '<option' + (n === filtro ? " selected" : "") + ' value="' + esc(n) + '">' + esc(n) + "</option>"; }).join("") + "</select></label>");
       h.push((r.lista ? listaCuaderno : mesCuaderno)(delFiltro(todo)));
+      h.push('<a class="boton no-papel" href="#/cuaderno/informe">' + t("inf_t") + "</a>");
     }
     h.push('<p class="aviso peq">' + t("cua_aviso") + "</p>");
     app.innerHTML = h.join("");
@@ -1653,6 +1670,75 @@
     app.innerHTML = h.join("");
   }
 
+  // ------------------------------------------------------------ informe de campania (informe.js)
+  var inf = { de: "", a: "", p: "" };          // periodo y parcela elegidos; vacio: del 1 de enero a hoy y todas
+  function informePeriodo() { var hoy = hoyMadrid(); return { de: inf.de || hoy.slice(0, 4) + "-01-01", a: inf.a || hoy }; }
+  function m3ha(mm) { return fmt(mm * 10, 0) + "\u00a0m³/ha"; }
+  function fechaLarga(f) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(f + "T12:00:00Z")); }
+  function informeDatos() {
+    var x = informePeriodo(), hoy = hoyMadrid(), lunes = new Date(Date.parse(hoy) - (new Date(hoy + "T12:00:00Z").getUTCDay() + 6) % 7 * 864e5).toISOString().slice(0, 10);
+    return IN.calcular({ apuntes: apuntes, semanas: semanas, hitos: hitosTodos().filter(function (h) { return h.fecha <= hoy; }), de: x.de, a: x.a, lunes: lunes,
+      m2: function (id, s) { var p = parcelas.filter(function (q) { return q.id === id; })[0]; return p ? m2Regados(p, s) : 0; } });
+  }
+  /* Las mismas lineas para la pantalla, el papel y el mensaje: [{ t, sub, l: [{ t, filas: [[dato, valor]], sem: [[semana, valor]], peq }] }]. Sin escapar */
+  function informeBloques() {
+    return informeDatos().map(function (x) {
+      var p = parcelas.filter(function (q) { return q.id === x.p; })[0], l = [], con = x.cultivos.filter(function (y) { return y.n; });
+      if (!x.p) return { p: "", t: todaFinca(), sub: "", l: [], x: x };
+      x.cultivos.forEach(function (y) {
+        var i = p ? indiceDe(p, y.s) : -1, nom = T[lang].cultivos[y.cultivo] || t("inf_general"), f = [], b;
+        if (i >= 0 && p.sectores[i].cultivo === y.cultivo) nom = desescapa(nombreSector(p, i));
+        else if (y.cultivo && p) nom += " (" + t("inf_antes") + ")";
+        if (y.siembra) f.push([t("li_inicio"), fechaLarga(y.siembra)]);
+        if (y.acaba) f.push([t("inf_acaba"), fechaLarga(y.acaba)]);
+        if (y.n) f.push([t("inf_riegos"), fmt(y.n, 0) + " · " + horas(Math.round(y.min))], [t("inf_agua"), (y.m3 === null ? "" : m3(y.m3) + " · ") + m3ha(y.mm)]);
+        else if (y.semanas.length) f.push([t("inf_riegos"), t("inf_ninguno")]);
+        if (y.cosechas) f.push([t("inf_cosecha"), y.kg ? fmt(y.kg, y.kg % 1 ? 1 : 0) + "\u00a0kg" : t("inf_sin_kg")]);
+        b = { t: nom, filas: f, sem: y.semanas.map(function (w) { return [t("semana", { a: fecha(w.l, true), b: fecha(domingo(w.l), true) }), t("inf_sem", { r: fmt(w.rec * 10, 0), g: fmt(w.reg * 10, 0) })]; }) };
+        if (y.semanas.length) f.push([t("inf_rec", { n: y.semanas.length }), m3ha(y.rec)], [t("inf_reg"), m3ha(y.reg)]);
+        else if (y.n) b.peq = t("inf_sin_rec");
+        l.push(b);
+      });
+      if (x.manguera) l.push({ t: t("inf_sueltos"), filas: [[t("inf_agua"), m3(x.manguera / 1000)]], sem: [] });
+      if (con.length + (x.manguera ? 1 : 0) > 1 && con.every(function (y) { return y.m3 !== null; })) l.push({ t: t("inf_total"), filas: [[t("inf_agua"), m3(con.reduce(function (n, y) { return n + y.m3; }, x.manguera / 1000))]], sem: [] });
+      return { p: x.p, t: p ? p.nombre : x.parcela, sub: x.sigpac ? "SIGPAC " + x.sigpac : "", l: l, x: x };
+    }).map(function (b) {
+      function lista(k, et, v) { if (b.x[k].length) b.l.push({ t: t(et), filas: b.x[k].map(function (a) { return [fecha(a.fecha, true), v(a)]; }), sem: [] }); }
+      lista("abonos", "inf_abonos", function (a) { return [queDe(a), T[lang].cultivos[a.cultivo], a.texto].filter(Boolean).join(" · "); });
+      if (b.x.lluvia.n) b.l.push({ t: t("inf_lluvia"), filas: [[t("inf_lluvia_n", { n: b.x.lluvia.n }), fmt(b.x.lluvia.mm, 1) + "\u00a0mm"]], sem: [] });
+      lista("tareas", "inf_tareas", function (a) { return [a.texto, a.nota, a.cierre].filter(Boolean).join(" · "); });
+      lista("notas", "inf_notas", function (a) { return a.texto; });
+      delete b.x; return b;
+    });
+  }
+  function domingo(l) { return new Date(Date.parse(l) + 6 * 864e5).toISOString().slice(0, 10); }
+  function desescapa(h) { var e = document.createElement("textarea"); e.innerHTML = h; return e.value; }
+  function informeTexto(l) {
+    var x = informePeriodo();
+    return [t("inf_t") + "\n" + t("inf_de_a", { a: fechaLarga(x.de), b: fechaLarga(x.a) })].concat(l.map(function (b) {
+      return b.t.toUpperCase() + (b.sub ? "\n" + b.sub : "") + b.l.map(function (y) { return "\n\n" + y.t + y.filas.map(function (f) { return "\n- " + f[0] + ": " + f[1]; }).join("") + (y.peq ? "\n" + y.peq : ""); }).join("");
+    }), [T[lang].inf_notas_pie.join("\n")]).join("\n\n");
+  }
+  function informe() {
+    var x = informePeriodo(), mal = x.de > x.a, l = mal ? [] : informeBloques(), hay = l.filter(function (b) { return b.p; });
+    if (inf.p && !hay.some(function (b) { return b.p === inf.p; })) inf.p = "";
+    if (inf.p) l = l.filter(function (b) { return b.p === inf.p; });
+    app.innerHTML = volver("#/cuaderno", t("b_cuaderno")) + "<h1>" + t("inf_t") + '</h1><p class="suave no-papel">' + t("inf_ay") + "</p>" +
+      '<div class="fechas-i no-papel"><label class="campo" for="inf_de">' + t("inf_desde") + '<input type="date" id="inf_de" data-k="inf_de" value="' + x.de + '"></label><label class="campo" for="inf_a">' + t("inf_hasta") + '<input type="date" id="inf_a" data-k="inf_a" value="' + x.a + '"></label></div>' +
+      (hay.length > 1 ? '<label class="filtro no-papel" for="inf_p">' + t("parcela") + '<select id="inf_p" data-k="inf_p"><option value="">' + t("todas") + "</option>" + hay.map(function (b) { return '<option value="' + esc(b.p) + '"' + (b.p === inf.p ? " selected" : "") + ">" + esc(b.t) + "</option>"; }).join("") + "</select></label>" : "") +
+      (mal ? '<p class="ojo-t" role="alert">' + t("inf_mal") + "</p>" : !l.length ? '<p role="status">' + t("inf_vacio") + "</p>" : '<p class="papel">' + t("inf_de_a", { a: fechaLarga(x.de), b: fechaLarga(x.a) }) + "</p>" +
+        l.map(function (b) {
+          return '<section class="inf"><h2>' + esc(b.t) + "</h2>" + (b.sub ? '<p class="suave peq">' + esc(b.sub) + "</p>" : "") + b.l.map(function (y) {
+            return "<h3>" + esc(y.t) + '</h3><ul class="datos">' + y.filas.map(filaInforme).join("") + "</ul>" + (y.peq ? '<p class="suave peq">' + y.peq + "</p>" : "") +
+              (y.sem.length ? "<details><summary>" + t("inf_semanas") + '</summary><div><ul class="datos">' + y.sem.map(filaInforme).join("") + "</ul></div></details>" : "");
+          }).join("") + "</section>";
+        }).join("") + '<div class="aviso peq">' + t("inf_notas_pie").map(function (q) { return "<p>" + q + "</p>"; }).join("") + "</div>" +
+        '<p id="falta" class="sello no-papel" role="status" hidden></p><button type="button" class="boton lleno no-papel" data-a="inf_enviar">' + t(navigator.share ? "hoja_enviar" : "hoja_copiar") + '</button><button type="button" class="boton no-papel" data-a="imprimir">' + t("imprimir") + "</button>");
+  }
+  function filaInforme(f) { return "<li><span>" + esc(f[0]) + "</span><strong>" + esc(f[1]) + "</strong></li>"; }
+  // En papel, las semanas tambien se ven
+  window.addEventListener("beforeprint", function () { if (ruta().v === "informe") app.querySelectorAll("details").forEach(function (d) { d.open = true; }); });
+
   // ------------------------------------------------------------ mas
   function mas() {
     var q = "?lang=" + lang, ios = /iPhone|iPad|iPod/.test(navigator.userAgent), puesta = window.matchMedia("(display-mode: standalone)").matches;
@@ -1680,6 +1766,7 @@
       var j = JSON.parse(x), p = S.limpiar(j), q = Q.limpiar(j);
       if (!p.length && !q.length) throw new Error("vacia");
       parcelas = unir(parcelas, p); apuntes = unir(apuntes, q);
+      semanas = IN.anotar(semanas, IN.limpiar(j)); escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas }));
       var ar = AR.limpiar(j); parcelas.forEach(function (x) { if (ar[x.id]) sueltos[x.id] = ar[x.id]; });
       aviso = guardar() && guardarApuntes() && guardarArboles() ? t("copia_ok", { p: p.length, a: q.length }) : t("no_guarda");
       var o = F.limpiar(j.fotos), n = Object.keys(o).length;
@@ -1728,6 +1815,12 @@
   function sectorDe(e) {
     var p = parcelas.filter(function (x) { return x.id === e.getAttribute("data-p"); })[0], s = p && p.sectores[+e.getAttribute("data-i")];
     return s ? { p: p, s: s } : null;
+  }
+
+  function compartirTexto(x) {
+    function dice(k) { var e = $("falta"); if (e) { e.hidden = false; e.textContent = t(k); } }
+    function copiar() { return navigator.clipboard.writeText(x).then(function () { dice("hoja_copiada"); }); }
+    Promise.resolve().then(function () { return navigator.share ? navigator.share({ text: x }) : copiar(); }).catch(function (e) { if (!e || e.name !== "AbortError") return Promise.resolve().then(copiar).catch(function () { dice("hoja_mal"); }); });
   }
 
   // ------------------------------------------------------------ acciones
@@ -1918,7 +2011,7 @@
       var k = e.getAttribute("data-k"), p = ruta().p, a = p.sectores[+e.getAttribute("data-i")], b = p.sectores[+e.getAttribute("data-j")];
       if (armado !== k) { armado = k; pintar(); return; }
       var x = S.unirSectores(p, a, b, apuntes); armado = null;
-      p.sectores = x.sectores; apuntes = x.apuntes;
+      p.sectores = x.sectores; apuntes = x.apuntes; guardarSemanas(IN.unir(semanas, p.id, a.id, b.id));
       var ok = guardar() && guardarApuntes();
       ir("#/p/" + p.id + "/" + indiceDe(p, b.id), true);
       aviso = t(ok ? "unido" : "no_guarda"); pintar();
@@ -2130,16 +2223,15 @@
     },
     // El texto sale solo por la aplicacion que elija el usuario, o al portapapeles
     compartir: function () {
-      var f = ruta().finca, x = [t("hoja_t") + (f ? " · " + f : "")].concat(lineasHoja(f).map(function (b) { return b[0] + "\n" + b[1].map(function (y) { return "- " + y; }).join("\n"); }), [t("hoja_nota", { f: fecha(hoyMadrid(), true) })]).join("\n\n");
-      function dice(k) { var e = $("falta"); if (e) { e.hidden = false; e.textContent = t(k); } }
-      function copiar() { return navigator.clipboard.writeText(x).then(function () { dice("hoja_copiada"); }); }
-      Promise.resolve().then(function () { return navigator.share ? navigator.share({ text: x }) : copiar(); }).catch(function (e) { if (!e || e.name !== "AbortError") return Promise.resolve().then(copiar).catch(function () { dice("hoja_mal"); }); });
+      var f = ruta().finca;
+      compartirTexto([t("hoja_t") + (f ? " · " + f : "")].concat(lineasHoja(f).map(function (b) { return b[0] + "\n" + b[1].map(function (y) { return "- " + y; }).join("\n"); }), [t("hoja_nota", { f: fecha(hoyMadrid(), true) })]).join("\n\n"));
     },
+    inf_enviar: function () { compartirTexto(informeTexto(informeBloques().filter(function (b) { return !inf.p || b.p === inf.p; }))); },
     imprimir: function () { window.print(); },
     // Las fotos van dentro. Si no se pueden leer, la copia sale igual y se dice
     copia: function () {
       var ids = F.de(apuntes);
-      function baja(o) { bajar("mis-parcelas-" + hoyMadrid() + ".json", JSON.stringify(Object.assign({ v: 1, parcelas: parcelas, apuntes: apuntes, sueltos: sueltos }, ids.length ? { fotos: o } : {})), "application/json"); }
+      function baja(o) { bajar("mis-parcelas-" + hoyMadrid() + ".json", JSON.stringify(Object.assign({ v: 1, parcelas: parcelas, apuntes: apuntes, sueltos: sueltos, semanas: semanas }, ids.length ? { fotos: o } : {})), "application/json"); }
       if (!ids.length) return baja({});
       F.leer(ids).then(baja, function () { baja({}); aviso = t("fo_copia_no"); if (ruta().v === "mas") pintar(); });
     },
@@ -2163,6 +2255,8 @@
       $("fi_caja").innerHTML = fincaHTML(bp); $("fi_que").focus();
     }
     else if (e.id === "s_prov") municipios(e.value);
+    else if (e.id === "inf_de" || e.id === "inf_a") { inf[e.id.slice(4)] = IN.fechaOk(e.value) ? e.value : ""; pintar(); }
+    else if (e.id === "inf_p") { inf.p = e.value; pintar(); }
     else if (e.id === "filtro") { filtro = e.value; pintar(); }
     else if (e.id === "tope") { var rt = ruta(), sx = rt.p.sectores[rt.i]; if (+e.value) sx.max = +e.value; else delete sx.max; aviso = guardar() ? "" : t("no_guarda"); pintar(); $("tope").focus({ preventScroll: true }); }
     else if (e.id === "a_foto") leerFoto(e);
@@ -2177,7 +2271,7 @@
     function pedir(f) {
       return fetch(S.DATOS + f, { credentials: "omit", cache: "no-cache" }).then(function (x) { if (!x.ok) throw new Error(x.status); return x.json(); });
     }
-    function listo() { regionesDe = {}; var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || v === "resumen" || v === "mapa" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector") previo(); else if (v === "arboles") listaArboles(ruta().p); else if (v === "arbol") resultadoArbol(ruta()); else if (v === "arRuta" && !arbolesDe(ruta().p).r) pintar(); }
+    function listo() { regionesDe = {}; anotarSemanas(); var v = ruta().v; if (v === "casa" || v === "ver" || v === "mas" || v === "hoja" || v === "resumen" || v === "mapa" || (v === "lluvia" && !app.querySelector("[data-ll]"))) pintar(); else if (v === "sector") previo(); else if (v === "arboles") listaArboles(ruta().p); else if (v === "arbol") resultadoArbol(ruta()); else if (v === "arRuta" && !arbolesDe(ruta().p).r) pintar(); }
     pedir("indice.json").then(function (x) { indice = S.indice(x) || "error"; }, function () { indice = indice || "error"; }).then(function () {
       listo();
       (regiones() || []).forEach(function (r) {
@@ -2189,7 +2283,7 @@
   }
 
   lang = /[?&]lang=ca(&|$)/.test(location.search) ? "ca" : /[?&]lang=es(&|$)/.test(location.search) ? "es" : leer(CLAVE_IDIOMA) === "ca" ? "ca" : "es";
-  cargarParcelas(); cargarApuntes(); cargarArboles(); cargarTiempo();
+  cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); cargarTiempo();
   if ("serviceWorker" in navigator) {
     // La primera vez, los datos se piden antes de que sw.js este en marcha y no quedan guardados: al arrancar, se piden otra vez
     navigator.serviceWorker.addEventListener("controllerchange", cargarDatos);
@@ -2198,7 +2292,7 @@
   window.addEventListener("hashchange", pintar);
   // La app instalada puede quedar abierta dias: al volver a ella, el dia de hoy, los datos y la prevision se ponen al dia
   document.addEventListener("visibilitychange", function () { var v = ruta().v; if (document.hidden) return; if (dia !== hoyMadrid()) { dia = hoyMadrid(); diaCua = mesCua = ""; cargarDatos(); } if (v === "casa" || v === "cuaderno" || (tiempo.si && v === "resumen")) pintar(); });
-  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO || e.key === CLAVE_TAREAS || e.key === CLAVE_ARBOLES) && !borrador && ruta().v !== "formApunte" && ruta().v !== "tarea" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); cargarArboles(); pintar(); } });
+  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO || e.key === CLAVE_TAREAS || e.key === CLAVE_ARBOLES || e.key === CLAVE_SEMANAS) && !borrador && ruta().v !== "formApunte" && ruta().v !== "tarea" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); pintar(); } });
   dia = hoyMadrid();
   pintar();
   cargarDatos();

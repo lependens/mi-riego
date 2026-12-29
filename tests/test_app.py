@@ -12,7 +12,7 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), AR=require('./arboles.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), SU=require('./suelos.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), AR=require('./arboles.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), SU=require('./suelos.js'), IN=require('./informe.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
@@ -954,6 +954,47 @@ class Calculo(unittest.TestCase):
         self.assertEqual(h("{cultivo:'olivo',antes:[]}"), [])
 
 
+    # ---------------------------------------------------- informe de campania
+    INF = ("const ap=(o)=>({p:'a',s:'x',parcela:'Pla',sigpac:'7:1',cultivo:'olivo',min:60,mm:5,texto:'',...o}), w=(l,mm,o)=>({p:'a',s:'x',l,c:'olivo',mm,...o});"
+           "const f=(apuntes,semanas,o)=>IN.calcular({apuntes,semanas,hitos:[],de:'2026-01-01',a:'2026-12-31',lunes:'2026-06-15',m2:()=>2000,...o});")
+
+    def inf(self, expr):
+        return self.js("(()=>{" + self.INF + "return " + expr + "})()")
+
+    def test_informe_compara_semanas_acabadas(self):
+        # riegos del 1 al 7 y del 8 al 14 de junio; el del 15 es de esta semana: suma en el agua, no en la comparacion
+        r = self.inf("f([ap({tipo:'riego',fecha:'2026-06-01'}),ap({tipo:'riego',fecha:'2026-06-07'}),ap({tipo:'riego',fecha:'2026-06-08'}),ap({tipo:'riego',fecha:'2026-06-15'})],"
+                     "[w('2026-06-01',12),w('2026-06-08',8),w('2026-06-15',9)])")
+        c = r[0]["cultivos"][0]
+        self.assertEqual((c["n"], c["min"], c["mm"], c["m3"]), (4, 240, 20, 40))
+        self.assertEqual([(x["l"], x["rec"], x["reg"]) for x in c["semanas"]], [("2026-06-01", 12, 10), ("2026-06-08", 8, 5)])
+        self.assertEqual((c["rec"], c["reg"]), (20, 15))
+
+    def test_informe_periodo_y_otro_cultivo(self):
+        # una semana a medias en el periodo no se compara; el cultivo anterior de la misma zona va aparte
+        r = self.inf("f([ap({tipo:'riego',fecha:'2026-06-03'}),ap({tipo:'riego',fecha:'2026-05-01',cultivo:'patata'}),ap({tipo:'riego',fecha:'2025-12-31'})],"
+                     "[w('2026-06-01',12),w('2026-05-25',7)],{de:'2026-04-01',a:'2026-06-05',m2:()=>0})")
+        self.assertEqual([(c["cultivo"], c["n"], c["m3"], len(c["semanas"])) for c in r[0]["cultivos"]], [("patata", 1, None, 0), ("olivo", 1, None, 1)])
+
+    def test_informe_lo_demas(self):
+        r = self.inf("f([ap({tipo:'cosecha',fecha:'2026-02-01',kg:800}),ap({tipo:'cosecha',fecha:'2026-02-09',kg:200}),ap({tipo:'lluvia',fecha:'2026-02-02',mm:4,s:''}),ap({tipo:'abono',fecha:'2026-02-03'}),"
+                     "ap({tipo:'tarea',fecha:'2026-02-03',hecha:true}),ap({tipo:'tarea',fecha:'2026-02-04',hecha:false}),ap({tipo:'nota',fecha:'2026-02-05',litros:500})],[],{hitos:[ap({tipo:'siembra',fecha:'2026-01-10'})]})")[0]
+        self.assertEqual((r["cultivos"][0]["kg"], r["cultivos"][0]["cosechas"], r["cultivos"][0]["siembra"]), (1000, 2, "2026-01-10"))
+        self.assertEqual((r["lluvia"], len(r["abonos"]), len(r["tareas"]), len(r["notas"])), ({"mm": 4, "n": 1}, 1, 1, 1))
+        self.assertEqual(r["manguera"], 500)
+        self.assertEqual(self.inf("f([],[])"), [])
+
+    def test_recomendacion_guardada(self):
+        r = self.inf("(()=>{const a=IN.anotar([],[w('2026-06-08',8)]),b=IN.anotar(a,[w('2026-06-08',8)]),c=IN.anotar(a,[w('2026-06-08',6),w('2026-06-01',3)]);return [a===b,c]})()")
+        self.assertTrue(r[0])                                             # si no cambia, no se vuelve a escribir
+        self.assertEqual([(x["l"], x["mm"]) for x in r[1]], [("2026-06-01", 3), ("2026-06-08", 6)])
+        self.assertEqual(self.inf("IN.limpiar({semanas:[w('2026-06-08',8),w('2026-13-08',8),w('2026-06-08',-1),w('2026-06-08',2,{p:'<b>'}),null]})"),
+                         [{"p": "a", "s": "x", "l": "2026-06-08", "c": "olivo", "mm": 8}])
+        self.assertEqual(self.inf("IN.limpiar(null)"), [])
+        # al unir la zona v en x, sus semanas pasan a x salvo las que x ya tiene
+        self.assertEqual(self.inf("IN.unir([w('2026-06-01',3,{s:'v'}),w('2026-06-08',4,{s:'v'}),w('2026-06-08',8)],'a','v','x').map(q=>q.s+q.l+q.mm)"), ["x2026-06-013", "x2026-06-088"])
+
+
 class Pagina(unittest.TestCase):
     def setUp(self):
         self.ui = (SITE / "app.js").read_text(encoding="utf-8")
@@ -1038,7 +1079,7 @@ class Pagina(unittest.TestCase):
 
     def test_mismas_claves_que_la_app_antigua(self):
         # si cambian, quien ya tenia parcelas en este navegador deja de verlas
-        for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "mi_riego_tareas_v1", "et0_idioma"):
+        for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "mi_riego_tareas_v1", "mi_riego_semanas_v1", "et0_idioma"):
             self.assertIn(f'"{k}"', self.ui)
 
     def test_no_quedan_rutas_a_la_carpeta_de_arriba(self):
