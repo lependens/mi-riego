@@ -13,7 +13,7 @@
   var PROV = ("Álava,Albacete,Alicante,Almería,Ávila,Badajoz,Illes Balears,Barcelona,Burgos,Cáceres,Cádiz,Castellón,Ciudad Real,Córdoba,A Coruña,Cuenca,Girona,Granada,Guadalajara,Gipuzkoa," +
     "Huelva,Huesca,Jaén,León,Lleida,La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,Santa Cruz de Tenerife,Cantabria,Segovia,Sevilla,Soria," +
     "Tarragona,Teruel,Toledo,Valencia,Valladolid,Bizkaia,Zamora,Zaragoza").split(",").map(function (n, i) { return { codigo: i + 1, nombre: n }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
-  var app = document.getElementById("app"), pie = document.getElementById("pie"), barra = document.getElementById("barra");
+  var app = document.getElementById("app"), pie = document.getElementById("pie"), barra = document.getElementById("barra"), nueva = document.getElementById("nueva");
   var indice = null, datos = {}, parcelas = [], apuntes = [], sueltos = {}, semanas = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, dia = "", rutaAnt = null,
     diaCua = "", mesCua = "", recientes = {}, cerrada = "", fotoF = null;      // cuaderno: dia elegido ("" = hoy), mes a la vista, tareas recien marcadas, la ultima y la foto del formulario
 
@@ -210,7 +210,7 @@
     app.tabIndex = -1;
     ({ kc: verKc, recorte: verRecorte, casa: casa, consulta: consulta, ver: ver, parcela: formParcela, finca: formFinca, zonas: formZonas, mapa: verMapa, lluvia: formLluvia, goteros: verGoteros, formGoteros: formGoteros, hoja: hoja, resumen: resumen, arboles: verArboles, arbol: verArbol, arManguera: verManguera, arRuta: verRutaArboles, sector: formSector, cuaderno: cuaderno, formApunte: formApunte, elegirApunte: elegirApunte, siembras: siembras, informe: informe, tarea: verTarea, mas: mas, menu: verMenu })[r.v](r);
     if (location.hash !== clave) return;                       // la vista ha llevado a otra: ya esta pintada
-    pintarPie(r); pintarBarra(r);
+    pintarPie(r); pintarBarra(r); pintarNueva(r);
     document.title = r.v === "ver" ? r.p.nombre : (app.querySelector("h1") || {}).textContent || t("titulo");
     if (cambia && rutaAnt !== null) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
     else if (foco) { var f = app.querySelector('[data-k="' + foco + '"]'); if (f) f.focus({ preventScroll: true }); }
@@ -225,6 +225,20 @@
     pie.className = r.v === "casa" || r.v === "ver" ? r.v : "";
     pie.innerHTML = r.v === "casa" ? "<p>" + t(guarda ? "guardado" : "no_guarda") + "</p>" : r.v === "ver" || r.v === "resumen" || r.v === "arboles" ? fuentes() : r.v === "parcela" ? "<p>" + t("pie_priv_txt") + "</p>" : "";
   }
+  // Aviso de version nueva. Solo en pantallas sin nada a medio escribir: actualizar vuelve a cargar la pagina
+  var hayNueva = false, mirada = Date.now(), registro = null;
+  function pintarNueva(r) {
+    var h = hayNueva && ["casa", "ver", "resumen", "cuaderno", "mas"].indexOf(r.v) >= 0 ? '<div><p><strong>' + t("nv_t") + "</strong><span>" + t("nv_ay") + '</span></p><button type="button" data-a="actualizar">' + t("nv_b") + "</button></div>" : "";
+    if (nueva.innerHTML !== h) nueva.innerHTML = h;
+  }
+  // La pagina es vieja si alguno de sus ficheros (con su ?v=) no esta entre los de la version recien descargada
+  function comparaVersion(l) {
+    hayNueva = [].some.call(document.querySelectorAll("script[src], link[rel=stylesheet]"), function (e) {
+      var f = e.getAttribute("src") || e.getAttribute("href"); return /^[\w-]+\.(js|css)\?v=/.test(f) && l.indexOf(f) < 0;
+    });
+    pintarNueva(ruta());
+  }
+  function buscaVersion() { if (registro && Date.now() - mirada > 6e5) { mirada = Date.now(); registro.update().catch(function () {}); } }
   function pintarBarra(r) {
     var act = r.v === "cuaderno" || r.v === "elegirApunte" || r.v === "siembras" || r.v === "informe" || r.v === "tarea" || (r.v === "formApunte" && !r.p) ? "cuaderno" : r.v === "mas" ? "mas" : "riego";
     var hoy = hoyMadrid(), n = Q.pendientes(apuntes).filter(function (a) { return a.fecha <= hoy; }).length;      // tareas de hoy o atrasadas
@@ -2598,6 +2612,7 @@
       if (!ids.length) return baja({});
       F.leer(ids).then(baja, function () { baja({}); aviso = t("fo_copia_no"); if (ruta().v === "mas") pintar(); });
     },
+    actualizar: function () { location.reload(); },
     instalar: function () { if (instalar) { instalar.prompt(); instalar = null; pintar(); } },
     quitar: function (e) {
       if (armado !== "quitar") { armado = "quitar"; e.textContent = t("quitar_si"); e.classList.add("seguro"); return; }
@@ -2655,11 +2670,13 @@
   if ("serviceWorker" in navigator) {
     // La primera vez, los datos se piden antes de que sw.js este en marcha y no quedan guardados: al arrancar, se piden otra vez
     navigator.serviceWorker.addEventListener("controllerchange", cargarDatos);
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+    navigator.serviceWorker.addEventListener("controllerchange", function () { var c = navigator.serviceWorker.controller; if (c) c.postMessage("version"); });
+    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && Array.isArray(e.data.ficheros)) comparaVersion(e.data.ficheros); });
+    navigator.serviceWorker.register("sw.js").then(function (r) { registro = r; }).catch(function () {});
   }
   window.addEventListener("hashchange", pintar);
   // La app instalada puede quedar abierta dias: al volver a ella, el dia de hoy, los datos y la prevision se ponen al dia
-  document.addEventListener("visibilitychange", function () { var v = ruta().v; if (document.hidden) return; if (dia !== hoyMadrid()) { dia = hoyMadrid(); diaCua = mesCua = ""; cargarDatos(); } if (v === "casa" || v === "cuaderno" || (tiempo.si && v === "resumen")) pintar(); });
+  document.addEventListener("visibilitychange", function () { var v = ruta().v; if (document.hidden) return; buscaVersion(); if (dia !== hoyMadrid()) { dia = hoyMadrid(); diaCua = mesCua = ""; cargarDatos(); } if (v === "casa" || v === "cuaderno" || (tiempo.si && v === "resumen")) pintar(); });
   window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO || e.key === CLAVE_TAREAS || e.key === CLAVE_ARBOLES || e.key === CLAVE_SEMANAS) && !borrador && ruta().v !== "formApunte" && ruta().v !== "tarea" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); pintar(); } });
   dia = hoyMadrid();
   pintar();

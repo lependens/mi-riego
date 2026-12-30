@@ -5,16 +5,19 @@
 // y solo se borran y se leen las propias.
 var PROPIAS = "mi-riego-";
 var CACHE = "mi-riego-v2";
-var BASE = ["./", "app.css?v=32", "balance.js?v=3", "cultivos.js?v=14", "goteros.js?v=2", "reserva.js?v=1", "sectores.js?v=34", "polygon-clipping.js?v=1", "zonas.js?v=2", "cuaderno.js?v=7", "fotos.js?v=1", "tiempo.js?v=1", "arboles.js?v=6", "suelos.js?v=1", "informe.js?v=1", "epocas.js?v=1", "textos.js?v=45", "app.js?v=47",
+var BASE = ["./", "app.css?v=33", "balance.js?v=3", "cultivos.js?v=14", "goteros.js?v=2", "reserva.js?v=1", "sectores.js?v=34", "polygon-clipping.js?v=1", "zonas.js?v=2", "cuaderno.js?v=7", "fotos.js?v=1", "tiempo.js?v=1", "arboles.js?v=6", "suelos.js?v=1", "informe.js?v=1", "epocas.js?v=1", "textos.js?v=45", "app.js?v=47",
   "fuentes/archivo.woff2", "app.webmanifest", "icono-192.png"];
-self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE); }).then(function () { return self.skipWaiting(); })); });
+self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE.map(function (u) { return new Request(u, { cache: "no-cache" }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (l) { return Promise.all(l.filter(function (k) { return k !== CACHE && k.indexOf(PROPIAS) === 0; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
 });
+// La pagina pregunta que ficheros lleva esta version. Si no son los suyos, avisa de que hay una nueva (ya descargada entera)
+self.addEventListener("message", function (e) { if (e.data === "version" && e.source) e.source.postMessage({ ficheros: BASE }); });
 var ESPERA = 4000;   // con mala cobertura la red puede tardar un minuto en fallar: a los 4 s se abre la copia, si la hay
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== self.location.origin) return;
-  var red = fetch(e.request).then(function (r) {
+  // GitHub Pages deja guardar la pagina 10 minutos: al abrir se pregunta siempre si ha cambiado
+  var red = (e.request.mode === "navigate" ? fetch(e.request, { cache: "no-cache" }) : fetch(e.request)).then(function (r) {
     if (!r.ok) return r;
     var c = r.clone();
     return caches.open(CACHE).then(function (k) { return k.put(e.request, c); }).then(function () { return r; }, function () { return r; });

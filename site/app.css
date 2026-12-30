@@ -222,6 +222,12 @@ footer nav a { min-height: 44px; display: inline-flex; align-items: center; }
 #barra a { flex: 1; max-width: 11rem; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; font-size: .85rem; font-weight: 600; color: var(--suave); text-decoration: none; }
 #barra a[aria-current] { color: var(--agua); font-weight: 750; }
 a.op, .plano-p a.op { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; color: var(--agua); }
+/* Al final de la pagina, y pegado encima de la barra mientras se baja: no tapa el final ni mueve lo que se lee */
+#nueva { position: sticky; bottom: calc(65px + env(safe-area-inset-bottom)); z-index: 999; }
+#nueva > div { display: flex; align-items: center; justify-content: space-between; gap: .9rem; max-width: 34rem; margin: 0 auto; padding: .7rem 1rem; background: var(--tinta); color: #fff; }
+#nueva p { display: flex; flex-direction: column; min-width: 0; }
+#nueva span { font-size: .9rem; }
+#nueva button { flex: none; min-height: 48px; padding: 0 1rem; border: 0; border-radius: 12px; background: #fff; color: var(--agua); font-weight: 700; }
 .mes { margin-top: .6rem; }
 .apuntes { list-style: none; margin: 0; padding: 0 1rem; background: #fff; border-radius: 14px; }
 .apuntes li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .8rem 0; }

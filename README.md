@@ -25,7 +25,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - El cuaderno se ve por meses: riegos, siembras, cosechas y las tareas que te pongas, con las atrasadas a la vista. Una tarea se puede pasar al calendario del móvil, que es quien avisa. Cada tarea admite nota y foto al crearla, y comentario y foto al cerrarla; las fotos no salen del móvil y van en la copia de seguridad.
 - Agrupas las parcelas por finca y sacas una hoja con lo que toca cada día, para enviarla a quien riega o imprimirla.
 - Cada finca tiene un resumen con el riego de hoy, la ET0 y la lluvia caída. Si activas el tiempo, añade la previsión por horas y a 7 días, con avisos de helada, lluvia y viento. Es solo informativa: no cambia el riego.
-- Se instala en el móvil y abre sin cobertura con los últimos datos. Si no son de esta semana, no da ninguna cantidad. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
+- Se instala en el móvil y abre sin cobertura con los últimos datos. Si no son de esta semana, no da ninguna cantidad. Cuando hay una versión nueva, avisa con un botón para actualizar. Todo se guarda en tu dispositivo ([privacidad](https://lependens.github.io/mi-riego/privacidad.html)).
 
 ## Errores medidos
 
@@ -64,7 +64,7 @@ python -m http.server -d site 8000    # abre http://localhost:8000
 python -m unittest discover -s tests  # necesita Python 3 y Node
 ```
 
-Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320 px de ancho. Al cambiar un `?v=` de `index.html`, cámbialo también en `sw.js`. Las cifras de error salen siempre de un estudio de Capitulo-2.
+Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320 px de ancho. Al cambiar un fichero, sube su `?v=` en `index.html` y en `sw.js`: es lo que hace saltar el aviso de versión nueva. Las cifras de error salen siempre de un estudio de Capitulo-2.
 
 | Fichero de `site/` | Qué hace |
 |---|---|

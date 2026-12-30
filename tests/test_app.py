@@ -1226,6 +1226,16 @@ class Pagina(unittest.TestCase):
         self.assertLess(escucha, self.ui.index('serviceWorker.register("sw.js")'))
         self.assertIn('datos[r.id] = datos[r.id] || "error"', self.ui)      # si la segunda peticion falla, valen los de la primera
 
+    def test_aviso_de_version_nueva(self):
+        sw = (SITE / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("postMessage({ ficheros: BASE })", sw)
+        self.assertLess(self.ui.index('postMessage("version")'), self.ui.index('serviceWorker.register("sw.js")'))
+        # solo donde no hay nada a medio escribir, y nunca se recarga sin pulsar el boton
+        vistas = re.search(r'hayNueva && (\[[^\]]+\])\.indexOf', self.ui).group(1)
+        self.assertEqual(json.loads(vistas), ["casa", "ver", "resumen", "cuaderno", "mas"])
+        self.assertEqual(self.ui.count("location.reload"), 1)
+        self.assertIn("actualizar: function () { location.reload(); }", self.ui)
+
     def test_mismas_claves_que_la_app_antigua(self):
         # si cambian, quien ya tenia parcelas en este navegador deja de verlas
         for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "mi_riego_tareas_v1", "mi_riego_semanas_v1", "et0_idioma"):
