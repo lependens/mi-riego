@@ -940,6 +940,28 @@ class Calculo(unittest.TestCase):
         self.assertEqual(h(6, "[4,0,0,0,0,0,4]")["sinDia"][0]["id"], "x")           # falta agua y no quedan dias
         self.assertEqual(h(0, datos="d.puntos[0].semana_hoy=r(1);")["no"], [{"id": "x"}])
 
+    def test_limite_de_litros_al_dia(self):
+        g = "[{id:'a',finca:'F',ldia:9},{id:'b',finca:'F'},{id:'c',ldia:5},{id:'d'}]"
+        self.assertEqual(self.js(f"(l=>l.map(p=>S.limiteDia(l,p)))({g})"), [9, 9, 5, 0])       # lo comparten las parcelas de la finca
+        self.assertEqual(self.js("(l=>S.limiteDia(l,l[1]))([{finca:'F',ldia:9},{finca:'F',ldia:4}])"), 4)
+        def rep(zonas, lim, hoy=0, ya=0):       # zonas: litros y dias marcados; se puede regar de hoy al domingo
+            l = [{"id": str(i), "litros": q, "on": [j in on for j in range(7)], "puede": [j >= hoy for j in range(7)]} for i, (q, on) in enumerate(zonas)]
+            return self.js(f"S.reparto({json.dumps(l)},{lim},{hoy},{ya})")
+        x = rep([(300, [0, 2, 4])], 100)
+        self.assertEqual((x["dias"], x["pasa"], x["falta"]), ([100, 0, 100, 0, 100, 0, 0], [], 0))
+        x = rep([(200, [0, 2]), (100, [0])], 100)                       # el lunes se junta todo
+        self.assertEqual((x["dias"][:3], x["pasa"], x["falta"]), ([200, 0, 100], [0], 0))
+        nuevos = {m["id"]: m["dias"] for m in x["mas"]}
+        arreglado = rep([(200, sorted([0, 2] + nuevos.get("0", []))), (100, sorted([0] + nuevos.get("1", [])))], 100)
+        self.assertEqual(arreglado["pasa"], [])                         # con lo que se propone, cabe
+        x = rep([(900, [0, 2])], 100)                                   # ni los siete dias bastan: 700 de 900
+        self.assertEqual((x["mas"], x["falta"]), (None, 200))
+        x = rep([(250, [4, 6])], 100, hoy=4, ya=60)                     # lo ya regado hoy tambien gasta: quedan 40 + 100 + 100
+        self.assertEqual((x["dias"][4], x["pasa"], x["mas"], x["falta"]), (185, [4, 6], None, 10))
+        self.assertEqual(rep([(50, [6])], 100, hoy=4, ya=150)["pasa"], [4])
+        g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,ldia:%s,sectores:[]}]})[0].ldia||0"
+        self.assertEqual([self.js(g % v) for v in ("50000", "-3", "'x'")], [50000, 0, 0])
+
     def test_zonas_declaradas(self):
         G = ("const q=(k,x,t)=>({properties:{parc_producto:k},geometry:{type:t||'Polygon',coordinates:t?[[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]]:[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]}});"
              "const g={features:[q(101,2.9),q(null,2.9),q(5,2.91),q(206,2.92,'MultiPolygon'),q(104,20)]};")

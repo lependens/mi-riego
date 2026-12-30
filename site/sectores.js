@@ -622,6 +622,41 @@
     return o;
   }
 
+  /* Limite de litros al dia: es del agua que llega a la finca, asi que lo comparten sus parcelas; una parcela sin finca tiene el suyo.
+   * Se guarda en todas (p.ldia). Si al juntarlas no coincide, vale el menor */
+  function grupo(l, p) { return p.finca ? l.filter(function (x) { return x.finca === p.finca; }) : [p]; }
+  function limiteDia(l, p) { return grupo(l, p).reduce(function (m, x) { return x.ldia && (!m || x.ldia < m) ? x.ldia : m; }, 0); }
+  /* ¿Cabe lo que falta por regar esta semana en el limite de cada dia? l = [{ id, litros, on: [7] dias marcados que quedan, puede: [7] dias que quedan sin regar }],
+   * lim = litros al dia, hoy = 0..6, ya = litros puestos hoy. Cada zona reparte sus litros por igual entre sus dias, como plan(). Devuelve
+   * dias: [7] litros de cada dia; pasa: dias que se pasan; mas: [{ id, dias }] que hay que anadir para que quepa, o null si anadiendo no basta;
+   * falta: litros que no caben ni regando todos los dias. Las zonas sin dias marcados ya tienen su aviso: solo cuentan si ademas algun dia se pasa */
+  function reparto(l, lim, hoy, ya) {
+    var dias0 = [0, 1, 2, 3, 4, 5, 6];
+    function carga(on) {
+      var c = dias0.map(function (j) { return j === hoy ? ya : 0; }), sin = 0;
+      l.forEach(function (x, i) { var n = on[i].filter(Boolean).length; if (!n) sin += x.litros; else on[i].forEach(function (v, j) { if (v) c[j] += x.litros / n; }); });
+      return { c: c, sin: sin, de: c.reduce(function (t, v, j) { return t + (j === hoy && ya > lim ? v - ya : Math.max(0, v - lim)); }, sin) };
+    }
+    var on = l.map(function (x) { return x.on.slice(); }), r = carga(on), o = { dias: r.c, pasa: dias0.filter(function (j) { return j >= hoy && r.c[j] > lim + .5; }), mas: null, falta: 0 };
+    if (!o.pasa.length) return o;
+    var todos = l.map(function (x) { return x.on.map(function (v, j) { return v || x.puede[j]; }); }), fin = carga(todos).de, queda = r.de;
+    o.falta = l.reduce(function (t, x) { return t + x.litros; }, 0) - dias0.reduce(function (t, j) { return t + (j < hoy ? 0 : Math.max(0, lim - (j === hoy ? ya : 0))); }, 0);
+    o.falta = o.falta > .5 ? o.falta : 0;
+    while (queda > .5) {                                     // cada vez, el dia que mas alivia
+      var mejor = null;
+      l.forEach(function (x, i) { x.puede.forEach(function (v, j) {
+        if (!v || on[i][j]) return;
+        on[i][j] = true; var q = carga(on).de; on[i][j] = false;
+        if (q < queda - .01 && (!mejor || q < mejor.q - .01)) mejor = { q: q, i: i, j: j };
+      }); });
+      if (!mejor) break;
+      on[mejor.i][mejor.j] = true; queda = mejor.q;
+    }
+    if (queda > .5 && fin <= .5) { on = todos; queda = fin; }
+    if (queda <= .5) o.mas = l.map(function (x, i) { return { id: x.id, dias: dias0.filter(function (j) { return on[i][j] && !x.on[j]; }) }; }).filter(function (x) { return x.dias.length; });
+    return o;
+  }
+
   function dias(n) { var on = REPARTO[n] || REPARTO[3]; return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return on.indexOf(i) >= 0; }); }
 
   function sectorNuevo(cultivo) {
@@ -670,6 +705,7 @@
         }) };
       if (typeof p.finca === "string" && p.finca.trim()) q.finca = p.finca.trim().slice(0, 40);
       if (num(p.limite)) q.limite = Math.min(num(p.limite), 1e8);      // m3 al anio, si el usuario lo pone
+      if (num(p.ldia)) q.ldia = Math.min(num(p.ldia), 1e9);            // litros al dia de toda la finca, si el usuario lo pone
       q.zonas = q.sigpac && q.sigpac.contorno ? zonas(p.zonas, q.sectores) : [];
       return q;
     });
@@ -680,6 +716,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
