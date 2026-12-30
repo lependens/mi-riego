@@ -103,7 +103,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Fitosanitarios y SIEX: no empezar sin confirmar los requisitos con un técnico.
 - [ ] Más regiones: las decide Capitulo-2 y aparecen solas al entrar en su índice.
 - [x] Regiones con cajas que se pisan: gana la del punto más cercano, y se enseñan todos los textos de error (28-12, PR #21).
-- [ ] Agua regenerada y sales, con un agrónomo.
+- [x] Riego grande: lo que sobra se cuenta la semana siguiente, y aviso de lo que pasa de las raíces (30-12).
+- [ ] Riego grande: solo se mira una semana atrás. A manta, con más de dos semanas entre riegos y poco gasto, puede pedir agua antes de tiempo. En los árboles sueltos no se guarda lo que sobra.
+- [ ] Agua regenerada y sales: casilla con la conductividad del agua. Entre la pérdida del riego y el lavado de sales manda la mayor, no se suman.
 
 ## Página informativa
 - [x] `info.html`: cómo funciona, fuentes, error por zonas y qué falta (28-12). Enlazada desde «Más».
