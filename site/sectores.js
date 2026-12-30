@@ -689,6 +689,27 @@
     return o;
   }
 
+  /* Balance de varias semanas, solo para ensenarlo: agua que falta en el suelo al acabar cada dia (agotamiento Dr de la FAO-56, cap. 8, ec. 85), en mm. No cambia la dosis.
+   * x: lo que da Historia.serie(); riego: { fecha: mm brutos }; lleno: si se empieza con el suelo lleno; si no, con el agua facil gastada, como la reserva del invierno.
+   * El cultivo gasta su Kc entero, sin recortes, y menos cuando pasa de RAW (Ks, ec. 84). Lo que cae con el suelo lleno se pierde.
+   * -> [{ f, gasta, lluvia, riego (netos), falta, limite: RAW de ese dia }] o null si no hay cultivo que contar */
+  function balanceLargo(datos, s, x, riego, lleno) {
+    if (!x || s.secano || s.varios) return null;
+    var fin = x.dias[x.dias.length - 1], cu = cultivoDe(s, fin), anual = propia(Cultivos.ANUALES, s.cultivo), ini = cu && anual ? inicioDe(s, cu, fin) : "";
+    if (!cu || (anual && !ini)) return null;
+    var de = x.dias.filter(function (f) { return f < ini; }).length, dias = x.dias.slice(de), kc = kcsEnteros(s, cu, dias), suelo = datos.suelos[sueloDe(s.suelo)], ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema];
+    if (!dias.some(function (f, i) { return kc[i] > 0; })) return null;
+    var zr = anual ? Cultivos.raices(cu, dias, s.inicio, s.fase) : null, falta = null;
+    return dias.map(function (f, i) {
+      var c = zr ? Object.assign({}, cu, { Zr_m: zr[i] }) : cu, raw = Balance.raw(c, suelo), taw = raw / cu.p, e = Math.max(0, x.et0[de + i]), l = x.lluvia[de + i];
+      if (falta === null) falta = lleno || de ? 0 : raw;
+      var ks = falta > raw ? Math.max(0, (taw - falta) / (taw - raw)) : 1, g = (kc[i] || 0) * e * ks, r = (riego[f] || 0) * ef;
+      l = l > 0 && l >= Balance.UMBRAL_LLUVIA * e ? l : 0;
+      falta = Math.min(taw, Math.max(0, falta + g - l - r));
+      return { f: f, gasta: g, lluvia: l, riego: r, falta: falta, limite: raw };
+    });
+  }
+
   /* Limite de litros al dia: es del agua que llega a la finca, asi que lo comparten sus parcelas; una parcela sin finca tiene el suyo.
    * Se guarda en todas (p.ldia). Si al juntarlas no coincide, vale el menor */
   function grupo(l, p) { return p.finca ? l.filter(function (x) { return x.finca === p.finca; }) : [p]; }
@@ -784,6 +805,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

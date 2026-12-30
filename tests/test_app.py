@@ -12,7 +12,7 @@ MUESTRA = RAIZ / "tests" / "muestra"
 NODE = shutil.which("node")
 
 DATOS = """
-const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), AR=require('./arboles.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), SU=require('./suelos.js'), IN=require('./informe.js'), r=(v)=>Array(7).fill(v);
+const S=require('./sectores.js'), B=require('./balance.js'), C=require('./cultivos.js'), ORIG=JSON.parse(JSON.stringify(C.ESTUDIADOS)), Q=require('./cuaderno.js'), AR=require('./arboles.js'), Z=require('./zonas.js'), M=require('./tiempo.js'), F=require('./fotos.js'), SU=require('./suelos.js'), IN=require('./informe.js'), H=require('./historia.js'), r=(v)=>Array(7).fill(v);
 const dias=(a)=>[0,1,2,3,4,5,6].map(i=>new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10));
 const d={estaciones:{},dias_pasada:dias('2027-06-07'),dias_semana:dias('2027-06-14'),
  suelos:{franco_arenoso:{agua_disponible_mm_por_m:130}},
@@ -990,6 +990,33 @@ class Calculo(unittest.TestCase):
         g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,ldia:%s,sectores:[]}]})[0].ldia||0"
         self.assertEqual([self.js(g % v) for v in ("50000", "-3", "'x'")], [50000, 0, 0])
 
+    def test_dias_guardados(self):
+        k = "'39.61,2.91'"
+        self.assertEqual(self.js(f"(h=>[h,H.anotar(h,{k},[['2027-06-01',5,1]])===h,H.anotar(h,{k},[['2027-06-01',6,null]])])(H.anotar({{}},{k},[['2027-06-01',5,1]]))"),
+                         [{"39.61,2.91": {"2027-06-01": [5, 1]}}, True, {"39.61,2.91": {"2027-06-01": [6, 1]}}])      # lo nuevo corrige, un hueco no borra
+        self.assertEqual(self.js("H.limpiar({'39.61,2.91':{'2027-06-01':[5,1],'x':[5,1],'2027-06-02':['5',1]},'mal':{'2027-06-01':[5,1]}})"), {"39.61,2.91": {"2027-06-01": [5, 1]}})
+        m = "{'2027-06-01':[5,0],'2027-06-03':[5,0],'2027-06-04':[5,null],'2027-06-05':[5,2],'2027-06-06':[5,null]}"
+        self.assertEqual(self.js(f"H.serie({m},null,{{}})")["dias"], ["2027-06-05"])       # sin lluvia conocida se corta: no es un cero
+        x = self.js(f"H.serie({m},{{de:'2027-06-02',l:[7],e:[3]}},{{'2027-06-04':0}})")      # medida por el usuario, y un hueco con Open-Meteo
+        self.assertEqual((x["dias"][0], x["lluvia"], x["et0"], x["om"]), ("2027-06-01", [0, 7, 0, 0, 2], [5, 3, 5, 5, 5], 1))
+        self.assertIsNone(self.js("H.serie(undefined,null,{})"))
+
+    def test_balance_de_varias_semanas(self):
+        def b(n, lluvia="0", riego="{}", lleno="true", s="s", et0=6):
+            return self.js(f"(n=>{{const D=[...Array(n)].map((_,i)=>new Date(Date.UTC(2027,4,3+i)).toISOString().slice(0,10));return S.balanceLargo(d,{s},{{dias:D,et0:D.map(()=>{et0}),lluvia:D.map((f,i)=>{lluvia})}},{riego},{lleno})}})({n})")
+        x = b(3)                                                        # Kc 0,5 x 6 mm = 3 mm al dia, desde el suelo lleno
+        self.assertEqual([q["falta"] for q in x], [3, 6, 9])
+        self.assertEqual([q["falta"] for q in b(3, "i==1?4:1")], [3, 2, 5])       # 1 mm se evapora (menos de 0,2 x ET0); 4 mm cuentan
+        self.assertEqual([round(q["falta"], 6) for q in b(3, riego="{'2027-05-05':5}")], [3, 6, 4.5])       # 5 mm brutos en goteo, 4,5 netos
+        self.assertEqual(b(2, "i==1?99:0")[1]["falta"], 0)              # lo que no cabe se pierde
+        self.assertAlmostEqual(b(1, lleno="false")[0]["falta"], x[0]["limite"] + 3)
+        y = b(200)                                                      # sin agua, gasta cada vez menos y no pasa de lo que el suelo guarda
+        self.assertTrue(y[-1]["gasta"] < 1 and all(q["falta"] <= q["limite"] / .3 for q in y))
+        self.assertIsNone(b(3, s="Object.assign({},s,{secano:true})"))
+        t = b(40, s="{cultivo:'tomate_verano',sistema:'goteo',a:1,b:1,g:1,q:2,inicio:'2027-05-10',dias:s.dias}")
+        self.assertEqual((len(t), t[0]["f"]), (33, "2027-05-10"))       # antes de sembrar no hay cuenta
+        self.assertLess(t[0]["limite"], t[-1]["limite"])                # y las raices crecen
+
     def test_zonas_declaradas(self):
         G = ("const q=(k,x,t)=>({properties:{parc_producto:k},geometry:{type:t||'Polygon',coordinates:t?[[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]]:[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]}});"
              "const g={features:[q(101,2.9),q(null,2.9),q(50,2.91),q(206,2.92,'MultiPolygon'),q(104,20)]};")
@@ -1338,7 +1365,7 @@ class Pagina(unittest.TestCase):
 
     def test_mismas_claves_que_la_app_antigua(self):
         # si cambian, quien ya tenia parcelas en este navegador deja de verlas
-        for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "mi_riego_tareas_v1", "mi_riego_semanas_v1", "et0_idioma"):
+        for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "mi_riego_tareas_v1", "mi_riego_semanas_v1", "mi_riego_dias_v1", "et0_idioma"):
             self.assertIn(f'"{k}"', self.ui)
 
     def test_no_quedan_rutas_a_la_carpeta_de_arriba(self):

@@ -56,6 +56,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Juntar en una finca parcelas que ya existen, ampliarla o cambiarla desde el inicio, y preguntar por la finca al añadir una parcela (29-12).
 - [x] Pantalla de la parcela ordenada: riego, dibujo y semana arriba; el resto, en celdas con nombre corto (29-12).
 - [x] Días de riego siempre a la vista, límite de litros al día compartido por la finca, y necesidades en L/m² con los totales en un desplegable (30-12).
+- [x] Balance de varias semanas seguidas, con lluvia, riego y lo que falta en el suelo (30-12).
+- [ ] Balance de varias semanas: el arranque supone el suelo lleno. Contrastarlo en campo. Capitulo-2 solo publica dos semanas: si publicara más, saldría completo desde el primer día.
 - [ ] Límite de litros al día: no cuenta los árboles sueltos.
 - [x] Aviso de versión nueva con botón para actualizar (29-12). Sale a partir de la publicación siguiente.
 - [ ] Aviso de versión nueva: probarlo en Android y iPhone con la app instalada.

@@ -16,6 +16,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - La pantalla de cada parcela enseña primero el riego, el dibujo con la zona elegida resaltada, las necesidades, el agua del suelo y los días de riego. El resto se abre desde celdas con nombre corto: «Mi cultivo», «Instalación», «Suelo», «Agua del año»…
 - Los días de riego, de lunes a domingo, están siempre a la vista con las horas de cada uno. Si la finca tiene un límite de litros al día, la app avisa cuando no cabe y propone qué días añadir. Las necesidades salen en litros por m², y los litros totales, en un desplegable.
+- «Ver las últimas semanas» enseña hasta seis semanas seguidas: el agua que falta en el suelo, la lluvia y los riegos apuntados. Los datos semanales solo traen dos semanas, así que la app va guardando las demás en el móvil. No cambia la dosis.
 - «Consumo (Kc)» enseña cómo cambia el Kc con las fechas y dónde estás hoy, y cuánto cambia al marcar la fase o la copa.
 - «Recortes del riego»: en cualquier cultivo de regadío, de qué fecha a qué fecha quieres dar menos agua y qué parte de la necesidad (ETc) cubres. En viña, almendro y olivo hay además recortes de ensayos publicados, con un mínimo que pones tú.
 - También sirve para jardines: césped, flores, rastreras, aromáticas, arbustos o variado. Dices cuánta agua piden las plantas, cuánto suelo tapan y cómo es el sitio.
@@ -80,6 +81,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `arboles.js` | Árboles sueltos: litros, manguera y ruta |
 | `cuaderno.js` | Riegos, abonados, cosechas, tareas y notas |
 | `informe.js` | Informe de campaña y lo recomendado cada semana |
+| `historia.js` | ET0 y lluvia de cada día, guardadas en el móvil para el balance de varias semanas |
 | `epocas.js` | Meses habituales de siembra y cosecha por provincia (Ministerio de Agricultura) |
 | `fotos.js` | Fotos de las tareas: se reducen y se guardan en el navegador |
 | `tiempo.js` | Previsión del tiempo y avisos del resumen |
