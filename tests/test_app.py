@@ -1306,6 +1306,14 @@ class Pagina(unittest.TestCase):
         self.assertEqual(self.ui.count("location.reload"), 1)
         self.assertIn("actualizar: function () { location.reload(); }", self.ui)
 
+    def test_copia_en_la_nube(self):
+        # Chrome no comparte .json: va como .txt, y al recuperar se admiten los dos
+        self.assertIn('nombreCopia() + ".txt", { type: "text/plain" }', self.ui)
+        self.assertIn('accept=".json,.txt,application/json,text/plain"', self.ui)
+        # sale solo por el menu del movil: la app no entra en ninguna cuenta
+        for x in ("googleapis.com", "accounts.google", "apple-cloudkit", "icloud.com"):
+            self.assertNotIn(x, self.ui + self.idx)
+
     def test_mismas_claves_que_la_app_antigua(self):
         # si cambian, quien ya tenia parcelas en este navegador deja de verlas
         for k in ("et0_parcelas_v1", "et0_cuaderno_v1", "mi_riego_tareas_v1", "mi_riego_semanas_v1", "et0_idioma"):
