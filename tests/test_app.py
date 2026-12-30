@@ -951,6 +951,44 @@ class Calculo(unittest.TestCase):
         self.assertEqual(x("[['S'],['R'],[undefined]].map(([e])=>{const f=q(122,2.9);f.properties.parc_sistexp=e;const z=S.declaradas({features:[f]})[0];return [z.cultivo,z.secano]})"), [["algarrobo", True], ["algarrobo", False], ["algarrobo", False]])
         self.assertEqual(x("Object.values(C.DECLARADO).filter(c=>!S.PARTIDA[c])"), [])
 
+    def test_riego_grande(self):
+        # a manta: 1 ha; citricos, 3 mm al dia, eficiencia 0,6. Sin lluvia
+        pre = "(d.puntos[0].lluvia_semana=r(0),m=Object.assign({},s,{sistema:'superficie',sup:1e4,q:50}),f=(z,h)=>S.plan(d,R,p,Object.assign({},m,z),Object.assign({hoy:0,mm:r(0),lluvia:{}},h)),"
+        raw = self.js(pre + "f({}).raw)")
+        # 100 mm el lunes pasado: llegan 60, se gastan 21 y quedan 39, mas que los 21 de esta semana
+        x = self.js(pre + "(x=>[x.estado,x.sobraRiego,x.neta])(f({},{antes:[100,0,0,0,0,0,0]})))")
+        self.assertEqual(x[0], "nada")
+        self.assertAlmostEqual(x[1], 39)
+        self.assertEqual(x[2], 0)
+        # el domingo, con los 200 mm no caben los 120: se queda en el RAW. Con el riego justo o un pico de menos de 5 mm no cambia nada
+        self.assertAlmostEqual(self.js(pre + "f({},{antes:[0,0,0,0,0,0,200]}).sobraRiego)"), min(raw, 120 - 21))
+        self.assertEqual(self.js(pre + "[35,40].map(v=>(x=>[x.sobraRiego===undefined,x.neta])(f({},{antes:[v,0,0,0,0,0,0]}))))"), [[True, 21], [True, 21]])
+        # si esta semana ha dicho que el suelo esta seco, manda eso
+        self.assertEqual(self.js(pre + "f({res:{m:'dicho',p:50,niv:0,l:'2027-06-14',x:0}},{antes:[100,0,0,0,0,0,0]}).neta)"), 21)
+        # esta semana: de 200 mm llegan 120, caben RAW + los 3 que gasta el lunes. Lo demas se pierde y no se cuenta
+        y = self.js(pre + "(x=>[x.perdido,x.diario[0].queda,x.diario[6].queda])(f({},{mm:[200,0,0,0,0,0,0]})))")
+        self.assertAlmostEqual(y[0]["mm"], 120 - raw - 3)
+        self.assertTrue(y[0]["seguro"])
+        self.assertAlmostEqual(y[1], raw)
+        self.assertAlmostEqual(y[2], raw - 18)
+        # con poca raiz, de una vez no cabe la semana: se avisa antes (mas dias), y si se riega igual, lo perdido vuelve a faltar
+        z = self.js(pre + "(c=>[f(c).masDias>1,f(c).raw,(x=>[x.perdido.mm,x.falta*x.eficiencia])(f(c,{mm:[f(c).bruta,0,0,0,0,0,0]}))])(Object.assign({cultivo:'lechuga',inicio:'2027-05-01',dias:[true,false,false,false,false,false,false]})))")
+        self.assertTrue(z[0])
+        self.assertGreater(z[2][0], 1)
+        self.assertAlmostEqual(z[2][0], z[2][1])
+        # goteo: 4 goteros de 4 L/h en 5 x 4 m. Se avisa sin descontar, y para la semana siguiente solo queda lo del bulbo
+        g = pre + "k={sistema:'goteo',g:4,q:4},c=Object.assign({},s,k),b=S.topeSuelo(c,f({}).raw)/60*16/20,"
+        w = self.js(g + "(x=>[b,x.perdido,x.estado,x.diario[6].queda])(f(k,{mm:[30,0,0,0,0,0,0]})))")
+        self.assertAlmostEqual(w[1]["mm"], 30 - w[0])
+        self.assertFalse(w[1]["seguro"])
+        self.assertEqual(w[2], "hecho")
+        self.assertAlmostEqual(w[3], 27 - 21)
+        self.assertAlmostEqual(self.js(g + "f(k,{antes:[0,0,0,0,0,0,90]}).sobraRiego)"), w[0])
+        # con tandas (los siete dias, o un maximo de horas) el riego del dia no va seguido: no se avisa
+        self.assertEqual(self.js(g + "[{max:3},{dias:Array(7).fill(true)}].map(q=>f(Object.assign({},k,q),{mm:[30,0,0,0,0,0,0]}).perdido===undefined))"), [True, True])
+        # el suelo dicho hoy ya lleva dentro lo regado estos dias
+        self.assertAlmostEqual(self.js(pre + "S.declara(f({},{mm:[50,0,0,0,0,0,0]}),m,100,50,'2027-06-14',1).x)"), .5 - 27 / raw, 3)
+
     def test_agua_del_suelo_dia_a_dia(self):
         def x(e, mm="r(0)", sector="s", datos=""):
             return self.js(f"(()=>{{{datos}const r=S.plan(d,R,p,{sector},{{hoy:2,mm:{mm},lluvia:{{}}}});return {e}}})()".replace("const r=S", "const z=S").replace("return r.", "return z."))
