@@ -1265,6 +1265,15 @@ class Pagina(unittest.TestCase):
         # el tiempo solo se pide si el usuario lo ha activado
         self.assertLess(self.ui.index("if (!tiempo.si || pidiendo"), self.ui.index("fetch(M.url(s)"))
 
+    def test_opinion_sin_datos_de_la_finca(self):
+        f = self.ui.split("function opinar() {")[1].split("\n  }\n")[0]
+        for x in ("parcelas", "apuntes", "sueltos", "localStorage", "lat", "lon"):
+            self.assertNotIn(x, f)
+        priv = (SITE / "privacidad.html").read_text(encoding="utf-8")
+        correo = re.search(r'var CORREO = "([^"]+)"', self.ui).group(1)
+        for a in priv.split('<article data-l="')[1:]:            # el mismo correo, en los dos idiomas
+            self.assertIn(correo, a)
+
     def test_app_sin_cobertura(self):
         sw = (SITE / "sw.js").read_text(encoding="utf-8")
         base = re.findall(r'"([^"]+)"', sw.split("var BASE = [")[1].split("]")[0])

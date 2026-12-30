@@ -6,6 +6,7 @@
   "use strict";
   var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, IN = window.Informe, RV = window.Reserva, EP = window.Epocas, T = window.TEXTOS_PARCELAS;
   var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", CLAVE_PASADA = "mi_riego_lluvia_v1", SIG = "https://sigpac-hubcloud.es/";
+  var CORREO = "miriegoapp@gmail.com";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
   // Provincias de SIGPAC por codigo (1 a 50). Estan todas: donde hay datos lo dice el indice, no esta lista
@@ -2092,11 +2093,18 @@
   window.addEventListener("beforeprint", function () { if (ruta().v === "informe") app.querySelectorAll("details").forEach(function (d) { d.open = true; }); });
 
   // ------------------------------------------------------------ mas
+  // Abre el correo del usuario con las preguntas. Solo lleva la version de la app y el idioma: nada de las parcelas ni del cuaderno
+  function opinar() {
+    var s = document.querySelector('script[src^="app.js"]'), v = s ? s.getAttribute("src").split("v=")[1] : "?";
+    var texto = t("op_correo").map(function (x) { return x + "\r\n\r\n\r\n"; }).join("") + t("op_version", { v: v, l: lang });
+    return "mailto:" + CORREO + "?subject=" + encodeURIComponent(t("op_asunto")) + "&body=" + encodeURIComponent(texto);
+  }
   function mas() {
     var q = "?lang=" + lang, ios = /iPhone|iPad|iPod/.test(navigator.userAgent), puesta = window.matchMedia("(display-mode: standalone)").matches;
     app.innerHTML = "<h1>" + t("b_mas") + "</h1>" + (aviso ? '<p class="sello" role="status">' + esc(aviso) + "</p>" : "") +
       (puesta ? "" : "<section><h2>" + t("instalar_t") + "</h2><p>" + t(ios ? "instalar_ios" : "instalar") + "</p>" + (instalar ? '<button type="button" class="boton" data-a="instalar">' + t("instalar_b") + "</button>" : ios ? "" : '<p class="suave peq">' + t("instalar_no") + "</p>") + "</section>") +
       "<section><h2>" + t("copia_t") + "</h2><p>" + t("copia") + '</p><p id="copia_f" class="suave peq" hidden></p><button type="button" class="boton" data-a="copia">' + t("copia_b") + '</button><label class="boton plano" for="restaura">' + t("copia_r") + '<input type="file" id="restaura" accept=".json,application/json" class="oculto"></label></section>' +
+      "<section><h2>" + t("op_t") + "</h2><p>" + t("op_txt") + '</p><a class="boton" href="' + esc(opinar()) + '">' + t("op_b") + '</a><p class="suave peq">' + t("op_sin") + ' <strong class="correo">' + CORREO + "</strong></p></section>" +
       '<section class="enlaces"><h2>' + t("info_t") + '</h2><a href="info.html' + q + '">' + t("pie_web") + '</a><a href="' + WEB + q + '">' + t("pie_datos") + '</a><a href="' + WEB + q + '#marcador">' + t("pie_acierto") + '</a><a href="' + WEB + q + '#boletin">' + t("pie_boletin") + '</a><a href="privacidad.html' + q + '">' + t("pie_priv") + "</a></section>" +
       '<p class="suave peq">' + t("pie_priv_txt") + '</p><div class="suave peq">' + fuentes() + "</div>";
     var ids = F.de(apuntes);
