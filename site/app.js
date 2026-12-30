@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, IN = window.Informe, RV = window.Reserva, EP = window.Epocas, T = window.TEXTOS_PARCELAS;
-  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", CLAVE_PASADA = "mi_riego_lluvia_v1", CLAVE_COPIA = "mi_riego_copia_v1", SIG = "https://sigpac-hubcloud.es/";
+  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", CLAVE_PASADA = "mi_riego_lluvia_v1", CLAVE_COPIA = "mi_riego_copia_v1", CLAVE_COPIA_AV = "mi_riego_copia_aviso_v1", SIG = "https://sigpac-hubcloud.es/";
   var CORREO = "miriegoapp@gmail.com";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
@@ -354,6 +354,7 @@
       var x = arbolesHoy(p); if (!x.r && !x.toca) return;
       h.push('<a class="aviso toca-a arbolada" href="#/p/' + p.id + "/arboles" + (x.r ? "/ruta" : "") + '"><span><strong>' + (x.r ? t("ar_seguir") : x.txt) + "</strong><span>" + esc(p.nombre) + (x.r ? "" : " · " + x.det) + "</span></span></a>");
     });
+    if (copiaVieja()) h.push('<section class="aviso junta"><p><strong>' + t("copia_vieja") + "</strong><br>" + t("copia_vieja_det") + '</p><button type="button" class="boton" data-a="copia_ir">' + t("copia_b") + '</button><button type="button" class="boton plano" data-a="copia_luego">' + t("copia_luego") + "</button></section>");
     h.push(avisosIndice(false));
     var grupos = S.fincas(parcelas), hay = grupos.some(function (g) { return g.nombre; });
     grupos.forEach(function (g) {
@@ -2103,7 +2104,7 @@
     var q = "?lang=" + lang, ios = /iPhone|iPad|iPod/.test(navigator.userAgent), puesta = window.matchMedia("(display-mode: standalone)").matches, nube = hayNube(), hecha = fechaCopia();
     app.innerHTML = "<h1>" + t("b_mas") + "</h1>" + (aviso ? '<p class="sello" role="status">' + esc(aviso) + "</p>" : "") +
       (puesta ? "" : "<section><h2>" + t("instalar_t") + "</h2><p>" + t(ios ? "instalar_ios" : "instalar") + "</p>" + (instalar ? '<button type="button" class="boton" data-a="instalar">' + t("instalar_b") + "</button>" : ios ? "" : '<p class="suave peq">' + t("instalar_no") + "</p>") + "</section>") +
-      "<section><h2>" + t("copia_t") + "</h2><p>" + t("copia") + '</p><p id="copia_f" class="suave peq" hidden></p>' + (hecha ? '<p class="suave peq">' + t("copia_fecha", { f: hecha }) + "</p>" : "") +
+      '<section id="s_copia"><h2>' + t("copia_t") + "</h2><p>" + t("copia") + '</p><p id="copia_f" class="suave peq" hidden></p>' + (hecha ? '<p class="suave peq">' + t("copia_fecha", { f: hecha }) + "</p>" : "") +
       (nube ? '<button type="button" class="boton lleno" data-a="copia_nube">' + t("copia_nube") + "</button>" : "") + '<button type="button" class="boton" data-a="copia">' + t(nube ? "copia_aqui" : "copia_b") + '</button><label class="boton plano" for="restaura">' + t("copia_r") + '<input type="file" id="restaura" accept=".json,.txt,application/json,text/plain" class="oculto"></label>' +
       (nube ? "<details><summary>" + t("copia_como") + "</summary><div>" + t("copia_pasos").map(function (x) { return '<p class="peq">' + x + "</p>"; }).join("") + "</div></details>" : "") + "</section>" +
       "<section><h2>" + t("op_t") + "</h2><p>" + t("op_txt") + '</p><a class="boton" href="' + esc(opinar()) + '">' + t("op_b") + '</a><p class="suave peq">' + t("op_sin") + ' <strong class="correo">' + CORREO + "</strong></p></section>" +
@@ -2150,6 +2151,12 @@
   function fechaCopia() {
     var f = leer(CLAVE_COPIA);
     return IN.fechaOk(f) ? new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(f + "T12:00:00Z")) : "";
+  }
+  // Se avisa a los 30 dias de la ultima copia. Sin copia, o tras «Ahora no», se cuentan desde el dia apuntado en CLAVE_COPIA_AV
+  function copiaVieja() {
+    var hoy = hoyMadrid(), l = [leer(CLAVE_COPIA), leer(CLAVE_COPIA_AV)].filter(function (f) { return IN.fechaOk(f) && f <= hoy; }).sort();
+    if (!l.length) { escribir(CLAVE_COPIA_AV, hoy); return false; }
+    return Date.parse(hoy) - Date.parse(l[l.length - 1]) > 30 * 864e5;
   }
   function bajarCopia(c, k) { bajar(nombreCopia() + ".json", c.x, "application/json"); copiaHecha(c, k); }
   // Une la copia con lo que hay: lo de la copia manda si coincide el identificador
@@ -2657,6 +2664,8 @@
     inf_enviar: function () { compartirTexto(informeTexto(informeBloques().filter(function (b) { return !inf.p || b.p === inf.p; }))); },
     imprimir: function () { window.print(); },
     copia: function () { montarCopia().then(function (c) { bajarCopia(c); }); },
+    copia_ir: function () { ir("#/mas"); setTimeout(function () { var s = $("s_copia"); if (s) s.scrollIntoView(); }, 50); },
+    copia_luego: function () { escribir(CLAVE_COPIA_AV, hoyMadrid()); pintar(); app.focus({ preventScroll: true }); },
     copia_nube: function () {
       function abre(c) {
         return navigator.share({ files: [c.f] }).then(function () { copiaHecha(c); }, function (e) {

@@ -73,7 +73,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Nota y foto en las tareas, al crearlas y al cerrarlas, incluidas en la copia (29-12).
 - [x] Guardar la copia en Drive, iCloud u otra nube desde el menú del móvil, y fecha de la última copia (30-12).
 - [ ] Copia en la nube: probarla en Android y iPhone, guardar y recuperar.
-- [ ] Copia automática en la cuenta de cada uno: decidir si se hace.
+- [x] Aviso en el inicio si hace más de 30 días de la última copia, con «Ahora no» (30-12).
+- [ ] Copia automática en la cuenta de cada uno: descartada por ahora (30-12). Google pide verificar la app y Apple, una cuenta de pago.
 - [ ] Probar en Android y iPhone hacer una foto desde la app instalada y recuperar una copia con fotos.
 - [ ] Probar en Android y iPhone, con la app instalada, el archivo que pasa una tarea al calendario.
 - [x] Guía para elegir el suelo con la prueba del anillo de la FAO, también en los árboles sueltos (29-12).
