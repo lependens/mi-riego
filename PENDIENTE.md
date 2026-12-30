@@ -67,6 +67,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Riegos largos: aviso y botón para repartirlos en más días, y tandas según las horas seguidas que ponga el usuario (29-12).
 - [ ] Horas seguidas que caben en las raíces: revisarlas con un técnico, sobre todo en árboles (la FAO-56 da raíces de 1 m o más) y en suelo arcilloso (se usa el bulbo de textura media).
 - [x] Nota y foto en las tareas, al crearlas y al cerrarlas, incluidas en la copia (29-12).
+- [x] Guardar la copia en Drive, iCloud u otra nube desde el menú del móvil, y fecha de la última copia (30-12).
+- [ ] Copia en la nube: probarla en Android y iPhone, guardar y recuperar.
+- [ ] Copia automática en la cuenta de cada uno: decidir si se hace.
 - [ ] Probar en Android y iPhone hacer una foto desde la app instalada y recuperar una copia con fotos.
 - [ ] Probar en Android y iPhone, con la app instalada, el archivo que pasa una tarea al calendario.
 - [x] Guía para elegir el suelo con la prueba del anillo de la FAO, también en los árboles sueltos (29-12).
