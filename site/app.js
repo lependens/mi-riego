@@ -1122,9 +1122,9 @@
 
   function cultivosHTML(act) {
     return C.GRUPOS.map(function (g) {
-      return '<h3>' + t("cu_" + g[0]) + '</h3><div class="dos" role="group" aria-label="' + t("cu_" + g[0]) + '">' + g[1].map(function (c) {
+      return '<details class="grupo-cu"' + (g[1].indexOf(act) >= 0 ? " open" : "") + "><summary>" + t("cu_" + g[0]) + '</summary><div><div class="dos" role="group" aria-label="' + t("cu_" + g[0]) + '">' + g[1].map(function (c) {
         return '<button type="button" class="op" data-a="cultivo" data-c="' + c + '" data-k="c' + c + '" aria-pressed="' + (c === act) + '">' + T[lang].cultivos[c] + "</button>";
-      }).join("") + "</div>";
+      }).join("") + "</div></div></details>";
     }).join("");
   }
   function campo(id, et, extra) { return '<label class="campo" for="' + id + '">' + et + '<input id="' + id + '" autocomplete="off" ' + (extra || "") + "></label>"; }
@@ -1488,7 +1488,8 @@
       h.push("<section><h2>" + t("fase") + '</h2><div id="kc_fases">' + fasesHTML(s) + "</div></section>");
     } else {
       if (C.ARBOLES[s.cultivo] && !s.kc) h.push('<p class="aviso peq">' + t("kc_edad") + "</p>", copaHTML(s, s.sistema === "goteo", true));
-      if (!s.kc) h.push("<details" + (s.fase !== "calendario" || ($("op_fase") && $("op_fase").open) ? " open" : "") + ' id="op_fase"><summary>' + t("kc_fase_mano") + '</summary><div id="kc_fases">' + fasesHTML(s) + "</div></details>");
+      if (C.JARDIN[s.cultivo]) h.push(jardinHTML(s, true));
+      else if (!s.kc) h.push("<details" + (s.fase !== "calendario" || ($("op_fase") && $("op_fase").open) ? " open" : "") + ' id="op_fase"><summary>' + t("kc_fase_mano") + '</summary><div id="kc_fases">' + fasesHTML(s) + "</div></details>");
       formKc(h, s);
     }
     finHoja2(h);
@@ -1600,6 +1601,19 @@
       return '<button type="button" class="op" data-a="copa" data-c="' + k + '" data-k="o' + k + '" aria-pressed="' + (s.copa === k && !(ancho && s.c)) + '">' + t(k === 20 && vid ? "copa_20_vid" : "copa_" + k) + (conKc ? masKc(S.serieKc(Object.assign({}, s, { copa: k, c: 0 }), hoyMadrid())) : "") + "</button>";
     }).join("") + "</div>" + ('<div id="copa_falta">' + (s.cultivo === "vina" ? vinaHTML(s) : '<p class="peq suave">' + t(vid ? "copa_no_vid" : "copa_no") + "</p>") + "</div>") + '<p class="suave peq">' + t("copa_f_" + ({ olivo: "olivo", algarrobo: "algarrobo", citricos: "citricos", vina: "vina" }[s.cultivo] || "resto")) + "</p></section>";
   }
+  // Jardin: que consumen las plantas, cuanto suelo tapan y como es el sitio. conKc: con el Kc de cada boton
+  var JARDIN_WEB = [["ja_ref1", "https://www.mapa.gob.es/ministerio/pags/biblioteca/revistas/pdf_Hort/Hort_1995_108_117_127.pdf"], ["ja_ref2", "https://ucanr.edu/site/center-landscape-urban-horticulture/using-ansi/asabe-s623-slide-estimate-landscape-water"]];
+  function jardinHTML(s, conKc) {
+    if (s.kc) return "";
+    var x = C.jardinDe(s.cultivo, s.j), flores = s.cultivo === "j_flores";
+    return "<section>" + ["a", "d", "m"].map(function (k) {
+      var l = t("ja_" + k + (k === "a" && flores ? "_flores" : "")), tit = t("ja_t_" + k + (k === "a" && flores ? "_flores" : ""));
+      return "<h2>" + tit + "</h2>" + (k === "a" && !flores ? '<p class="suave peq">' + t("ja_ay_" + s.cultivo) + "</p>" : "") + '<div class="' + (l.length === 2 ? "dos" : "tres") + '" role="group" aria-label="' + tit + '">' + l.map(function (et, i) {
+        var j = Object.assign({}, x); j[k] = i;
+        return '<button type="button" class="op" data-a="jardin" data-c="' + k + i + '" data-k="ja' + k + i + '" aria-pressed="' + (x[k] === i) + '">' + et + (conKc ? "<small>Kc " + fmt(C.conJardin(s.cultivo, {}, j).Kc_mid, 2) + "</small>" : "") + "</button>";
+      }).join("") + "</div>";
+    }).join("") + '<p class="suave peq">' + t("como_f_jardin") + " " + JARDIN_WEB.map(function (r) { return '<a href="' + r[1] + '" rel="noopener">' + t(r[0]) + "</a>"; }).join(" · ") + ".</p></section>";
+  }
   // sinQ: en la consulta rapida, sin marco ni caudal; la copa va entonces por lo que se ve
   // sinCopa: en «Instalacion» no sale, esta en «Consumo (Kc)»
   function formRiego(h, s, r, otro, sinQ, sinCopa) {
@@ -1615,8 +1629,10 @@
       h.push(pasoHTML("q", t(as ? "f_q_as" : "f_q"), s.q, as ? 50 : .5, 20000));
     }
     if (!sinQ) h.push(pasoHTML("n", t("f_n"), s.dias.filter(Boolean).length || 3, 1, 7) + "</div>");
+    if (!sinQ && s.sistema === "goteo" && C.JARDIN[s.cultivo]) h.push('<p class="suave peq">' + t("ja_tubo") + "</p>");
     if (!sinQ && (r.nueva || otro || !s.q)) h.push('<p class="suave peq">' + t(s.q ? "partida" : "partida_q") + "</p>");
     if (C.ARBOLES[s.cultivo] && !sinCopa) h.push(copaHTML(s, s.sistema === "goteo" && !sinQ));
+    if (C.JARDIN[s.cultivo] && !sinCopa) h.push(jardinHTML(s));
   }
   // Vina sin copa: que Kc publicado se usa, para elegir. Con deficitario o con el Kc del tecnico mandan esos
   var KC_WEB = { fao: "https://www.fao.org/4/x0490e/x0490e0b.htm", cicytex: "https://cicytex.juntaex.es/documents/46972/95615/Manual+pr%C3%A1ctico+de+riego+de+vid+para+vinificaci%C3%B3n/62791961-1bf0-412c-9e4d-265208cb6942", cajamar: "https://core.ac.uk/download/480703149.pdf", albacete: "https://doi.org/10.1016/j.agwat.2012.05.009" };
@@ -2232,12 +2248,13 @@
       if (ruta().v === "arboles") { ponSueloArboles(ruta().p, S.TACTO[k], k); app.querySelector('[data-k="ts' + k + '"]').focus({ preventScroll: true }); return; }
       borrador.tacto = k; borrador.sector.suelo = S.TACTO[k]; borrador.abierto = !borrador.sueloFuera; pintar();
     },
+    jardin: function (e) { var s = borrador.sector, k = e.getAttribute("data-c"); s.j = C.jardinDe(s.cultivo, s.j); s.j[k.charAt(0)] = +k.charAt(1); if (borrador.co) return formConsulta(); borrador.abierto = opAbierto(); pintar(); },
     copa: function (e) { var s = borrador.sector, k = +e.getAttribute("data-c"); s.copa = s.copa === k && !(s.sistema === "goteo" && s.c) ? 0 : k; delete s.c; if (borrador.co) return formConsulta(); borrador.abierto = opAbierto(); pintar(); },
     cultivo: function (e) {
       var c = e.getAttribute("data-c");
       if (borrador.sector && ruta().v === "sector") {
         var nuevo = !borrador.para.sectores[borrador.i];
-        if (nuevo) borrador.sector = Object.assign(S.sectorNuevo(c), { suelo: borrador.sector.suelo }); else { ["c", "kc", "fk", "res", "envero", "mes"].forEach(function (x) { delete borrador.sector[x]; }); delete borrador.rv; borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; delete borrador.sector.epocas; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
+        if (nuevo) borrador.sector = Object.assign(S.sectorNuevo(c), { suelo: borrador.sector.suelo }); else { ["c", "j", "kc", "fk", "res", "envero", "mes"].forEach(function (x) { delete borrador.sector[x]; }); delete borrador.rv; borrador.sector.cultivo = c; delete borrador.sector.rdc; delete borrador.sector.tope; delete borrador.sector.epocas; borrador.sector.copa = 0; borrador.sector.inicio = ""; borrador.sector.fase = "calendario"; olvida(borrador.sector); }
         pintar();
       } else {
         borrador.cultivo = c; borrador.sector = null;
