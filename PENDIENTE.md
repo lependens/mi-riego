@@ -55,6 +55,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Zonas numeradas en «Tu parcela» y en «Ver en el mapa», con leyenda en el mapa y los mismos números en la lista (29-12).
 - [x] Juntar en una finca parcelas que ya existen, ampliarla o cambiarla desde el inicio, y preguntar por la finca al añadir una parcela (29-12).
 - [x] Pantalla de la parcela ordenada: riego, dibujo y semana arriba; el resto, en celdas con nombre corto (29-12).
+- [x] Días de riego siempre a la vista, límite de litros al día compartido por la finca, y necesidades en L/m² con los totales en un desplegable (30-12).
+- [ ] Límite de litros al día: no cuenta los árboles sueltos.
 - [x] Aviso de versión nueva con botón para actualizar (29-12). Sale a partir de la publicación siguiente.
 - [ ] Aviso de versión nueva: probarlo en Android y iPhone con la app instalada.
 - [x] «Dar mi opinión» en «Más»: abre el correo con tres preguntas, sin datos de las parcelas (30-12).

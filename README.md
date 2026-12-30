@@ -15,6 +15,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Si tienes frutales sueltos que riegas con manguera, los marcas en el mapa con su símbolo, mides el caudal de la manguera con un cubo (de litros conocidos o pesándolo) y te dice cuántos minutos necesita cada uno. Un cronómetro te lleva de árbol en árbol, sin alarmas, y lo apunta en el cuaderno.
 - Marcas si es regadío o secano. En secano no se calcula riego, pero puedes apuntar tareas y cosechas.
 - La pantalla de cada parcela enseña primero el riego, el dibujo con la zona elegida resaltada, las necesidades, el agua del suelo y los días de riego. El resto se abre desde celdas con nombre corto: «Mi cultivo», «Instalación», «Suelo», «Agua del año»…
+- Los días de riego, de lunes a domingo, están siempre a la vista con las horas de cada uno. Si la finca tiene un límite de litros al día, la app avisa cuando no cabe y propone qué días añadir. Las necesidades salen en litros por m², y los litros totales, en un desplegable.
 - «Consumo (Kc)» enseña cómo cambia el Kc con las fechas y dónde estás hoy, y cuánto cambia al marcar la fase o la copa.
 - «Recortes del riego»: en cualquier cultivo de regadío, de qué fecha a qué fecha quieres dar menos agua y qué parte de la necesidad (ETc) cubres. En viña, almendro y olivo hay además recortes de ensayos publicados, con un mínimo que pones tú.
 - También sirve para jardines: césped, flores, rastreras, aromáticas, arbustos o variado. Dices cuánta agua piden las plantas, cuánto suelo tapan y cómo es el sitio.
