@@ -122,7 +122,7 @@
   }
   function hechoDe(p, s) {
     var d = datos[regionDe(p).id];
-    return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0], lluvia: Q.lluvias(apuntes, p.id), hist: s.res && s.res.m === "lluvia" ? pasadaDe(p, d) : null };
+    return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0], antes: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_pasada) : null, lluvia: Q.lluvias(apuntes, p.id), hist: s.res && s.res.m === "lluvia" ? pasadaDe(p, d) : null };
   }
   // Color y texto de un sector hoy
   function situacion(p, s) {
@@ -822,7 +822,7 @@
       '<polyline class="nivel" points="' + pts.slice(0, hoy + 1).join(" ") + '"/><polyline class="nivel previsto" points="' + pts.slice(hoy).join(" ") + '"/><circle cx="' + pts[7].split(",")[0] + '" cy="' + pts[7].split(",")[1] + '" r="4.5"/></svg><div>' + l.map(function (q, j) {
         return '<button type="button" data-a="suelo" data-i="' + j + '" data-k="su' + j + '" aria-pressed="' + (j === hoy) + '" aria-label="' + frase(q, j, hoy, d).replace(/<[^>]+>/g, "") + '">' + t("letras")[j] + "</button>";
       }).join("") + '</div></div><ul class="leyenda"><li><i class="c-gasta"></i>' + t("su_l_gasta") + '</li><li><i class="c-lluvia"></i>' + t("t_lluvia") + '</li><li><i class="c-riego"></i>' + t("t_riego") + '</li><li><i class="raya"></i>' + t("su_l_queda") + '</li></ul><p id="suelo_dia" aria-live="polite">' + frase(l[hoy], hoy, hoy, d) + "</p><p>" +
-      (fin < -.05 ? t("su_fin", { mm: fmt(-fin, 1) }) : t("su_fin_ok")) + '</p><p class="suave peq">' + t("su_nota") + "</p></section>";
+      (fin < -.05 ? t("su_fin", { mm: fmt(-fin, 1) }) : t("su_fin_ok")) + '</p><p class="suave peq">' + t("su_nota" + (x.sobraRiego ? "_s" : "")) + "</p></section>";
   }
 
   // ------------------------------------------------------------ lluvia medida en la parcela
@@ -1033,7 +1033,7 @@
     return "<p><strong>" + (x.sinDias ? lm2(v) : x.n > 1 ? t(x.regado ? "lm_cada" : "lm_dos", { a: lm2(v / x.n), b: lm2(v) }) : x.regado ? t("lm_cada", { a: lm2(v) }) : t("lm_sem", { b: lm2(v) })) + "</strong></p>";
   }
   function totalesHTML(p, s, x) {
-    var m = m2Regados(p, s.id), l = [["necesita", x.etc], [x.reserva && x.reserva.mm >= .05 ? "rv_barra" : "llovido", x.lluvia]];
+    var m = m2Regados(p, s.id), l = [["necesita", x.etc], [x.sobraRiego || x.reserva && x.reserva.mm >= .05 ? "rv_barra" : "llovido", x.lluvia]];
     if (x.estado !== "nada") l.push(["to_riego", x.bruta]);
     if (x.regado) l.push(["to_ya", x.regado]);
     if ((x.estado === "riega" || x.estado === "sin_caudal") && !x.sinDias) l.push(["to_cada", (x.falta === undefined ? x.bruta : x.falta) / x.n]);
@@ -1106,6 +1106,7 @@
     h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + nombreSector(p, i)) + (ok ? "<br>" + rango(d) : "") + (sup ? "<br>" + sup : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + (arb ? situacion(p, s).txt : titular(x)) + "</p>" + (tandasTxt(x.minutos, x) ? "<p><strong>" + t("cada_tandas", { x: tandasTxt(x.minutos, x) }) + "</strong></p>" : "") + "<p>" + (arb ? hayArboles(p) ? arb.det : t("va_det") : cantidad(x, s)) + "</p>" + lm2HTML(x) + "</div>");
     h.push(avisosIndice(false));
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
+    if (x.perdido) h.push('<p class="ojo-t" id="perdido">' + t(x.perdido.seguro ? "pe_si" : "pe_quiza", { mm: fmt(x.perdido.mm, 0) }) + "</p>");
     if (x.masDias && !S.imposible(x)) h.push('<button type="button" class="boton" data-a="masdias" data-n="' + x.masDias + '" data-k="masdias">' + t(x.masDias === 7 ? "ta_diario" : "ta_dias", { n: x.masDias }) + "</button>");
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
     if (x.estado === "acabado") h.push('<div class="dos"><button type="button" class="op" data-a="sigue">' + t("si_sigue") + '</button><button type="button" class="op" data-a="recogido">' + t("no_sigue") + "</button></div>");
@@ -1121,7 +1122,7 @@
     if (x.etc !== undefined && !S.sueloDicho(s)) h.push('<p class="aviso peq">' + t("suelo_nose") + ' <a href="#/p/' + p.id + "/suelo/" + i + '">' + t("suelo_ir") + "</a></p>");
     if (x.etc !== undefined) {
       var barra = function (et, v, c) { return '<div><div class="barra"><span>' + t(et) + "</span><strong>" + lm2(v) + '</strong></div><div style="background:' + c + ";width:" + (x.etc > 0 ? Math.max(0, Math.min(100, v / x.etc * 100)) : 0).toFixed(1) + '%"></div></div>'; };
-      h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra(x.reserva && x.reserva.mm >= .05 ? "rv_barra" : "llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") + (x.reserva ? '<p class="peq' + (x.reserva.k ? " ojo-t" : "") + '"><strong>' + reservaTxt(x) + "</strong>" + (x.reserva.k === "" && x.reserva.mm >= .05 ? " " + t("rv_nota") : "") + ' <a href="#/p/' + p.id + "/suelo/" + i + '">' + t("rv_ir") + "</a></p>" : "") + (x.recorte ? '<p class="peq"><strong>' + recorteTxt(x) + "</strong></p>" : "") +
+      h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra(x.sobraRiego || x.reserva && x.reserva.mm >= .05 ? "rv_barra" : "llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") + (x.reserva ? '<p class="peq' + (x.reserva.k ? " ojo-t" : "") + '"><strong>' + reservaTxt(x) + "</strong>" + (x.reserva.k === "" && x.reserva.mm >= .05 ? " " + t("rv_nota") : "") + ' <a href="#/p/' + p.id + "/suelo/" + i + '">' + t("rv_ir") + "</a></p>" : "") + (x.sobraRiego ? '<p class="peq" id="sobra"><strong>' + t("pe_sobra", { mm: fmt(x.sobraRiego, 0) }) + "</strong> " + t("rv_nota") + "</p>" : "") + (x.recorte ? '<p class="peq"><strong>' + recorteTxt(x) + "</strong></p>" : "") +
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + totalesHTML(p, s, x) + "</section>");
     }
     h.push("</div><div>");
@@ -1133,7 +1134,7 @@
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
         '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + (tipo === "exp" ? errores(reg, "et0_prevista") : t(tipo, { a: fmt(x.punto.alt, 0) })) + "</p></div>");
       h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errores(reg, "et0_estimada"), errores(reg, "et0_prevista"), errores(reg, "lluvia")].concat(otrosErrores(reg)).map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
-        (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (x.cabe ? "<p>" + t(s.cultivo === "aguacate" ? "como_cabe_ag" : "como_cabe", { h: horas(x.cabe) }) + "</p>" : "") + "<p>" + fuenteKc(s) + "</p>" + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
+        (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (x.cabe ? "<p>" + t(s.sistema !== "goteo" ? "como_cabe_no" : s.cultivo === "aguacate" ? "como_cabe_ag" : "como_cabe", { h: horas(x.cabe) }) + "</p>" : "") + "<p>" + fuenteKc(s) + "</p>" + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
         '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] || s.cultivo === "olivo" ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
     h.push('<a class="boton plano" href="#/p/' + p.id + '/editar">' + t("editar") + "</a>");

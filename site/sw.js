@@ -5,7 +5,7 @@
 // y solo se borran y se leen las propias.
 var PROPIAS = "mi-riego-";
 var CACHE = "mi-riego-v2";
-var BASE = ["./", "app.css?v=34", "balance.js?v=3", "cultivos.js?v=15", "goteros.js?v=2", "reserva.js?v=1", "sectores.js?v=36", "polygon-clipping.js?v=1", "zonas.js?v=2", "cuaderno.js?v=7", "fotos.js?v=1", "tiempo.js?v=1", "arboles.js?v=6", "suelos.js?v=1", "informe.js?v=1", "epocas.js?v=2", "textos.js?v=46", "app.js?v=48",
+var BASE = ["./", "app.css?v=34", "balance.js?v=3", "cultivos.js?v=15", "goteros.js?v=2", "reserva.js?v=1", "sectores.js?v=37", "polygon-clipping.js?v=1", "zonas.js?v=2", "cuaderno.js?v=7", "fotos.js?v=1", "tiempo.js?v=1", "arboles.js?v=6", "suelos.js?v=1", "informe.js?v=1", "epocas.js?v=2", "textos.js?v=47", "app.js?v=49",
   "fuentes/archivo.woff2", "app.webmanifest", "icono-192.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE.map(function (u) { return new Request(u, { cache: "no-cache" }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {
