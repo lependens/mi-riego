@@ -350,6 +350,12 @@
       var x = de[a.id];
       h.push('<a class="aviso toca-a" href="#/p/' + x.p.id + (a.k === "acabado" || a.k === "sin_dias" ? "/" : a.k === "sin_fecha" ? "/cultivo/" : "/inst/") + x.i + '"><span><strong>' + t(a.k === "sin_dias" ? "hoja_sin_dia" : a.k === "imposible" ? "sin_caudal" : a.k) + "</strong><span>" + sitioTxt(x) + "</span></span></a>");
     });
+    S.fincas(parcelas).forEach(function (g) {
+      (g.nombre ? g.parcelas.slice(0, 1) : g.parcelas).forEach(function (p) {
+        var c = cargaDia(p); if (!c || !c.pasa.length) return;
+        h.push('<a class="aviso toca-a" href="#/p/' + c.l.filter(function (x) { return x.on[c.pasa[0]]; }).concat({ id: p.id })[0].id + '"><span><strong>' + t("ld_casa") + "</strong><span>" + esc(g.nombre || p.nombre) + ": " + listaDias(c.pasa) + "</span></span></a>");
+      });
+    });
     parcelas.forEach(function (p) {
       var x = arbolesHoy(p); if (!x.r && !x.toca) return;
       h.push('<a class="aviso toca-a arbolada" href="#/p/' + p.id + "/arboles" + (x.r ? "/ruta" : "") + '"><span><strong>' + (x.r ? t("ar_seguir") : x.txt) + "</strong><span>" + esc(p.nombre) + (x.r ? "" : " · " + x.det) + "</span></span></a>");
@@ -1020,6 +1026,73 @@
   }
 
   // ------------------------------------------------------------ una parcela
+  // Litros por m2 de cada riego y de la semana; y los totales de la zona, si se sabe su superficie
+  function lm2(v) { return fmt(v, 1) + "\u00a0L/m²"; }
+  function litros(v) { return v >= 1e6 ? m3(v / 1000) : fmt(v < 100 ? Math.round(v) : Math.round(v / 10) * 10, 0) + "\u00a0L"; }
+  function lm2HTML(x) {
+    if (x.estado !== "riega" && x.estado !== "sin_caudal") return "";
+    var v = x.falta === undefined ? x.bruta : x.falta;
+    return "<p><strong>" + (x.sinDias ? lm2(v) : x.n > 1 ? t(x.regado ? "lm_cada" : "lm_dos", { a: lm2(v / x.n), b: lm2(v) }) : x.regado ? t("lm_cada", { a: lm2(v) }) : t("lm_sem", { b: lm2(v) })) + "</strong></p>";
+  }
+  function totalesHTML(p, s, x) {
+    var m = m2Regados(p, s.id), l = [["necesita", x.etc], [x.sobraRiego || x.reserva && x.reserva.mm >= .05 ? "rv_barra" : "llovido", x.lluvia]];
+    if (x.estado !== "nada") l.push(["to_riego", x.bruta]);
+    if (x.regado) l.push(["to_ya", x.regado]);
+    if ((x.estado === "riega" || x.estado === "sin_caudal") && !x.sinDias) l.push(["to_cada", (x.falta === undefined ? x.bruta : x.falta) / x.n]);
+    return '<details id="totales"><summary>' + t("to_t") + '</summary><div><ul class="aguas">' + l.map(function (q) { return "<li><span>" + t(q[0]) + "</span><span>" + (m ? "<strong>" + litros(q[1] * m) + "</strong> · " : "") + lm2(q[1]) + "</span></li>"; }).join("") + '</ul><p class="suave peq">' + (m ? t("to_sup", { m: m2(m) }) : t("to_sin")) + " " + t("to_eq") + "</p></div></details>";
+  }
+
+  // ------------------------------------------------------------ dias de riego y limite de litros al dia
+  // Lo que falta por regar esta semana en todas las zonas que comparten el limite. sin: zonas que riegan y no se sabe su superficie
+  function cargaDia(p) {
+    var lim = S.limiteDia(parcelas, p), o = { lim: lim, l: [], sin: [], ya: 0, hoy: -1, de: {} };
+    if (!lim) return null;
+    S.grupo(parcelas, p).forEach(function (q) {
+      if (sinDatos(q)) return;
+      q.sectores.forEach(function (s, i) {
+        if (s.secano || s.varios) return;
+        var r = planDe(q, s), h = hechoDe(q, s), m = m2Regados(q, s.id), id = q.id + "/" + i, pide = r.estado === "riega" || r.estado === "sin_caudal";
+        o.hoy = h.hoy; o.ya += h.mm[h.hoy] * m; o.de[id] = { p: q, i: i, s: s };
+        if (!pide) return;
+        if (!m) { o.sin.push(id); return; }
+        var puede = h.mm.map(function (v, j) { return j >= h.hoy && !v; });
+        o.l.push({ id: id, litros: (r.falta === undefined ? r.bruta : r.falta) * m, on: puede.map(function (v, j) { return v && s.dias[j]; }), puede: puede });
+      });
+    });
+    return o.hoy < 0 ? null : Object.assign(o, S.reparto(o.l, lim, o.hoy, o.ya));
+  }
+  function listaDias(l) { l = l.map(function (j) { return t("dias")[j]; }); return l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " " + t("y") + " " + l[l.length - 1]; }
+  function limiteHTML(p, i) {
+    var lim = S.limiteDia(parcelas, p), ir = ' <a href="#/p/' + p.id + "/inst/" + i + '">' + t(lim ? "rv_ir" : "ld_pon") + "</a>", o = cargaDia(p);
+    if (!lim) return '<p class="peq">' + t("ld_no") + ir + "</p>";
+    if (!o) return '<p class="peq">' + t("ld_hay", { l: litros(lim) }) + ir + "</p>";
+    var nom = function (id) { var x = o.de[id]; return S.grupo(parcelas, p).length > 1 ? sitioTxt(x) : nombreSector(x.p, x.i); }, max = Math.max.apply(null, o.dias.slice(o.hoy)), h = "";
+    if (o.pasa.length) {
+      h = '<div class="aviso" role="status"><p><strong>' + t(o.pasa.length > 1 ? "ld_pasan" : "ld_pasa", { d: mayus(listaDias(o.pasa)), l: litros(lim) }) + "</strong></p>";
+      if (o.mas) h += "<p>" + t("ld_mas") + '</p><ul class="peq">' + o.mas.map(function (x) { return "<li>" + nom(x.id) + ": " + listaDias(x.dias) + "</li>"; }).join("") + '</ul><button type="button" class="boton" data-a="cabe" data-k="cabe">' + t("ld_anade") + "</button>";
+      else h += "<p>" + (o.falta ? t("ld_falta", { l: litros(o.falta) }) : t("ld_mano")) + "</p>";
+      h += "</div>";
+    }
+    return h + '<p class="peq">' + (o.pasa.length ? t("ld_hay", { l: litros(lim) }) : max > 0 ? t("ld_cabe", { x: litros(max), l: litros(lim) }) : t("ld_hay", { l: litros(lim) })) + ir + "</p>" +
+      (o.sin.length ? '<p class="aviso peq">' + t("ld_sin", { z: o.sin.map(nom).join(", ") }) + "</p>" : "");
+  }
+  // De lunes a domingo, siempre a la vista: que dias se riega y, si toca, cuanto (horas:minutos) o lo ya regado
+  function diasHTML(p, i, x) {
+    var s = p.sectores[i], h = sinDatos(p) ? null : hechoDe(p, s), riega = x.estado === "riega" && !x.sinDias && !S.imposible(x);
+    return '<section id="dias"><h2>' + t("dias_t") + "</h2>" + (x.estado === "nada" || x.estado === "hecho" ? "<p>" + t("dias_" + x.estado) + "</p>" : "") + '<div class="semana">' + s.dias.map(function (on, j) {
+      var ya = h && h.mm[j] > 0, toca = riega && on && j >= h.hoy && !ya, m = x.minutos;
+      return '<button type="button" data-a="dia" data-i="' + j + '" data-k="d' + j + '" aria-pressed="' + on + '"' + (h && j === h.hoy ? ' class="es-hoy"' : "") + ' aria-label="' + t("dias")[j] + (h && j === h.hoy ? ", " + t("llu_hoy").toLowerCase() : "") + (ya ? ", " + t("ya_regado") : toca ? ", " + horas(m) : "") + '"><span>' + t("letras")[j] +
+        '</span><svg aria-hidden="true" width="16" height="20" viewBox="0 0 18 22"><path d="M9 1c4 5.2 7.500 9 7.500 13a7.500 7.500 0 0 1-15 0C1.500 10 5 6.200 9 1z" fill="currentColor"/></svg><small>' + (ya ? "✓" : toca ? Math.floor(m / 60) + ":" + (m % 60 < 10 ? "0" : "") + m % 60 : "") + "</small></button>";
+    }).join("") + '</div><p class="suave peq">' + t("dias_ayuda") + (riega ? " " + t("dias_horas") : "") + "</p>" + limiteHTML(p, i) + '<label class="campo" for="tope">' + t("ta_max") + '<select id="tope"><option value="0">' + t("ta_sin") + "</option>" + S.TOPES.map(function (k) {
+      return '<option value="' + k + '"' + (s.max === k ? " selected" : "") + ">" + t("hora", { h: k }) + "</option>";
+    }).join("") + '</select></label><p class="suave peq">' + t(x.tanda && x.tanda.n > 1 ? "ta_junta" : "ta_ay") + "</p></section>";
+  }
+  // En «Instalacion»: el limite, que vale para toda la finca
+  function formLimite(p) {
+    var n = S.grupo(parcelas, p).length, v = borrador.ldia === undefined ? S.limiteDia(parcelas, p) : borrador.ldia;
+    return "<section><h2>" + t("ld_t") + '</h2><label class="campo" for="ldia">' + t("ld_et") + '<input id="ldia" data-f="ldia" inputmode="numeric" autocomplete="off" value="' + (v ? fmt(v, 0) : "") + '"></label><p class="suave peq">' + (n > 1 ? t("ld_finca", { f: esc(p.finca), n: n }) : t("ld_parcela")) + " " + t("ld_ay") + "</p></section>";
+  }
+
   function ver(r) {
     var p = r.p, i = r.i, s = p.sectores[i], h = [];
     if (!s) return ir("#/p/" + p.id + "/arboles", true);
@@ -1032,7 +1105,7 @@
       }).join("") + "</div>");
     }
     var mia = zonasDe(p).length ? m2Neto(p, s.id) : 0, arb = s.varios && arbolesHoy(p), sup = mia ? m2(mia) : superficie(p);
-    h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + nombreSector(p, i)) + (ok ? "<br>" + rango(d) : "") + (sup ? "<br>" + sup : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + (arb ? situacion(p, s).txt : titular(x)) + "</p>" + (tandasTxt(x.minutos, x) ? "<p><strong>" + t("cada_tandas", { x: tandasTxt(x.minutos, x) }) + "</strong></p>" : "") + "<p>" + (arb ? hayArboles(p) ? arb.det : t("va_det") : cantidad(x, s)) + "</p></div>");
+    h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + nombreSector(p, i)) + (ok ? "<br>" + rango(d) : "") + (sup ? "<br>" + sup : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + (arb ? situacion(p, s).txt : titular(x)) + "</p>" + (tandasTxt(x.minutos, x) ? "<p><strong>" + t("cada_tandas", { x: tandasTxt(x.minutos, x) }) + "</strong></p>" : "") + "<p>" + (arb ? hayArboles(p) ? arb.det : t("va_det") : cantidad(x, s)) + "</p>" + lm2HTML(x) + "</div>");
     h.push(avisosIndice(false));
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (x.perdido) h.push('<p class="ojo-t" id="perdido">' + t(x.perdido.seguro ? "pe_si" : "pe_quiza", { mm: fmt(x.perdido.mm, 0) }) + "</p>");
@@ -1050,20 +1123,13 @@
     if (x.adulto) h.push('<p class="aviso peq"><strong>' + t("adulto_t") + "</strong> " + t("adulto") + ' <a href="#/p/' + p.id + "/kc/" + i + '">' + t("adulto_ir") + "</a></p>");
     if (x.etc !== undefined && !S.sueloDicho(s)) h.push('<p class="aviso peq">' + t("suelo_nose") + ' <a href="#/p/' + p.id + "/suelo/" + i + '">' + t("suelo_ir") + "</a></p>");
     if (x.etc !== undefined) {
-      var barra = function (et, v, c) { return '<div><div class="barra"><span>' + t(et) + "</span><strong>" + fmt(v, 1) + ' mm</strong></div><div style="background:' + c + ";width:" + (x.etc > 0 ? Math.max(0, Math.min(100, v / x.etc * 100)) : 0).toFixed(1) + '%"></div></div>'; };
+      var barra = function (et, v, c) { return '<div><div class="barra"><span>' + t(et) + "</span><strong>" + lm2(v) + '</strong></div><div style="background:' + c + ";width:" + (x.etc > 0 ? Math.max(0, Math.min(100, v / x.etc * 100)) : 0).toFixed(1) + '%"></div></div>'; };
       h.push("<section><h2>" + t("porque") + "</h2>" + barra("necesita", x.etc, "var(--sol)") + barra(x.sobraRiego || x.reserva && x.reserva.mm >= .05 ? "rv_barra" : "llovido", x.lluvia, "var(--lluvia)") + barra("toca", x.neta, "var(--agua)") + (x.reserva ? '<p class="peq' + (x.reserva.k ? " ojo-t" : "") + '"><strong>' + reservaTxt(x) + "</strong>" + (x.reserva.k === "" && x.reserva.mm >= .05 ? " " + t("rv_nota") : "") + ' <a href="#/p/' + p.id + "/suelo/" + i + '">' + t("rv_ir") + "</a></p>" : "") + (x.sobraRiego ? '<p class="peq" id="sobra"><strong>' + t("pe_sobra", { mm: fmt(x.sobraRiego, 0) }) + "</strong> " + t("rv_nota") + "</p>" : "") + (x.recorte ? '<p class="peq"><strong>' + recorteTxt(x) + "</strong></p>" : "") +
-        (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + "</section>");
+        (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + totalesHTML(p, s, x) + "</section>");
     }
     h.push("</div><div>");
     if (x.diario) h.push(sueloHTML(x, diaHoy(d), d));
-    if (x.estado === "riega" || x.estado === "sin_caudal" || x.estado === "hecho") {
-      h.push("<section><h2>" + t("dias_t") + '</h2><div class="semana">' + s.dias.map(function (on, j) {
-        return '<button type="button" data-a="dia" data-i="' + j + '" data-k="d' + j + '" aria-pressed="' + on + '" aria-label="' + t("dias")[j] + '"><span>' + t("letras")[j] +
-          '</span><svg aria-hidden="true" width="16" height="20" viewBox="0 0 18 22"><path d="M9 1c4 5.2 7.500 9 7.500 13a7.500 7.500 0 0 1-15 0C1.500 10 5 6.200 9 1z" fill="currentColor"/></svg></button>';
-      }).join("") + '</div><p class="suave peq">' + t("dias_ayuda") + '</p><label class="campo" for="tope">' + t("ta_max") + '<select id="tope"><option value="0">' + t("ta_sin") + "</option>" + S.TOPES.map(function (k) {
-        return '<option value="' + k + '"' + (s.max === k ? " selected" : "") + ">" + t("hora", { h: k }) + "</option>";
-      }).join("") + '</select></label><p class="suave peq">' + t(x.tanda && x.tanda.n > 1 ? "ta_junta" : "ta_ay") + "</p></section>");
-    }
+    if (!s.secano && !s.varios && !x.terminado && x.estado !== "fuera" && x.estado !== "sin_region") h.push(diasHTML(p, i, x));
     h.push("</div></div>", celdasHTML(p, i));
     if (x.punto && !arb) {
       var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
@@ -1587,7 +1653,7 @@
       if (!s.varios && C.ANUALES[s.cultivo]) h.push(inicioHTML(p, s));
       if (!s.varios) h.push("<details" + (borrador.siembra ? " open" : "") + "><summary>" + t("ce_cual", { c: T[lang].cultivos[s.cultivo] }) + "</summary><div>" + cultivosHTML(s.cultivo) + "</div></details>");
     } else if (!riega) h.push("<p>" + t(s.varios ? "va_ay" : "secano_det") + "</p>");
-    else if (r.parte === "inst") { formRiego(h, s, r, false, false, true); formOpciones(h, s); }
+    else if (r.parte === "inst") { formRiego(h, s, r, false, false, true); h.push(formLimite(p)); formOpciones(h, s); }
     else { h.push("<section>" + sueloHTMLForm(s) + "</section>"); formReserva(h, s); }
     if (r.parte === "cultivo" || riega) h.push(guardaHTML(s));
     if (r.parte === "inst") h.push(goterosHTML(p, r.i));
@@ -2179,6 +2245,7 @@
   function leerCampo(inp) {
     var f = inp.getAttribute("data-f"), s = borrador.sector;
     if (f === "tope") s.tope = +inp.value;
+    else if (f === "ldia") borrador.ldia = Math.min(+inp.value.split(",")[0].replace(/\D/g, "") || 0, 1e9);
     else if (f === "rvp") s.res = RV.conParte(s.res, +inp.value);
     else if (f === "envero") { var en = C.enveroOk(inp.value.slice(5)); if (en) s.envero = en; }
     else if (f === "kc") {
@@ -2238,6 +2305,12 @@
       s.dias[j] = !s.dias[j];
       if (!s.dias.some(Boolean)) s.dias[j] = true;
       guardar(); pintar();
+    },
+    // Pone los dias propuestos para que quepa en el limite, en todas las zonas que haga falta
+    cabe: function () {
+      var o = cargaDia(ruta().p); if (!o || !o.mas) return;
+      o.mas.forEach(function (x) { x.dias.forEach(function (j) { o.de[x.id].s.dias[j] = true; }); });
+      aviso = guardar() ? "" : t("no_guarda"); pintar();
     },
     masdias: function (e) { var r = ruta(); r.p.sectores[r.i].dias = S.dias(+e.getAttribute("data-n")); aviso = guardar() ? "" : t("no_guarda"); pintar(); },
     // ¿Sigue en el campo? Dos respuestas, y las dos se pueden cambiar despues
@@ -2440,6 +2513,7 @@
       b.sector.ef = S.eficiencia(b.sector.ef);
       p.sectores[b.i || 0] = S.resembrar(p.sectores[b.i || 0], b.sector, b.siembra);
       if (b.nueva) parcelas = S.enFinca(parcelas.concat([p]), b.juntas.ids, b.juntas.nombre);
+      if (b.ldia !== undefined) S.grupo(parcelas, p).forEach(function (q) { if (b.ldia) q.ldia = b.ldia; else delete q.ldia; });
       var i = b.i || 0; guardar(); borrador = null; ir("#/p/" + p.id + "/" + i, true);
     },
     unir: function (e) {

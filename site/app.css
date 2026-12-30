@@ -438,3 +438,10 @@ main > .dos-col { display: flex; flex-direction: column; gap: .9rem; }
   .dos-col:has(> div:empty) .plano-p > h2 { grid-column: 1 / -1; }
   .dos-col:has(> div:empty) .plano-p > svg { grid-column: 1; grid-row: 2 / span 3; }
 }
+
+/* Dias de riego: horas debajo de cada dia, y hoy con el borde marcado */
+.semana button { height: 82px; gap: .15rem; }
+.semana button small { font-size: .82rem; font-weight: 700; min-height: 1.1em; line-height: 1.1; }
+.semana .es-hoy span { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
+#dias .aviso p { margin: 0 0 .4rem; }
+#dias .aviso ul { margin: 0 0 .6rem; padding-left: 1.2rem; }
