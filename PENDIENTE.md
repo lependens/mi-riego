@@ -23,6 +23,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Duración de los anuales según la época (FAO-56, tabla 11) y pregunta «¿sigue en el campo?» al acabar el ciclo, en vez de dejar de dar riego (28-12, PR #16).
 - [x] Trece cultivos más con su consumo y su fuente, y regadío o secano por zona (29-12).
 - [x] Algarrobo en regadío con ET0 y un Kc estimado por mes y copa (29-12).
+- [x] Diecinueve cultivos más de la FAO-56 (hortalizas, cereal, forraje e industriales), césped de clima fresco y cinco tipos de jardín (30-12).
+- [ ] Sin añadir: arroz (se riega por inundación), fresa y frutos rojos (casi siempre bajo plástico), garbanzo, kiwi y colza (la FAO-56 no da la duración de sus fases) y tabaco (sin fuente leída).
+- [ ] Jardín: contrastar los coeficientes en un jardín real. Tras plantar hacen falta riegos más seguidos y la app no los calcula.
 - [ ] Algarrobo: buscar un Kc medido, y con qué copa. El del Algarve sale de documentación, no de un ensayo.
 - [ ] Níspero: leer la tabla de Pereira et al. (2023, Irrigation Science) o la del IVIA y añadirlo.
 - [ ] Higuera: contrastar con el original de Rodríguez y Valdés (1999) y con el lisímetro del CICYTEX.

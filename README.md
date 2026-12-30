@@ -18,6 +18,7 @@ Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una
 - Los días de riego, de lunes a domingo, están siempre a la vista con las horas de cada uno. Si la finca tiene un límite de litros al día, la app avisa cuando no cabe y propone qué días añadir. Las necesidades salen en litros por m², y los litros totales, en un desplegable.
 - «Consumo (Kc)» enseña cómo cambia el Kc con las fechas y dónde estás hoy, y cuánto cambia al marcar la fase o la copa.
 - «Recortes del riego»: en cualquier cultivo de regadío, de qué fecha a qué fecha quieres dar menos agua y qué parte de la necesidad (ETc) cubres. En viña, almendro y olivo hay además recortes de ensayos publicados, con un mínimo que pones tú.
+- También sirve para jardines: césped, flores, rastreras, aromáticas, arbustos o variado. Dices cuánta agua piden las plantas, cuánto suelo tapan y cómo es el sitio.
 - Calcula lo que consume el cultivo, descuenta la lluvia caída y lo convierte en horas.
 - En los cultivos anuales, enseña en qué día y fase están. Si ya cubren el suelo o has terminado, lo marcas y la dosis cambia.
 - Si un riego es largo, propone repartirlo en más días. También puedes poner cuántas horas seguidas riegas como mucho, y lo parte en tandas. El agua de la semana no cambia.
@@ -46,8 +47,10 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 - Horas seguidas de goteo que caben en las raíces: método del IFAPA para aguacate ([Martínez-Ferri y otros, 2021](https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/32ee03ab-2ea6-489b-926f-0bb126945700/download)). En los demás cultivos usamos las raíces de la FAO-56: es una decisión nuestra, y en árboles de raíz profunda puede dar demasiadas horas.
 - Agua guardada del invierno (apagada de partida): lo que dice el usuario o la lluvia y la ET0 de Open-Meteo sin corregir, desde el 1 de octubre. Cuenta la mitad y se puede cambiar. No está probada en campo ni se ha medido su error.
 - Previsión del tiempo del resumen: viene de Open-Meteo y no hemos medido cuánto acierta. Los umbrales de los avisos (2 °C, 15 km/h, 5 mm) son orientativos.
-- Ajuste por la copa del árbol, los 25 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
+- Ajuste por la copa del árbol, los 44 cultivos añadidos (FAO-56, IVIA y otras fuentes, citadas en `cultivos.js` y en la app) y el descuento del riego ya hecho.
 - Algarrobo: Kc estimado, no medido. Parte de los valores de la [Dirección de Agricultura del Algarve](https://www.drapalgarve.gov.pt/images/destaques/Livro_WEB_Rega_Culturas.pdf) (Rosa, 2019), con su ahorro por goteo, y solo de abril a julio. El ajuste por copa es un supuesto nuestro. Níspero: no está, por no haber podido leer sus valores.
+- Jardín (flores, rastreras, aromáticas, arbustos y variado): coeficientes estimados, no medidos, para mantener el aspecto. Salen del [método del coeficiente de jardín](https://www.mapa.gob.es/ministerio/pags/biblioteca/revistas/pdf_Hort/Hort_1995_108_117_127.pdf) (Horticultura 108, 1995) y de los [valores de la Universidad de California](https://ucanr.edu/site/center-landscape-urban-horticulture/using-ansi/asabe-s623-slide-estimate-landscape-water). La profundidad de sus raíces es un supuesto nuestro.
+- Ajo: la FAO-56 no da la duración de sus fases; se usa la de la cebolla de otoño.
 - Higuera: valores leídos en un estudio que cita el original, no en el original.
 - Riego deficitario: recortes de ensayos de Extremadura, Andalucía y Cataluña, que pueden no valer igual en otras zonas. El envero parte del 1 de agosto, o de la fecha publicada si hay una a menos de 100 km, y se puede cambiar. Los recortes de «Mis fechas» no llevan ensayo detrás: los decide cada uno.
 - Tipo de suelo: solo hay dos (franco arenoso y franco arcillo-limoso, de la FAO-56). La guía usa la [prueba del anillo de la FAO](https://www.fao.org/fileadmin/user_upload/GSP/GSDP/Field_exercises/New_Format_ES/P01a-Texture-Ring-ES.pdf); juntar en dos sus resultados es una decisión nuestra. En suelos muy arenosos o con muchas piedras, la app cuenta más agua guardada de la que hay.
@@ -99,6 +102,6 @@ App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quant
 
 **Errors mesurats:** es veuen a l'app, a «Com ho calculam?». Surten d'estudis publicats a [Capitulo-2](https://github.com/lependens/Capitulo-2) i es llegeixen del seu [índex de dades](https://lependens.github.io/Capitulo-2/data/v1/indice.json). Són errors de l'ET0 i de la pluja, no de les hores de reg.
 
-**Què no està validat:** encara no s'ha comprovat res al camp. Tampoc el creixement de les arrels dels cultius anuals, l'ajust per la capçada, els 25 cultius afegits ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
+**Què no està validat:** encara no s'ha comprovat res al camp. Tampoc el creixement de les arrels dels cultius anuals, l'ajust per la capçada, els 44 cultius afegits, els coeficients de jardí (estimats, no mesurats) ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
 
 **Com col·laborar:** explica què falla o què hi falta a [Issues](https://github.com/lependens/mi-riego/issues). És públic: no hi posis noms ni la ubicació d'una finca.

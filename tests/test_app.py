@@ -45,7 +45,7 @@ class Calculo(unittest.TestCase):
         self.assertEqual(e("[E.de('cesped','a',7),E.de('pistacho','b',7)]"), [None, None])
         self.assertEqual(e("[E.tramos(1<<11|1|2),E.tramos(4095),E.tramos(8|32)]"), [[[11, 1]], [[0, 11]], [[3, 3], [5, 5]]])
         # todos los cultivos de la lista son de la app, y solo faltan los que no estan en la fuente
-        self.assertEqual(sorted(e("Object.keys(S.PARTIDA).filter(c=>!E.de(c,'b',0))")), ["cesped", "pistacho"])
+        self.assertEqual(sorted(e("Object.keys(S.PARTIDA).filter(c=>!E.de(c,'b',0))")), ["cesped", "cesped_frio", "j_arbustos", "j_aromaticas", "j_flores", "j_mixto", "j_rastreras", "maiz_dulce", "pistacho", "pradera"])
         self.assertEqual(e("E.CULTIVOS.filter(c=>!S.PARTIDA[c])"), [])
         g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{mes:%s})]}]})[0].sectores[0].mes||null"
         self.assertEqual(self.js(g % "{a:4,b:9999}"), {"a": 4})
@@ -509,6 +509,34 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("Object.keys(C.EXTRA).concat(Object.keys(C.ESTUDIADOS)).sort()"), self.js("Object.keys(S.PARTIDA).sort()"))
         self.assertEqual(self.js("C.GRUPOS.flatMap(g=>g[1]).sort()"), self.js("Object.keys(S.PARTIDA).sort()"))      # todos salen una vez en las listas
 
+    def test_todos_los_cultivos_dan_riego_y_texto(self):
+        # cada cultivo de la lista, sembrado hace 60 dias o por su calendario, da una necesidad con sentido
+        x = self.js("Object.keys(S.PARTIDA).map(c=>[c,S.plan(d,R,p,Object.assign(S.sectorNuevo(c),{secano:false,inicio:C.ANUALES[c]?'2027-04-15':''})).etc])")
+        for c, etc in x:
+            with self.subTest(c):
+                self.assertTrue(etc == etc and .1 * 42 < etc < 1.25 * 42, etc)
+        malas = self.js("Object.keys(C.ANUALES).filter(c=>!C.de(c).fases_dias||C.de(c).fases_dias.length!==4)")
+        self.assertEqual(malas, [])
+
+    def test_jardin(self):
+        kc = lambda c, j="null": round(self.js(f"C.conJardin('{c}',C.de('{c}'),{j}).Kc_mid"), 4)
+        # sin tocar nada, el valor publicado; y el que lleva la tabla de cultivos es el mismo
+        self.assertEqual([kc(c) for c in ("j_flores", "j_rastreras", "j_aromaticas", "j_arbustos", "j_mixto")], [.8, .5, .3, .5, .55])
+        self.assertEqual(self.js("Object.keys(C.JARDIN).filter(c=>Math.abs(C.conJardin(c,{}).Kc_mid-C.de(c).Kc_mid)>1e-9)"), [])
+        self.assertEqual([kc("j_flores", "{a:0}"), kc("j_rastreras", "{a:2,d:0,m:0}"), kc("j_arbustos", "{a:0,m:2}"), kc("j_mixto", "{a:2,d:2,m:2}")], [.5, .175, .26, 1.386])
+        self.assertEqual(kc("j_flores", "{a:2,d:9,m:'x'}"), .8)                                  # lo que no vale, de partida
+        self.assertEqual(self.js("C.conJardin('olivo',C.de('olivo'),{a:0}).Kc_mid"), .55)       # en lo demas no hace nada
+        e = lambda x: self.js(f"S.plan(d,R,p,Object.assign(S.sectorNuevo('j_rastreras'),{x})).etc")
+        self.assertAlmostEqual(e("{}"), .5 * 42)
+        self.assertAlmostEqual(e("{j:{a:2,d:2,m:2}}"), .84 * 42)
+        self.assertAlmostEqual(e("{j:{a:2},kc:Array(12).fill(.4)}"), .4 * 42)                    # manda el Kc del tecnico
+        g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign(S.sectorNuevo('%s'),{j:%s})]}]})[0].sectores[0].j||null"
+        self.assertEqual(self.js(g % ("j_mixto", "{a:0,d:'x'}")), {"a": 0, "d": 2, "m": 1})
+        self.assertIsNone(self.js(g % ("olivo", "{a:0}")))
+
+    def test_esparrago(self):       # perenne: cosecha de febrero a abril, mata de junio a diciembre
+        self.assertEqual(self.js("C.kcSerie(C.de('esparrago'),['2027-01-15','2027-03-15','2027-07-15'],'')"), [.3, .5, .95])
+
     def test_kc_por_meses(self):
         kc = lambda c, *f: self.js(f"C.kcSerie(C.EXTRA.{c},{json.dumps(f)})")
         self.assertEqual(kc("granado", "2027-06-30", "2027-07-01", "2027-01-15"), [.58, .63, 0])       # tabla del IVIA; sin hojas no gasta
@@ -964,9 +992,9 @@ class Calculo(unittest.TestCase):
 
     def test_zonas_declaradas(self):
         G = ("const q=(k,x,t)=>({properties:{parc_producto:k},geometry:{type:t||'Polygon',coordinates:t?[[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]]:[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]}});"
-             "const g={features:[q(101,2.9),q(null,2.9),q(5,2.91),q(206,2.92,'MultiPolygon'),q(104,20)]};")
+             "const g={features:[q(101,2.9),q(null,2.9),q(50,2.91),q(206,2.92,'MultiPolygon'),q(104,20)]};")
         x = lambda e: self.js(f"(()=>{{{G}return {e}}})()")
-        # olivo, cebada (la app no la tiene) y naranjo; fuera, la entrada sin producto y la que cae fuera de Espana
+        # olivo, garbanzo (la app no lo tiene) y naranjo; fuera, la entrada sin producto y la que cae fuera de Espana
         self.assertEqual(x("S.declaradas(g).map(z=>z.cultivo)"), ["olivo", "", "citricos"])
         self.assertEqual(x("S.declaradas(g)[0].c[1]"), [39.6, 2.901])
         self.assertEqual(x("[S.declaradas(null),S.declaradas({}),S.declaradas({features:[null,{}]})]"), [[], [], []])

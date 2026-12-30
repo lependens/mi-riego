@@ -50,7 +50,32 @@
     algarrobo: { sistema: "goteo", a: 8, b: 8, g: 8, q: 4, secano: true }, alcachofa: { sistema: "goteo", a: 1.5, b: 0.8, g: 2, q: 2 },
     haba: { sistema: "goteo", a: 0.8, b: 0.3, g: 1, q: 2 }, berenjena: { sistema: "goteo", a: 1.2, b: 0.5, g: 1, q: 2 },
     col: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, judia: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
-    calabaza: { sistema: "goteo", a: 2.5, b: 1, g: 2, q: 2 }, boniato: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 }
+    calabaza: { sistema: "goteo", a: 2.5, b: 1, g: 2, q: 2 }, boniato: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
+    zanahoria: { sistema: "goteo", a: 0.5, b: 0.1, g: 1, q: 2 },
+    ajo: { sistema: "goteo", a: 0.5, b: 0.15, g: 1, q: 2 },
+    espinaca: { sistema: "goteo", a: 0.5, b: 0.2, g: 1, q: 2 },
+    apio: { sistema: "goteo", a: 0.6, b: 0.3, g: 1, q: 2 },
+    pepino: { sistema: "goteo", a: 1.5, b: 0.5, g: 1, q: 2 },
+    guisante: { sistema: "goteo", a: 1, b: 0.2, g: 1, q: 2 },
+    remolacha_mesa: { sistema: "goteo", a: 0.5, b: 0.2, g: 1, q: 2 },
+    maiz_dulce: { sistema: "goteo", a: 0.8, b: 0.25, g: 1, q: 2 },
+    esparrago: { sistema: "goteo", a: 1.5, b: 0.3, g: 1, q: 2 },
+    trigo: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    cebada: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    sorgo: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    pradera: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    remolacha: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    lenteja: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    judia_seca: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    cacahuete: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    girasol: { sistema: "aspersion", a: 12, b: 12, g: 1, q: 1500 },
+    algodon: { sistema: "goteo", a: 0.95, b: 0.2, g: 1, q: 2 },
+    cesped_frio: { sistema: "aspersion", a: 5, b: 5, g: 1, q: 300 },
+    j_flores: { sistema: "goteo", a: 0.3, b: 0.3, g: 1, q: 2 },
+    j_rastreras: { sistema: "goteo", a: 0.5, b: 0.5, g: 1, q: 2 },
+    j_aromaticas: { sistema: "goteo", a: 0.8, b: 0.5, g: 1, q: 2 },
+    j_arbustos: { sistema: "goteo", a: 1, b: 1, g: 2, q: 2 },
+    j_mixto: { sistema: "goteo", a: 0.5, b: 0.3, g: 1, q: 2 }
   };
 
   function km(lat1, lon1, lat2, lon2) {
@@ -152,7 +177,7 @@
   function cultivoDe(s, d) {
     var base = Cultivos.de(s.cultivo);
     if (!base) return null;
-    var cu = Cultivos.conEpoca(s.cultivo, Cultivos.conCopa(s.cultivo, base, cubre(s)), s.inicio);
+    var cu = Cultivos.conEpoca(s.cultivo, Cultivos.conJardin(s.cultivo, Cultivos.conCopa(s.cultivo, base, cubre(s)), s.j), s.inicio);
     if (s.cultivo === "vina" && s.rdc && s.rdc !== "libre") cu = Cultivos.vinaManual(cu, cubre(s));      // los recortes del manual van con su Kc
     else if (s.cultivo === "vina" && !cubre(s)) cu = Cultivos.vinaDe(cu, s.fk);
     if (s.kc) return Object.assign({}, cu, { mes: s.kc });
@@ -687,6 +712,7 @@
           ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
           if (TOPES.indexOf(+s.max) >= 0) o.max = +s.max;
           if (propia(Cultivos.ARBOLES, s.cultivo) && num(s.c)) o.c = Math.min(num(s.c), MAX_COPA);
+          if (propia(Cultivos.JARDIN, s.cultivo) && s.j) o.j = Cultivos.jardinDe(s.cultivo, s.j);
           var kc = !propia(Cultivos.ANUALES, s.cultivo) && kcPropio(s.kc); if (kc) o.kc = kc;
           if (s.cultivo === "vina" && propia(Cultivos.KC_VINAS, s.fk)) o.fk = s.fk;
           var res = !propia(Cultivos.ANUALES, s.cultivo) && Reserva.limpiar(s.res); if (res) o.res = res;
