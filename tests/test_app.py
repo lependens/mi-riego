@@ -1178,6 +1178,10 @@ class Pagina(unittest.TestCase):
             self.assertTrue((SITE / f).exists(), f)
         for x in ("document.cookie", "localStorage", "<form", "googletagmanager", "fonts.googleapis"):
             self.assertNotIn(x, h)
+        # cada zona dibujada en el mapa tiene su ficha, y al reves
+        self.assertEqual(sorted(re.findall(r'data-z="(\w+)" d=', h)), sorted(re.findall(r"(\w{3}): \{ n: \[", h)))
+        for k in re.findall(r'"(\w+:(?:et0_2020_2025|lluvia))"', h):
+            self.assertIn(k, [f'{x["id"]}:{e["id"]}' for x in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in x["errores"]])
         # las cifras de las regiones servidas salen del indice, y las que pide la pagina existen
         errores = {f'{r["id"]}:{e["id"]}': e for r in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in r["errores"]}
         for k in re.findall(r'data-[eb]="([^"]+)"', h):
