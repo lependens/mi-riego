@@ -52,6 +52,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Zonas numeradas en «Tu parcela» y en «Ver en el mapa», con leyenda en el mapa y los mismos números en la lista (29-12).
 - [x] Juntar en una finca parcelas que ya existen, ampliarla o cambiarla desde el inicio, y preguntar por la finca al añadir una parcela (29-12).
 - [x] Pantalla de la parcela ordenada: riego, dibujo y semana arriba; el resto, en celdas con nombre corto (29-12).
+- [x] «Dar mi opinión» en «Más»: abre el correo con tres preguntas, sin datos de las parcelas (30-12).
 - [ ] Riego a manta: al cambiar el dibujo de una zona, la superficie del sector no se corrige sola; hay que cambiarla en su instalación.
 - [x] Agrupar parcelas en una finca y hoja de la semana para quien riega, para enviar o imprimir (28-12, PR #15).
 - [x] «He regado» desde el inicio con un toque, repitiendo el último riego y con opción de deshacer (28-12, PR #10).
