@@ -61,7 +61,7 @@ Son errores de la ET0 y de la lluvia, **no de las horas de riego**: ese error no
 
 ## Cómo colaborar
 
-- **Regantes y técnicos:** contad qué falla o qué falta en [Issues](https://github.com/lependens/mi-riego/issues). Es público: no pongáis nombres ni la ubicación de una finca.
+- **Regantes y técnicos:** contad qué falla o qué falta desde la app, en «Más» > «Dar mi opinión», o escribiendo a miriegoapp@gmail.com. También en [Issues](https://github.com/lependens/mi-riego/issues), que es público: no pongáis nombres ni la ubicación de una finca.
 - **Código:** HTML, CSS y JavaScript sin dependencias ni compilación.
 
 ```
@@ -105,4 +105,4 @@ App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quant
 
 **Què no està validat:** encara no s'ha comprovat res al camp. Tampoc el creixement de les arrels dels cultius anuals, l'ajust per la capçada, els 44 cultius afegits, els coeficients de jardí (estimats, no mesurats) ni el descompte del reg fet. És una orientació: segueix el consell tècnic de la teva finca.
 
-**Com col·laborar:** explica què falla o què hi falta a [Issues](https://github.com/lependens/mi-riego/issues). És públic: no hi posis noms ni la ubicació d'una finca.
+**Com col·laborar:** explica què falla o què hi falta des de l'app, a «Més» > «Donar la meva opinió», o escrivint a miriegoapp@gmail.com. També a [Issues](https://github.com/lependens/mi-riego/issues), que és públic: no hi posis noms ni la ubicació d'una finca.

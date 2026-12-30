@@ -1266,6 +1266,10 @@ class Pagina(unittest.TestCase):
             self.assertTrue((SITE / f).exists(), f)
         for x in ("document.cookie", "localStorage", "<form", "googletagmanager", "fonts.googleapis"):
             self.assertNotIn(x, h)
+        # cada zona dibujada en el mapa tiene su ficha, y al reves
+        self.assertEqual(sorted(re.findall(r'data-z="(\w+)" d=', h)), sorted(re.findall(r"(\w{3}): \{ n: \[", h)))
+        for k in re.findall(r'"(\w+:(?:et0_2020_2025|lluvia))"', h):
+            self.assertIn(k, [f'{x["id"]}:{e["id"]}' for x in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in x["errores"]])
         # las cifras de las regiones servidas salen del indice, y las que pide la pagina existen
         errores = {f'{r["id"]}:{e["id"]}': e for r in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in r["errores"]}
         for k in re.findall(r'data-[eb]="([^"]+)"', h):
@@ -1282,6 +1286,15 @@ class Pagina(unittest.TestCase):
         self.assertIn("indice.atribucion", self.ui)
         # el tiempo solo se pide si el usuario lo ha activado
         self.assertLess(self.ui.index("if (!tiempo.si || pidiendo"), self.ui.index("fetch(M.url(s)"))
+
+    def test_opinion_sin_datos_de_la_finca(self):
+        f = self.ui.split("function opinar() {")[1].split("\n  }\n")[0]
+        for x in ("parcelas", "apuntes", "sueltos", "localStorage", "lat", "lon"):
+            self.assertNotIn(x, f)
+        priv = (SITE / "privacidad.html").read_text(encoding="utf-8")
+        correo = re.search(r'var CORREO = "([^"]+)"', self.ui).group(1)
+        for a in priv.split('<article data-l="')[1:]:            # el mismo correo, en los dos idiomas
+            self.assertIn(correo, a)
 
     def test_app_sin_cobertura(self):
         sw = (SITE / "sw.js").read_text(encoding="utf-8")
