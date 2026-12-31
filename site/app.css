@@ -83,6 +83,7 @@ body { overflow-x: clip; }
 .hoy li > div > span:first-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .hoy li strong { font-size: 1.6rem; line-height: 1.15; font-weight: 760; font-stretch: 85%; }
 .hoy .regar { flex: none; min-height: 52px; padding: 0 1.1rem; border: 0; border-radius: 14px; background: #fff; color: var(--agua); font-weight: 700; font-size: 1.06rem; }
+.peq .enlace { min-height: 44px; padding: 0 .2rem; border: 0; background: none; color: var(--agua); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .hoy .enlace { flex: none; min-height: 48px; padding: 0 .2rem; border: 0; background: none; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .hoy .otras { margin-top: .6rem; }
 .hoy .otras span + span { flex: none; display: flex; gap: .6rem; }

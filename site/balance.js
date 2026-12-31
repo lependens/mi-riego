@@ -126,6 +126,7 @@
    *  neto = lo que falta el domingo en cuenta(), empezando con el sobrante de la semana pasada y con la lluvia de los dias ya pasados.
    *  La lluvia prevista no se cuenta. e: {et0Pasada, kcPasada, lluviaPasada, raw, et0Semana[7], kcSemana[7],
    *  lluviaSemana[7] (null en los dias que faltan), pasados[7] (true = dia ya pasado), eficiencia, superficieM2,
+   *  falta (mm, opcional): lo que falta de semanas anteriores y el usuario ha pedido sumar,
    *  rawPasada, rawSemana (opcionales: [7], si la raiz crece; sin ellos, raw)}
    *  Un dia ya pasado sin lluvia no cuenta como cero: la lluvia es desconocida y no hay resultado
    *  (lluviaDesconocida = true). Sin «pasados» (previsiones del lunes y media historica) no se cuenta lluvia. */
@@ -134,6 +135,7 @@
                           et0Proxima: e.et0Pasada, kcProxima: e.kcPasada, raw: e.rawPasada || e.raw, eficiencia: e.eficiencia,
                           superficieM2: 0, reservaAntes: e.reservaAntes });
     if (ant.sobrante !== null && e.reservaAhora > 0) ant.sobrante = Math.min(e.raw, Math.max(ant.sobrante, e.reservaAhora));      // agua del suelo este lunes, dicha por el usuario
+    if (ant.sobrante !== null && e.falta > 0) ant.sobrante = -e.falta;      // la semana empieza debiendo agua de las anteriores
     var out = { sobrante: ant.sobrante, etcSemana: etc(e.kcSemana, e.et0Semana), lluviaEfectiva: 0,
                 neta: null, bruta: null, litros: null,
                 lluviaDesconocida: ant.lluviaEfectiva === null && completo(e.et0Pasada) };
