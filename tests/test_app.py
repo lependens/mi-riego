@@ -1062,6 +1062,69 @@ class Calculo(unittest.TestCase):
         self.assertEqual((len(t), t[0]["f"]), (33, "2027-05-10"))       # antes de sembrar no hay cuenta
         self.assertLess(t[0]["limite"], t[-1]["limite"])                # y las raices crecen
 
+    # n semanas de datos que acaban el domingo antes de esta: ET0 de 6 (citricos, 3 mm al dia), y los riegos de cada una en mm brutos por dia marcado
+    ANTES = ("const L=(n,llu,rie)=>{const D=[...Array(7*n)].map((_,i)=>new Date(Date.parse('2027-06-14')+(i-7*n)*864e5).toISOString().slice(0,10)),x={dias:D,et0:D.map(()=>6),lluvia:D.map((f,i)=>llu(i,D.length-i)),om:0},r={};"
+             "D.forEach((f,i)=>{const v=rie(Math.floor(i/7),i%7);if(v)r[f]=v});return {x,r}};"
+             "const H7=(o,m)=>Object.assign({hoy:0,mm:r(0),antes:r(0),lluvia:{},resp:'',suele:false,debe:0,mas:false},o,m);d.puntos[0].lluvia_semana=r(0);")
+
+    def antes(self, e):
+        return self.js(f"(()=>{{{self.ANTES}{e}}})()")
+
+    def test_regaste_la_semana_pasada(self):
+        # 30 mm el domingo. Sin saber si rego, la lluvia tapa lo que faltaba (30 - 21 = 9); si rego lo que tocaba, queda casi toda
+        x = self.antes("d.puntos[0].lluvia_pasada=[0,0,0,0,0,0,30];const f=m=>{const q=S.plan(d,R,p,s,H7(m));return [q.neta,q.pregunta||'',q.sobraRiego||0]};return [f({}),f({resp:'si'}),f({resp:'no'}),f({resp:'nose'}),S.plan(d,R,p,s).neta]")
+        self.assertEqual(x[0], [21 - 9, "llovio", 0])                       # mientras no contesta, la cantidad de siempre
+        self.assertEqual([x[2], x[3], x[4]], [[12, "", 0], [12, "", 0], 12])
+        self.assertLess(x[1][0], 1)
+        self.assertEqual(x[1][1], "")
+        # el mismo riego da la misma dosis, apuntado o contestado; tambien en aspersion, en anuales y con lluvia repartida
+        for z in ("s", "Object.assign({},s,{sistema:'aspersion',q:50})", "Object.assign(S.sectorNuevo('lechuga'),{inicio:'2027-05-10',q:4})", "Object.assign(S.sectorNuevo('cesped'),{q:50})"):
+            for llu in ("[0,0,0,0,0,0,30]", "[0,12,0,0,25,0,8]", "[60,0,0,0,0,0,40]"):
+                y = self.antes(f"d.puntos[0].lluvia_pasada={llu};const z={z},x={{dias:d.dias_pasada,et0:r(6),lluvia:{llu},om:0}},q=S.riegoDicho(d,z,x,{{}},{{}},'2027-06-14').sup,a=d.dias_pasada.map(f=>q[f]||0);"
+                               "const g=m=>{const w=S.plan(d,R,p,z,H7(m));return [w.neta,w.sobrante]};return [g({resp:'si'}),g({antes:a}),a]")
+                for u, v in zip(y[0], y[1]):
+                    self.assertAlmostEqual(u, v, msg=z + llu)
+                self.assertGreater(sum(y[2]), 0)
+        # sin lluvia da igual, y no se pregunta salvo a quien suele apuntar; con el riego apuntado, tampoco
+        y = self.antes("const f=m=>S.plan(d,R,p,s,H7(m)).pregunta||'';return [f({}),f({suele:true}),f({suele:true,resp:'si'}),(d.puntos[0].lluvia_pasada=[0,0,0,0,0,0,30],f({antes:[5,0,0,0,0,0,0]})),S.plan(d,R,p,s,{hoy:0,mm:r(0),antes:r(0)}).pregunta||'']")
+        self.assertEqual(y, ["", "apunte", "", "", ""])
+
+    def test_lo_que_falta_de_semanas_anteriores(self):
+        # citricos: gastan 21 a la semana. Diez semanas con un riego de 10 netos: el suelo baja del agua facil
+        pre = "const a=L(10,()=>0,(w,j)=>j===2?10/.9:0),D=(z,q,re)=>S.debe(d,z,q.x,S.riegoDicho(d,z,q.x,q.r,re||{},'2027-06-14'),true),n=D(s,a),l=S.balanceLargo(d,s,a.x,a.r,true).pop(),f=m=>S.plan(d,R,p,s,H7(m));"
+        x = self.antes(pre + "return [n,l.falta-l.limite,f({debe:n}).neta,f({debe:n}).debe,f({debe:n,mas:true}).neta,f({debe:n,mas:true}).diario[6].queda,f({debe:n,mas:true}).lluvia,(l.limite/.5-l.limite)]")
+        self.assertGreater(x[0], 5)
+        self.assertAlmostEqual(x[0], x[1])                                  # lo que ensena el grafico
+        self.assertEqual(x[2], 21)                                          # solo, no se suma
+        self.assertAlmostEqual(x[3], x[0])
+        self.assertAlmostEqual(x[4], 21 + x[0])                             # si lo pide, justo eso
+        self.assertAlmostEqual(x[5], -21 - x[0])
+        self.assertAlmostEqual(x[6], 0)
+        self.assertLessEqual(x[0], x[7])                                    # nunca mas de lo que cabe
+        # regado lo que falta, deja de faltar
+        self.assertAlmostEqual(self.antes(pre + "const b=L(11,()=>0,(w,j)=>j===2?(w<10?10:21+n)/.9:0);return D(s,b)"), 0, delta=1)
+        # un recorte elegido no se devuelve: cubrir la mitad y regar la mitad no deja falta
+        y = self.antes("const z=Object.assign({},s,{rdc:'libre',epocas:[['01-01','12-31',50]]}),q=L(12,()=>0,(w,j)=>j===2?10.5/.9:0),de=z=>S.debe(d,z,q.x,{sabe:true,r:q.r},true);return [de(z),de(s),S.plan(d,R,p,z).recorte&&S.plan(d,R,p,z).neta]")
+        self.assertEqual(y[2], 10.5, "el recorte del ejemplo no se aplica")
+        self.assertLess(y[0], 5)
+        self.assertGreater(y[1], 5)
+
+    def test_semanas_sin_apuntar(self):
+        # sin nada apuntado se da por hecho que se rego lo que tocaba: nunca sale una falta. Si dice que no, esa semana cuenta como seca
+        x = self.antes("let k=7;const z01=()=>(k=k*16807%2147483647)/2147483647,o=[];for(const c of ['citricos','olivo','lechuga','cesped','maiz','vina'])for(const sis of ['goteo','aspersion'])for(let v=0;v<12;v++){"
+                       "const z=Object.assign(S.sectorNuevo(c),{sistema:sis,q:sis==='goteo'?4:50,inicio:C.ANUALES[c]?'2027-04-20':''}),a=L(8,()=>z01()<.2?z01()*50:0,()=>0);"
+                       "o.push(S.debe(d,z,a.x,S.riegoDicho(d,z,a.x,{},{},'2027-06-14'),true))}return o")
+        self.assertEqual(len(x), 144)
+        self.assertEqual(max(x), 0)
+        y = self.antes("const a=L(6,()=>0,()=>0),re={'2027-05-17':'no','2027-05-24':'no','2027-05-31':'no','2027-06-07':'no'},g=re=>S.riegoDicho(d,s,a.x,{'2027-05-05':9},re,'2027-06-14');"
+                       "return [Object.keys(g({}).sup).length,Object.keys(g(re).sup),S.debe(d,s,a.x,g(re),true)>5,g({}).r['2027-05-05'],S.riegoDicho(d,Object.assign({},s,{secano:true}),a.x,{},{},'2027-06-14').sup]")
+        self.assertEqual(y[0], 25)                                          # cinco dias marcados por semana, menos la apuntada
+        self.assertEqual(set(f[:7] for f in y[1]), {"2027-05"})
+        self.assertEqual(y[2:], [True, 9, {}])
+        # se guarda lo contestado y lo que no vale se quita
+        g = self.js("(q=>[q.reg,q.mas||null])(S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},s,{reg:{'2027-06-07':'no','x':'si','2027-05-31':'quiza'},mas:'2027-06-14'})]}]})[0].sectores[0])")
+        self.assertEqual(g, [{"2027-06-07": "no"}, "2027-06-14"])
+
     def test_zonas_declaradas(self):
         G = ("const q=(k,x,t)=>({properties:{parc_producto:k},geometry:{type:t||'Polygon',coordinates:t?[[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]]:[[[x,39.6],[x+.001,39.6],[x+.001,39.601],[x,39.6]]]}});"
              "const g={features:[q(101,2.9),q(null,2.9),q(50,2.91),q(206,2.92,'MultiPolygon'),q(104,20)]};")

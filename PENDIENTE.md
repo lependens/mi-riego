@@ -115,8 +115,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Regiones con cajas que se pisan: gana la del punto más cercano, y se enseñan todos los textos de error (28-12, PR #21).
 - [x] Datos atrasados: se ve su fecha, aviso desde 2 días y sin cantidad con más de 3, salvo que se apunte la lluvia que falta (31-12). Pendiente: el límite es un criterio, no sale de un estudio.
 - [x] Estación sin la lluvia de un día: vale la de la red. Tandas al minuto. Cita completa de SiAR (31-12).
-- [x] La cuenta del agua: una sola cuenta diaria para la dosis, lo regado, los árboles sueltos y el gráfico de la semana (31-12). Falta que el gráfico de varias semanas y la dosis partan de lo mismo.
-- [ ] Lo regado antes: preguntar «¿Regaste?» si llovió y no hay riego apuntado, y proponer con un botón lo que falta de semanas anteriores.
+- [x] La cuenta del agua: una sola cuenta diaria para la dosis, lo regado, los árboles sueltos y el gráfico de la semana (31-12).
+- [x] Lo regado antes: pregunta «¿Regaste?» si cambia la cuenta y no hay riego apuntado, y botón para sumar lo que falta de semanas anteriores (1-1). Sin probar en campo.
+- [ ] Lo regado antes: la respuesta es zona a zona. Ver si hace falta contestar varias a la vez.
 - [ ] Registro: guardar los m² con cada riego y contar los árboles sueltos en el límite diario.
 - [ ] Próximos 7 días: seguir la cuenta después del domingo, como aproximación. Sin validar.
 - [x] Riego grande: lo que sobra se cuenta la semana siguiente, y aviso de lo que pasa de las raíces (30-12).
