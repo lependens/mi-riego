@@ -31,7 +31,7 @@
     return l.filter(function (x) { return !(x.p === p && x.s === viejo && ya[x.l]); }).map(function (x) { return x.p === p && x.s === viejo ? Object.assign({}, x, { s: nuevo }) : x; });
   }
 
-  /* e: { apuntes, semanas, hitos (siembras y finales de las zonas), de, a, lunes: el de esta semana, m2(p, s): lo que se riega ahora, o 0 }
+  /* e: { apuntes, semanas, hitos (siembras y finales de las zonas), de, a, lunes: el de esta semana, m2(p, s): lo que se riega ahora, o 0: solo para los riegos que no guardan sus m2 }
    * -> [{ p, parcela, sigpac, cultivos: [{ s, cultivo, siembra, acaba, n, min, mm, m3, kg, cosechas, semanas: [{ l, rec, reg }], rec, reg }], abonos, tareas, notas, lluvia: { mm, n }, manguera: litros dados a los arboles sueltos }]
    * La comparacion solo usa semanas enteras, ya acabadas y con recomendacion guardada. Lo no apuntado cuenta como no regado: hay que decirlo */
   function calcular(e) {
@@ -44,14 +44,14 @@
     }
     function cultivo(a, c) {
       var x = parcela(a), y = x.cultivos.filter(function (q) { return q.s === a.s && q.cultivo === c; })[0];
-      if (!y) { y = { s: a.s, cultivo: c, siembra: "", acaba: "", n: 0, min: 0, mm: 0, m3: null, kg: 0, cosechas: 0, semanas: [], rec: 0, reg: 0 }; x.cultivos.push(y); }
+      if (!y) { y = { s: a.s, cultivo: c, siembra: "", acaba: "", n: 0, min: 0, mm: 0, m3: 0, kg: 0, cosechas: 0, semanas: [], rec: 0, reg: 0 }; x.cultivos.push(y); }
       return y;
     }
     var l = e.apuntes.slice().sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0; });
     l.forEach(function (a) {
       if (!dentro(a.fecha)) return;
       var x = parcela(a), y;
-      if (a.tipo === "riego") { y = cultivo(a, a.cultivo); y.n++; y.min += a.min; y.mm += a.mm; }
+      if (a.tipo === "riego") { y = cultivo(a, a.cultivo); y.n++; y.min += a.min; y.mm += a.mm; var m = a.m2 || e.m2(a.p, a.s); y.m3 = m > 0 && y.m3 !== null ? y.m3 + a.mm * m / 1000 : null; }
       else if (a.tipo === "cosecha") { y = cultivo(a, a.cultivo); y.cosechas++; y.kg += a.kg || 0; }
       else if (a.tipo === "lluvia") { x.lluvia.mm += a.mm; x.lluvia.n++; }
       else if (a.tipo === "abono") x.abonos.push(a);
@@ -68,7 +68,7 @@
       var y = cultivo(w, w.c), reg = l.reduce(function (t, a) { return t + (a.tipo === "riego" && a.p === w.p && a.s === w.s && a.cultivo === w.c && a.fecha >= w.l && a.fecha <= fin ? a.mm : 0); }, 0);
       y.semanas.push({ l: w.l, rec: w.mm, reg: reg }); y.rec += w.mm; y.reg += reg;
     });
-    orden.forEach(function (x) { x.cultivos.forEach(function (y) { var m = e.m2(x.p, y.s); y.m3 = m > 0 ? y.mm * m / 1000 : null; }); });
+    orden.forEach(function (x) { x.cultivos.forEach(function (y) { if (!y.n && !(e.m2(x.p, y.s) > 0)) y.m3 = null; }); });      // si falta la superficie de un riego, no se da un total a medias
     return orden.filter(function (x) { return x.cultivos.length || x.abonos.length || x.tareas.length || x.notas.length || x.lluvia.n; })
       .sort(function (x, y) { return !x.p - !y.p; });      // lo que es de toda la finca, al final
   }

@@ -964,7 +964,7 @@
   }
   function m3(v) { return fmt(v, v < 10 ? 1 : 0) + "\u00a0m³"; }
   function aguaHTML(p) {
-    var anio = hoyMadrid().slice(0, 4), l = Q.anual(apuntes, p.id, anio, function (s) { return m2Regados(p, s); }), sin = l.filter(function (x) { return x.m3 === null; }), h = ["<section><h2>" + t("agua_t", { a: anio }) + "</h2>"];
+    var anio = hoyMadrid().slice(0, 4), l = Q.anual(apuntes, p.id, anio, function (s) { return m2Regados(p, s); }), sin = l.filter(function (x) { return x.m3 === null || x.sin; }), h = ["<section><h2>" + t("agua_t", { a: anio }) + "</h2>"];
     var sueltosM3 = Q.deArboles(apuntes, p.id, anio), total = l.reduce(function (n, x) { return n + (x.m3 || 0); }, sueltosM3), hay = l.length || sueltosM3, lim = p.limite || 0, queda = lim - total;
     if (!hay) h.push('<p class="suave">' + t("agua_nada") + "</p>");
     else if (sin.length < l.length || sueltosM3) h.push('<p class="cifra">' + (sin.length ? '<span class="suave peq">' + t("agua_minimo") + "</span> " : "") + m3(total) + "</p>");
@@ -974,6 +974,10 @@
       return "<li><span>" + n + "</span><span>" + (x.m3 === null ? "" : "<strong>" + m3(x.m3) + "</strong> · ") + fmt(x.mm * 10, 0) + "\u00a0m³/ha</span></li>";
     }).join("") + (sueltosM3 ? "<li><span>" + t("ar_t") + "</span><span><strong>" + m3(sueltosM3) + "</strong></span></li>" : "") + "</ul>");
     if (sin.some(function (x) { return indiceDe(p, x.s) >= 0; })) h.push('<p class="aviso peq">' + t(contornoDe(p) ? "agua_zonas" : "agua_sigpac") + "</p>");
+    l.forEach(function (x) {
+      var i = indiceDe(p, x.s); if (!x.otra || i < 0 || p.sectores[i].sistema === "superficie") return;      // a manta los litros salen del caudal: la superficie no los cambia
+      h.push('<div class="aviso junta peq"><p>' + t("agua_otra", { z: nombreSector(p, i), a: m2(m2Regados(p, x.s)) }) + '</p><button type="button" class="op" data-a="agua_m2" data-c="' + x.s + '" data-k="am' + i + '">' + t("agua_corrige") + "</button></div>");
+    });
     h.push((hay ? '<p class="suave peq">' + t("agua_nota") + (sueltosM3 ? " " + t("agua_arboles") : "") + "</p>" : "") + "<details><summary>" + t(lim ? "agua_lim_cambia" : "agua_lim") + '</summary><div>' + campo("limite", t("agua_lim_et"), 'inputmode="numeric" value="' + (lim || "") + '"') +
       '<button type="button" class="boton" data-a="limite">' + t("guardar") + "</button></div></details></section>");
     return h.join("");
@@ -1116,12 +1120,18 @@
   }
 
   // ------------------------------------------------------------ dias de riego y limite de litros al dia
-  // Lo que falta por regar esta semana en todas las zonas que comparten el limite. sin: zonas que riegan y no se sabe su superficie
+  /* Lo que falta por regar esta semana en todas las zonas que comparten el limite. sin: zonas que riegan y no se sabe su superficie.
+   * arb: [7] litros de los arboles sueltos: los ya dados hoy y los que tocaran, si se riegan el dia que toca */
   function cargaDia(p) {
-    var lim = S.limiteDia(parcelas, p), o = { lim: lim, l: [], sin: [], ya: 0, hoy: -1, de: {} };
+    var lim = S.limiteDia(parcelas, p), o = { lim: lim, l: [], sin: [], ya: 0, hoy: -1, de: {}, arb: [0, 0, 0, 0, 0, 0, 0] };
     if (!lim) return null;
     S.grupo(parcelas, p).forEach(function (q) {
       if (sinDatos(q)) return;
+      if (hayArboles(q)) {
+        var w = datos[regionDe(q).id].dias_semana, x = arbolesDe(q), hoy = hoyMadrid(), j = w.indexOf(hoy);
+        AR.previstos(x.l, arbolesHoy(q).de, x.d, w, hoy).forEach(function (v, k) { o.arb[k] += v; });
+        if (j >= 0) { o.hoy = j; o.arb[j] += apuntes.reduce(function (n, a) { return n + (a.p === q.id && a.fecha === hoy && a.litros || 0); }, 0) + (x.r ? Object.keys(x.r.h).reduce(function (n, k) { return n + x.r.h[k]; }, 0) : 0); }
+      }
       q.sectores.forEach(function (s, i) {
         if (s.secano || s.varios) return;
         var r = planDe(q, s), h = hechoDe(q, s), m = m2Regados(q, s.id), id = q.id + "/" + i, pide = r.estado === "riega" || r.estado === "sin_caudal";
@@ -1132,7 +1142,7 @@
         o.l.push({ id: id, litros: (r.falta === undefined ? r.bruta : r.falta) * m, on: puede.map(function (v, j) { return v && s.dias[j]; }), puede: puede });
       });
     });
-    return o.hoy < 0 ? null : Object.assign(o, S.reparto(o.l, lim, o.hoy, o.ya));
+    return o.hoy < 0 ? null : Object.assign(o, S.reparto(o.l, lim, o.hoy, o.ya, o.arb));
   }
   function listaDias(l) { l = l.map(function (j) { return t("dias")[j]; }); return l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " " + t("y") + " " + l[l.length - 1]; }
   function limiteHTML(p, i) {
@@ -1142,11 +1152,11 @@
     var nom = function (id) { var x = o.de[id]; return S.grupo(parcelas, p).length > 1 ? sitioTxt(x) : nombreSector(x.p, x.i); }, max = Math.max.apply(null, o.dias.slice(o.hoy)), h = "";
     if (o.pasa.length) {
       h = '<div class="aviso" role="status"><p><strong>' + t(o.pasa.length > 1 ? "ld_pasan" : "ld_pasa", { d: mayus(listaDias(o.pasa)), l: litros(lim) }) + "</strong></p>";
-      if (o.mas) h += "<p>" + t("ld_mas") + '</p><ul class="peq">' + o.mas.map(function (x) { return "<li>" + nom(x.id) + ": " + listaDias(x.dias) + "</li>"; }).join("") + '</ul><button type="button" class="boton" data-a="cabe" data-k="cabe">' + t("ld_anade") + "</button>";
-      else h += "<p>" + (o.falta ? t("ld_falta", { l: litros(o.falta) }) : t("ld_mano")) + "</p>";
+      if (o.mas && o.mas.length) h += "<p>" + t("ld_mas") + '</p><ul class="peq">' + o.mas.map(function (x) { return "<li>" + nom(x.id) + ": " + listaDias(x.dias) + "</li>"; }).join("") + '</ul><button type="button" class="boton" data-a="cabe" data-k="cabe">' + t("ld_anade") + "</button>";
+      else h += "<p>" + (o.falta ? t("ld_falta", { l: litros(o.falta) }) : t(o.pasa.some(function (j) { return o.arb[j] > lim; }) ? "ld_arb" : "ld_mano")) + "</p>";
       h += "</div>";
     }
-    return h + '<p class="peq">' + (o.pasa.length ? t("ld_hay", { l: litros(lim) }) : max > 0 ? t("ld_cabe", { x: litros(max), l: litros(lim) }) : t("ld_hay", { l: litros(lim) })) + ir + "</p>" +
+    return h + '<p class="peq">' + (o.pasa.length ? t("ld_hay", { l: litros(lim) }) : max > 0 ? t("ld_cabe", { x: litros(max), l: litros(lim) }) : t("ld_hay", { l: litros(lim) })) + (function (l) { return l.length ? " " + t("ld_arboles", { l: l.join(", ") }) : ""; })(o.arb.map(function (v, j) { return v > 0 && j >= o.hoy ? t("dias")[j].toLowerCase() + " " + litros(v) : ""; }).filter(Boolean)) + ir + "</p>" +
       (o.sin.length ? '<p class="aviso peq">' + t("ld_sin", { z: o.sin.map(nom).join(", ") }) + "</p>" : "");
   }
   // De lunes a domingo, siempre a la vista: que dias se riega y, si toca, cuanto (horas:minutos) o lo ya regado
@@ -2371,7 +2381,7 @@
   }
 
   function apunteDe(p, s, tipo, f, min) {
-    return { id: nuevoId(), tipo: tipo, fecha: f, p: p.id, s: s ? s.id : "", parcela: p.nombre, cultivo: s ? s.cultivo : "", sigpac: p.sigpac ? p.sigpac.ref : "", min: min, mm: min ? Q.mm(S.instalacion(s), min) : 0 };
+    return { id: nuevoId(), tipo: tipo, fecha: f, p: p.id, s: s ? s.id : "", parcela: p.nombre, cultivo: s ? s.cultivo : "", sigpac: p.sigpac ? p.sigpac.ref : "", min: min, mm: min ? Q.mm(S.instalacion(s), min) : 0, m2: min && s ? m2Regados(p, s.id) : 0 };
   }
 
   function sectorDe(e) {
@@ -2748,6 +2758,12 @@
       if (s.goteros) pintar(); else ir("#/p/" + r.p.id + "/" + r.i, true);
     },
     // «5.000» son cinco mil: fuera los puntos, y sin decimales
+    // Si la superficie estaba mal, los riegos de este anio de esa zona pasan a contar con la de ahora
+    agua_m2: function (e) {
+      var p = ruta().p, s = e.getAttribute("data-c"), v = m2Regados(p, s), anio = hoyMadrid().slice(0, 4); if (!v) return;
+      apuntes = apuntes.map(function (a) { return a.tipo === "riego" && a.p === p.id && a.s === s && a.fecha.slice(0, 4) === anio ? Object.assign({}, a, { m2: v }) : a; });
+      aviso = guardarApuntes() ? "" : t("no_guarda"); pintar();
+    },
     limite: function () {
       var p = ruta().p, v = +$("limite").value.split(",")[0].replace(/\D/g, "");
       if (v) p.limite = Math.min(v, 1e8); else delete p.limite;
