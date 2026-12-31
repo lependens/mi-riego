@@ -1,5 +1,6 @@
 """App de riego: horas por sector, copa, riego hecho, cuaderno, SIGPAC y textos ES/CA."""
 import json
+import random
 import re
 import shutil
 import subprocess
@@ -1109,6 +1110,62 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js(g + "[{max:3},{dias:Array(7).fill(true)}].map(q=>f(Object.assign({},k,q),{mm:[30,0,0,0,0,0,0]}).perdido===undefined))"), [True, True])
         # el suelo dicho hoy ya lleva dentro lo regado estos dias
         self.assertAlmostEqual(self.js(pre + "S.declara(f({},{mm:[50,0,0,0,0,0,0]}),m,100,50,'2027-06-14',1).x)"), .5 - 27 / raw, 3)
+
+    @staticmethod
+    def cuenta_aparte(c):
+        """La misma cuenta escrita aparte con el agotamiento Dr de la FAO-56 (cap. 8, ec. 85 y 88), sin mirar el codigo de la app. Dr = 0: suelo lleno. c: caso; devuelve lo que falta el domingo"""
+        def semana(dr, et0, kc, lluvia, riego, raw, gota):
+            for e, k, l, r in zip(et0, kc, lluvia, riego):
+                dr += k * e                                             # ETc
+                dr -= 0 if l is None or l < .2 * e else min(l, max(0, dr))      # lo que no cabe es percolacion
+                dr -= r if gota else min(r, max(0, dr))                 # en goteo no se descuenta nada
+            return dr
+        raw, n = c["raw"], [0] * 7
+        antes = semana(raw, c["et0a"], c["kca"], c["llua"], n, raw, False)      # la semana pasada empieza a cero: RAW gastado
+        dr = semana(min(raw, antes), c["et0"], c["kc"], c["llu"], c["riego"], raw, c["gota"])
+        return max(0, dr - raw)
+
+    def test_una_sola_cuenta_al_azar(self):
+        azar, casos = random.Random(2027), []
+        for i in range(600):
+            llueve = lambda: azar.choice([0, 0, 0, .5, 4, 15, 40, 90])                    # noqa: E731
+            hoy, sis = azar.randint(0, 6), azar.choice(["goteo", "aspersion", "superficie"])
+            casos.append({"cultivo": azar.choice(["citricos", "olivo", "cesped", "cesped_frio", "pradera", "j_flores", "j_mixto", "vina", "lechuga", "tomate_verano", "patata", "maiz"]), "sistema": sis,
+                          "et0a": [round(azar.uniform(.5, 9), 2) for _ in range(7)], "et0": [round(azar.uniform(.5, 9), 2) for _ in range(7)], "llua": [llueve() for _ in range(7)],
+                          "llu": [llueve() if j < hoy else None for j in range(7)], "mm": [azar.choice([0, 0, 5, 20, 60]) if j <= hoy else 0 for j in range(7)], "hoy": hoy})
+        out = sum((self.js("%s.map(c=>{const D=Object.assign({},d,{puntos:[Object.assign({},d.puntos[0],{et0_pasada:c.et0a,lluvia_pasada:c.llua,semana_hoy:c.et0,lluvia_semana:c.llu,semana_hoy_tipo:c.llu.map(v=>v===null?'prev':'est')})]}),"
+                      "z=Object.assign(S.sectorNuevo(c.cultivo),{sistema:c.sistema,secano:false,copa:0,q:c.sistema==='goteo'?4:50,sup:1000,fase:C.ANUALES[c.cultivo]?'media':'calendario',inicio:C.ANUALES[c.cultivo]?'2027-04-20':''}),"
+                      "x=S.plan(D,R,p,z,{hoy:c.hoy,mm:c.mm,lluvia:{}}), y=S.plan(D,R,p,z);"
+                      "return {estado:x.estado,sin:y.neta,queda:x.diario[6].queda,falta:x.falta,ef:x.eficiencia,raw:x.raw,antes:x.sobrante,diario:x.diario,et0:c.et0}})" % json.dumps(casos[n:n + 150])) for n in range(0, 600, 150)), [])
+        vistos = {}
+        for c, x in zip(casos, out):
+            vistos[x["estado"]] = vistos.get(x["estado"], 0) + 1
+            kc = [q["gasta"] / e for q, e in zip(x["diario"], c["et0"])]
+            c.update(raw=x["raw"], kc=kc, kca=[kc[0]] * 7, gota=c["sistema"] == "goteo", riego=[v * x["ef"] for v in c["mm"]])
+            q = x["antes"]
+            for i, y in enumerate(x["diario"]):                         # lo que entra es lo que sale mas lo que queda, cada dia
+                self.assertAlmostEqual(q + y["lluvia"] + c["riego"][i], y["gasta"] + y["pierde"] + y["fuera"] + y["queda"], msg=c)
+                q = y["queda"]
+                if not c["gota"]:
+                    self.assertLessEqual(q, x["raw"] + 1e-9)
+            seco = dict(c, riego=[0] * 7)
+            if len(set(round(k, 6) for k in kc)) == 1:                  # Kc igual las dos semanas: se puede rehacer entera desde fuera
+                vistos["entera"] = vistos.get("entera", 0) + 1
+                self.assertAlmostEqual(x["sin"], self.cuenta_aparte(seco), msg=c)
+                self.assertAlmostEqual(max(0, -x["queda"]), self.cuenta_aparte(c), msg=c)
+            if "falta" in x:
+                self.assertAlmostEqual(x["falta"] * x["ef"], max(0, -x["queda"]), msg=c)
+        self.assertGreater(vistos["entera"], 300, vistos)
+        self.assertGreater(vistos["riega"], 100, vistos)
+
+    def test_lluvia_que_no_cabe(self):
+        # cesped de jardin con poca raiz: 90 mm el lunes no cubren toda la semana. Antes, el tope solo se aplicaba a los anuales
+        x = self.js("(d.puntos[0].semana_hoy=r(8),d.puntos[0].lluvia_semana=[90,0,null,null,null,null,null],(x=>[x.neta,x.raw,x.etc,x.diario[0].pierde])(S.plan(d,R,p,Object.assign(S.sectorNuevo('j_flores'),{q:4}))))")
+        self.assertAlmostEqual(x[0], x[2] * 6 / 7 - x[1])
+        self.assertAlmostEqual(x[3], 90 - x[2] / 7 - x[1])
+        # y si se riega antes de la lluvia, lo que ya no cabe de la lluvia vuelve a faltar
+        y = self.js("(d.puntos[0].semana_hoy=r(6),d.puntos[0].lluvia_semana=[0,30,null,null,null,null,null],(x=>[x.falta*x.eficiencia,x.raw,x.etc])(S.plan(d,R,p,Object.assign(S.sectorNuevo('lechuga'),{sistema:'aspersion',q:50,inicio:'2027-04-21'}),{hoy:2,mm:[10,0,0,0,0,0,0],lluvia:{}})))")
+        self.assertAlmostEqual(y[0], y[2] * 5 / 7 - y[1])
 
     def test_agua_del_suelo_dia_a_dia(self):
         def x(e, mm="r(0)", sector="s", datos=""):

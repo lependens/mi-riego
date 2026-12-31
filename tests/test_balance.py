@@ -38,8 +38,12 @@ class Balance(unittest.TestCase):
              "et0Proxima:[4,4,4,4,4,4,4],kcProxima:[1,1,1,1,1,1,1],raw:5,eficiencia:1,superficieM2:0}")
         r = self._run(f"B.necesidad({e})")
         self.assertAlmostEqual(r["netaPasada"], 0.0)       # 40 mm > 28 mm de ETc
-        self.assertAlmostEqual(r["sobrante"], 5.0)         # 12 mm sobrantes, tope RAW 5
-        self.assertAlmostEqual(r["netaProxima"], 23.0)
+        # el jueves el suelo se queda en 5 (RAW), no en 40: el domingo ya no queda nada. Con el tope solo al final de la semana salian 5
+        self.assertAlmostEqual(r["sobrante"], 0.0)
+        self.assertAlmostEqual(r["netaProxima"], 28.0)
+        r3 = self._run(f"B.necesidad({e.replace('0,0,0,40,0,0,0', '0,0,0,0,0,0,40')})")      # la misma lluvia, el domingo
+        self.assertAlmostEqual(r3["sobrante"], 5.0)
+        self.assertAlmostEqual(r3["netaProxima"], 23.0)
         self.assertIsNone(r["litrosProxima"])
         r2 = self._run("B.necesidad({et0Pasada:[4,4,4,4,4,4,4],kcPasada:[1,1,1,1,1,1,1],lluviaPasada:[0,0,0,0,0,0,0],"
                        "et0Proxima:[4,4,4,4,4,4,4],kcProxima:[1,1,1,1,1,1,1],raw:5,eficiencia:0.75,superficieM2:10})")
@@ -97,6 +101,17 @@ class Balance(unittest.TestCase):
         r = self._sem("lluviaPasada:[0,0,10,0,0,0,0],lluviaSemana:null")
         self.assertFalse(r["lluviaDesconocida"])
         self.assertAlmostEqual(r["neta"], 7.5)
+
+    def test_cuenta_diaria(self):
+        # suelo de 10 mm, gasta 4 al dia. Lunes: llueven 20 -> quedan 10 y se pierden 6. Martes: riego de 5 -> quedan 10 y sobra 1
+        x = "{kc:[1,1,1],et0:[4,4,4],lluvia:[20,0,.5],raw:10,riego:[0,5,0]%s}"
+        r = self._run(f"B.cuenta(0,{x % ''})")
+        self.assertEqual(r[0], {"gasta": 4, "lluvia": 20, "pierde": 6, "riego": 0, "fuera": 0, "queda": 10})
+        self.assertEqual(r[1], {"gasta": 4, "lluvia": 0, "pierde": 0, "riego": 4, "fuera": 1, "queda": 10})
+        self.assertEqual((r[2]["lluvia"], r[2]["queda"]), (0, 6))       # 0,5 mm se evaporan
+        # sin tope para el riego (goteo) entra todo, y la lluvia sigue sin pasar de lo que cabe
+        r = self._run("B.cuenta(0,{kc:[1,1],et0:[4,4],lluvia:[0,20],raw:10,riego:[30,0],cabe:Infinity})")
+        self.assertEqual([(q["queda"], q["pierde"], q["fuera"]) for q in r], [(26, 0, 0), (22, 20, 0)])
 
 
 if __name__ == "__main__":
