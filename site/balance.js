@@ -63,8 +63,9 @@
     return s;
   }
 
+  // suelo.prof_m (opcional): profundidad a la que hay roca o capa dura; la raiz no pasa de ahi
   function raw(cultivo, suelo) {
-    return cultivo.p * suelo.agua_disponible_mm_por_m * cultivo.Zr_m;
+    return cultivo.p * suelo.agua_disponible_mm_por_m * (suelo.prof_m > 0 ? Math.min(cultivo.Zr_m, suelo.prof_m) : cultivo.Zr_m);
   }
 
   function de(x, i) { return Array.isArray(x) ? x[i] : x; }
