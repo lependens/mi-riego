@@ -23,6 +23,7 @@
     }).map(function (a) {
       var o = { id: a.id, tipo: a.tipo, fecha: a.fecha, p: txt(a.p, 20), s: txt(a.s, 20), parcela: txt(a.parcela, 40), cultivo: txt(a.cultivo, 20),
         sigpac: /^[\d:]*$/.test(txt(a.sigpac, 60)) ? txt(a.sigpac, 60) : "", min: pos(a.min), mm: pos(a.mm), producto: txt(a.producto, 80), kgha: pos(a.kgha), texto: txt(a.texto, 300) };
+      if (a.tipo === "riego" && pos(a.m2)) o.m2 = Math.min(pos(a.m2), 1e8);                  // m2 que se regaron ese dia: aunque cambie el dibujo, los litros son los de entonces
       if (a.tipo === "nota" && pos(a.litros)) o.litros = Math.min(pos(a.litros), 1e7);      // lo que salio de la manguera en una ruta de arboles sueltos
       if (a.tipo === "cosecha") o.kg = Math.min(pos(a.kg), 1e7);
       if (a.tipo === "tarea") {
@@ -49,12 +50,21 @@
     return m;
   }
 
-  /* Agua regada en un anio natural, por sector: [{ s, mm, m3 }]. `area(s)` da los m2 regados del sector, o 0 si no se saben: entonces m3 es null.
-   * Se usa la superficie de ahora, tambien para lo ya apuntado: si se corrige el dibujo, se corrige la cuenta */
+  /* Agua regada en un anio natural, por sector: [{ s, mm, m3 }]. Cada riego cuenta con sus m2. A los apuntados antes de guardarlos (enero de 2027) se les pone
+   * `area(s)`, los m2 de ahora, o 0 si no se saben. m3 es null si no se sabe la superficie de ninguno; `sin`, si falta la de alguno; `otra`, si alguno se rego con otra superficie que la de ahora */
   function anual(apuntes, p, anio, area) {
     var m = {};
-    apuntes.forEach(function (a) { if (a.tipo === "riego" && a.p === p && a.fecha.slice(0, 4) === anio) m[a.s] = (m[a.s] || 0) + a.mm; });
-    return Object.keys(m).map(function (s) { var x = area(s); return { s: s, mm: m[s], m3: x > 0 ? m[s] * x / 1000 : null }; });
+    apuntes.forEach(function (a) { if (a.tipo === "riego" && a.p === p && a.fecha.slice(0, 4) === anio) m[a.s] = (m[a.s] || []).concat(a); });
+    return Object.keys(m).map(function (s) {
+      var x = area(s), o = { s: s, mm: 0, m3: null }, sin = false;
+      m[s].forEach(function (a) {
+        var k = a.m2 || x; o.mm += a.mm;
+        if (k > 0) o.m3 += a.mm * k / 1000; else sin = true;
+        if (x > 0 && Math.abs(k - x) > x * .01) o.otra = true;
+      });
+      if (sin && o.m3 !== null) o.sin = true;
+      return o;
+    });
   }
 
   /* m3 dados con la manguera a los arboles sueltos en un anio. No se cuentan dos veces con los del sector: en goteo y aspersion la copa ya se resta de su superficie,

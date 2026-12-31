@@ -15,7 +15,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 
 ## Cálculo
 - [x] **Raíces de los cultivos recién sembrados** (28-12, PR #3): 15 cm en la fase inicial y crecen en la de desarrollo (FAO-56, anexo 8). La lluvia de esta semana tiene el mismo límite que la de la anterior.
-- [ ] El límite a la lluvia de esta semana solo se aplica a los anuales. En árboles, viña, césped y alfalfa, una lluvia muy fuerte puede contar de más.
+- [x] El límite a la lluvia de esta semana se aplica a todos los cultivos (31-12, PR #64).
 - [ ] Raíces de los árboles jóvenes que no son cítricos: siguen con la de adulto.
 - [ ] Kc inicial con goteo en hortalizas: puede pedir agua de más.
 - [x] Viña: consumo según el suelo que cubre (Pereira et al., 2023), también la joven (29-12).
@@ -118,7 +118,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] La cuenta del agua: una sola cuenta diaria para la dosis, lo regado, los árboles sueltos y el gráfico de la semana (31-12).
 - [x] Lo regado antes: pregunta «¿Regaste?» si cambia la cuenta y no hay riego apuntado, y botón para sumar lo que falta de semanas anteriores (1-1). Sin probar en campo.
 - [ ] Lo regado antes: la respuesta es zona a zona. Ver si hace falta contestar varias a la vez.
-- [ ] Registro: guardar los m² con cada riego y contar los árboles sueltos en el límite diario.
+- [x] Registro: cada riego guarda sus m², y el límite diario cuenta los árboles sueltos (1-1). Los riegos apuntados antes siguen contando con la superficie de ahora.
 - [ ] Próximos 7 días: seguir la cuenta después del domingo, como aproximación. Sin validar.
 - [x] Riego grande: lo que sobra se cuenta la semana siguiente, y aviso de lo que pasa de las raíces (30-12).
 - [ ] Riego grande: solo se mira una semana atrás. A manta, con más de dos semanas entre riegos y poco gasto, puede pedir agua antes de tiempo. En los árboles sueltos no se guarda lo que sobra.

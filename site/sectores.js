@@ -748,20 +748,20 @@
   function grupo(l, p) { return p.finca ? l.filter(function (x) { return x.finca === p.finca; }) : [p]; }
   function limiteDia(l, p) { return grupo(l, p).reduce(function (m, x) { return x.ldia && (!m || x.ldia < m) ? x.ldia : m; }, 0); }
   /* ¿Cabe lo que falta por regar esta semana en el limite de cada dia? l = [{ id, litros, on: [7] dias marcados que quedan, puede: [7] dias que quedan sin regar }],
-   * lim = litros al dia, hoy = 0..6, ya = litros puestos hoy. Cada zona reparte sus litros por igual entre sus dias, como plan(). Devuelve
+   * lim = litros al dia, hoy = 0..6, ya = litros puestos hoy, fijo: [7] litros de cada dia que no son de ninguna zona (arboles sueltos). Cada zona reparte sus litros por igual entre sus dias, como plan(). Devuelve
    * dias: [7] litros de cada dia; pasa: dias que se pasan; mas: [{ id, dias }] que hay que anadir para que quepa, o null si anadiendo no basta;
    * falta: litros que no caben ni regando todos los dias. Las zonas sin dias marcados ya tienen su aviso: solo cuentan si ademas algun dia se pasa */
-  function reparto(l, lim, hoy, ya) {
-    var dias0 = [0, 1, 2, 3, 4, 5, 6];
+  function reparto(l, lim, hoy, ya, fijo) {
+    var dias0 = [0, 1, 2, 3, 4, 5, 6], base = dias0.map(function (j) { return j < hoy ? 0 : (j === hoy ? ya : 0) + (fijo ? fijo[j] : 0); });
     function carga(on) {
-      var c = dias0.map(function (j) { return j === hoy ? ya : 0; }), sin = 0;
+      var c = base.slice(), sin = 0;
       l.forEach(function (x, i) { var n = on[i].filter(Boolean).length; if (!n) sin += x.litros; else on[i].forEach(function (v, j) { if (v) c[j] += x.litros / n; }); });
-      return { c: c, sin: sin, de: c.reduce(function (t, v, j) { return t + (j === hoy && ya > lim ? v - ya : Math.max(0, v - lim)); }, sin) };
+      return { c: c, sin: sin, de: c.reduce(function (t, v, j) { return t + (base[j] > lim ? v - base[j] : Math.max(0, v - lim)); }, sin) };
     }
     var on = l.map(function (x) { return x.on.slice(); }), r = carga(on), o = { dias: r.c, pasa: dias0.filter(function (j) { return j >= hoy && r.c[j] > lim + .5; }), mas: null, falta: 0 };
     if (!o.pasa.length) return o;
     var todos = l.map(function (x) { return x.on.map(function (v, j) { return v || x.puede[j]; }); }), fin = carga(todos).de, queda = r.de;
-    o.falta = l.reduce(function (t, x) { return t + x.litros; }, 0) - dias0.reduce(function (t, j) { return t + (j < hoy ? 0 : Math.max(0, lim - (j === hoy ? ya : 0))); }, 0);
+    o.falta = l.reduce(function (t, x) { return t + x.litros; }, 0) - dias0.reduce(function (t, j) { return t + (j < hoy ? 0 : Math.max(0, lim - base[j])); }, 0);
     o.falta = o.falta > .5 ? o.falta : 0;
     while (queda > .5) {                                     // cada vez, el dia que mas alivia
       var mejor = null;

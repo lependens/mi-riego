@@ -1284,6 +1284,30 @@ class Calculo(unittest.TestCase):
         P = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[],limite:%s}]})[0].limite||0"
         self.assertEqual([self.js(P % v) for v in ("5000", "'x'", "-3", "undefined")], [5000, 0, 0, 0])
 
+    def test_cada_riego_guarda_sus_m2(self):
+        A = "const a=Q.limpiar({apuntes:[['s0',10,2000],['s0',5,0],['s1',10,500],['s1',10,0],['s2',10,300]].map((v,i)=>({id:'a'+i,tipo:'riego',p:'x',s:v[0],fecha:'2027-06-01',min:60,mm:v[1],m2:v[2]}))});"
+        x = self.js(f"(()=>{{{A}return [a.map(q=>q.m2||0),Q.anual(a,'x','2027',s=>s==='s0'?1000:s==='s2'?300:0)]}})()")
+        self.assertEqual(x[0], [2000, 0, 500, 0, 300])
+        # el dibujo de s0 es ahora la mitad: lo regado antes no cambia; un riego viejo, sin m2, cuenta con la de ahora; una zona ya quitada conserva lo que se sabe
+        self.assertEqual(x[1], [{"s": "s0", "mm": 15, "m3": 25, "otra": True}, {"s": "s1", "mm": 20, "m3": 5, "sin": True}, {"s": "s2", "mm": 10, "m3": 3}])
+        y = self.js(f"(()=>{{{A}const I2=require('./informe.js');return I2.calcular({{apuntes:a,semanas:[],hitos:[],de:'2027-01-01',a:'2027-12-31',lunes:'2027-06-14',m2:(p,s)=>s==='s0'?1000:0}})[0].cultivos.map(q=>q.m3)}})()")
+        self.assertEqual(y, [25, None, 3])
+        self.assertNotIn("m2", self.js("Q.limpiar({apuntes:[{id:'a',tipo:'nota',fecha:'2027-06-01',m2:5}]})[0]"))
+
+    def test_arboles_en_el_limite_diario(self):
+        W = "['2027-06-14','2027-06-15','2027-06-16','2027-06-17','2027-06-18','2027-06-19','2027-06-20']"
+        f = lambda l, d, hoy="2027-06-15": self.js(f"require('./arboles.js').previstos({json.dumps(l)},{{1:{{estado:'riega',litros:100}},2:{{estado:'riega',litros:40}},3:{{estado:'nada'}}}},{d},{W},'{hoy}')")
+        self.assertEqual(f([{"n": 1, "u": ""}, {"n": 2, "u": "2027-06-14"}, {"n": 3, "u": ""}], 3), [0, 100, 0, 40, 100, 0, 40])
+        self.assertEqual(f([{"n": 1, "u": "2027-06-15"}], 7), [0] * 7)
+        self.assertEqual(f([{"n": 1, "u": ""}], 3, "2027-06-30"), [0] * 7)
+        rep = lambda on, fijo, ya=0: self.js("S.reparto([{id:'z',litros:100,on:%s,puede:Array(7).fill(true)}],100,0,%d,%s)" % (json.dumps([j in on for j in range(7)]), ya, json.dumps(fijo)))
+        x = rep([0], [60, 0, 0, 0, 0, 0, 0])                            # 100 de la zona y 60 de los arboles: hay que anadir dias
+        self.assertEqual((x["dias"][0], x["pasa"], x["falta"]), (160, [0], 0))
+        self.assertTrue(x["mas"][0]["dias"])
+        self.assertEqual(rep([1], [60, 0, 0, 0, 0, 0, 0])["pasa"], [])
+        x = rep([1], [150, 0, 0, 0, 0, 0, 0])                           # solo con los arboles ya se pasa: anadir dias a la zona no lo arregla
+        self.assertEqual((x["pasa"], x["mas"], x["falta"]), ([0], [], 0))
+
     def test_goteros(self):
         G = "const G=require('./goteros.js');"
         def js(x):

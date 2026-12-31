@@ -100,6 +100,12 @@
   // ------------------------------------------------------------ a quien le toca y en que orden
   function hace(u, hoy) { return u ? Math.round((Date.parse(hoy) - Date.parse(u)) / 864e5) : Infinity; }
   function toca(a, d, hoy) { var n = hace(a.u, hoy); return n >= d || n < 0; }
+  // Litros de los arboles cada dia de `dias`, desde hoy: los que toca, y otra vez cada d dias. de: { n: dosis }. El que ya tocaba y no se rego cuenta hoy
+  function previstos(l, de, d, dias, hoy) {
+    var r = dias.map(function () { return 0; }), h = dias.indexOf(hoy);
+    if (h >= 0) l.forEach(function (a) { var z = de[a.n]; if (z && z.estado === "riega") for (var j = toca(a, d, hoy) ? h : h + d - hace(a.u, hoy); j < r.length; j += d) r[j] += z.litros; });
+    return r;
+  }
   function metros(a, b) { var y = (a[0] - b[0]) * 111320, x = (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180); return Math.sqrt(x * x + y * y); }
   // Siempre al mas cercano, desde el grifo; sin grifo, desde el primero
   function orden(l, g) {
@@ -124,6 +130,6 @@
     return { n: r.l[i][0], litros: l };
   }
 
-  return { TIPOS: TIPOS, DIAS: DIAS, MAX: MAX, MIN_CUBO: MIN_CUBO, vacio: vacio, limpiar: limpiar, nuevo: nuevo, cultivo: cultivo, coef: coef, dosis: dosis, verano: verano, m2: m2, caudal: caudal, pesado: pesado, media: media,
+  return { previstos: previstos, TIPOS: TIPOS, DIAS: DIAS, MAX: MAX, MIN_CUBO: MIN_CUBO, vacio: vacio, limpiar: limpiar, nuevo: nuevo, cultivo: cultivo, coef: coef, dosis: dosis, verano: verano, m2: m2, caudal: caudal, pesado: pesado, media: media,
            toca: toca, hace: hace, orden: orden, metros: metros, empezar: empezar, actual: actual, segundos: segundos, reloj: reloj, cerrar: cerrar };
 });
