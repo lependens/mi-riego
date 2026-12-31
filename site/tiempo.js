@@ -85,6 +85,8 @@
   }
 
   // Codigo WMO del cielo a uno de los dibujos de la app
+  // mm de lluvia que se esperan de hoy al dia `hasta`, contando solo los dias con probabilidad de PROB o mas; 0 si no llegan a LLUVIA. Solo para avisar: nunca se descuenta del riego
+  function espera(v, hasta) { var mm = v.dias.reduce(function (n, x) { return n + (x.f <= hasta && x.p >= PROB && x.mm || 0); }, 0); return mm >= LLUVIA ? mm : 0; }
   function cielo(c) {
     return c === null ? "" : c <= 1 ? "sol" : c === 2 ? "claros" : c === 3 ? "nubes" : c === 45 || c === 48 ? "niebla" : c >= 95 ? "tormenta" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "nieve" : c >= 51 && c <= 57 ? "llovizna" : c >= 61 && c <= 82 ? "lluvia" : "nubes";
   }
@@ -107,5 +109,5 @@
     });
   }
 
-  return { clave: clave, url: url, leer: leer, limpiar: limpiar, guardar: guardar, vieja: vieja, vista: vista, avisos: avisos, cielo: cielo, rumbo: rumbo, luna: luna, sitios: sitios };
+  return { espera: espera, clave: clave, url: url, leer: leer, limpiar: limpiar, guardar: guardar, vieja: vieja, vista: vista, avisos: avisos, cielo: cielo, rumbo: rumbo, luna: luna, sitios: sitios };
 });
