@@ -82,6 +82,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Probar en Android y iPhone hacer una foto desde la app instalada y recuperar una copia con fotos.
 - [ ] Probar en Android y iPhone, con la app instalada, el archivo que pasa una tarea al calendario.
 - [x] Guía para elegir el suelo con la prueba del anillo de la FAO, también en los árboles sueltos (29-12).
+- [x] Profundidad de la roca o capa dura, opcional: la raíz no pasa de ahí, en los sectores y en los árboles sueltos (31-12). La consulta rápida no la pide.
 - [ ] Suelo arenoso puro y suelo con muchas piedras: la app cuenta más agua guardada de la que hay. Hace falta otro valor de suelo, decidido con un agrónomo.
 - [x] Suelo habitual cerca de cada parcela, con análisis publicados y guardado en la app (29-12).
 - [ ] Baleares tiene muy pocos análisis de suelo agrícola con su sitio publicados: buscar más o pedirlos (IRFAP, UIB, cooperativas).

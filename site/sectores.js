@@ -161,9 +161,12 @@
    *  - Agua facil de tomar: en aguacate, la de esa guia a 30 cm y -20 kPa (tabla 3.5). En los demas, el mismo RAW de la FAO-56 que usa el balance:
    *    llevar el metodo a otros cultivos es una decision de esta app, sin validar en campo. */
   function sueloDe(k) { return k === "franco_arcilloso" ? k : "franco_arenoso"; }
+  // Profundidad de la roca o capa dura, en cm, si la dice el usuario (0 = sin decir). El limite es la menor entre ella y la raiz del cultivo (decision de Josep, ingeniero agronomo, el 31-12-2026)
+  function prof(x) { x = Math.round(num(x)); return x >= 10 && x <= 300 ? x : 0; }
+  function sueloCon(suelos, k, cm) { var x = suelos[sueloDe(k)], h = prof(cm); return h ? Object.assign({}, x, { prof_m: h / 100 }) : x; }
   var MM_AGUACATE = { franco_arenoso: 13.5, franco_arcilloso: 9 };
   function topeSuelo(s, raw) {
-    var g = num(s.g), q = num(s.q), mm = s.cultivo === "aguacate" ? MM_AGUACATE[sueloDe(s.suelo)] : raw;
+    var g = num(s.g), q = num(s.q), mm = s.cultivo === "aguacate" ? MM_AGUACATE[sueloDe(s.suelo)] * Math.min(1, (prof(s.prof) || 30) / 30) : raw;
     if (s.sistema !== "goteo" || !g || !q || !(mm > 0)) return 0;
     var db = 0.7 + 0.11 * Math.min(q, 4), m = Math.min(Math.PI * db * db / 4, num(s.a) * num(s.b) / g) * mm / q * 60;
     return m < 30 ? Math.max(1, Math.floor(m)) : Math.floor(m / 5) * 5;
@@ -368,7 +371,7 @@
       .some(function (c) { return c === "S" || c === "O"; });
     if (!kn.some(function (k) { return k !== null; })) { out.estado = "sin_cultivo"; return out; }
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
-    var suelo = datos.suelos[sueloDe(s.suelo)], pasados = pasadosDe(datos, p, mia);
+    var suelo = sueloCon(datos.suelos, s.suelo, s.prof), pasados = pasadosDe(datos, p, mia);
     var lluvia = lluviaDe(datos.dias_semana, p.lluvia_semana, mia);
     // Lo que guarda el suelo cada dia: en los anuales crece con la raiz
     function guarda(dias) {
@@ -679,7 +682,7 @@
     if (!x || s.secano || s.varios) return null;
     var fin = x.dias[x.dias.length - 1], cu = cultivoDe(s, fin), anual = propia(Cultivos.ANUALES, s.cultivo), ini = cu && anual ? inicioDe(s, cu, fin) : "";
     if (!cu || (anual && !ini)) return null;
-    var de = x.dias.filter(function (f) { return f < ini; }).length, dias = x.dias.slice(de), kc = kcsEnteros(s, cu, dias), suelo = datos.suelos[sueloDe(s.suelo)], ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema];
+    var de = x.dias.filter(function (f) { return f < ini; }).length, dias = x.dias.slice(de), kc = kcsEnteros(s, cu, dias), suelo = sueloCon(datos.suelos, s.suelo, s.prof), ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema];
     if (!dias.some(function (f, i) { return kc[i] > 0; })) return null;
     var zr = anual ? Cultivos.raices(cu, dias, s.inicio, s.fase) : null, falta = null;
     return dias.map(function (f, i) {
@@ -756,6 +759,7 @@
             suelo: ["", "nose", "franco_arcilloso"].indexOf(s.suelo) >= 0 ? s.suelo : "franco_arenoso", dias: s.dias.map(Boolean) };
           ["sigue", "fin", "pleno", "cosecha"].forEach(function (k) { if (fechaOk(s[k])) o[k] = s[k]; });
           if (TOPES.indexOf(+s.max) >= 0) o.max = +s.max;
+          if (prof(s.prof)) o.prof = prof(s.prof);
           if (propia(Cultivos.ARBOLES, s.cultivo) && num(s.c)) o.c = Math.min(num(s.c), MAX_COPA);
           if (propia(Cultivos.JARDIN, s.cultivo) && s.j) o.j = Cultivos.jardinDe(s.cultivo, s.j);
           var kc = !propia(Cultivos.ANUALES, s.cultivo) && kcPropio(s.kc); if (kc) o.kc = kc;
@@ -787,6 +791,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, atraso: atraso, faltaLluvia: faltaLluvia, ATRASO: ATRASO, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, prof: prof, sueloCon: sueloCon, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, atraso: atraso, faltaLluvia: faltaLluvia, ATRASO: ATRASO, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

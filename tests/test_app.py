@@ -1167,6 +1167,30 @@ class Calculo(unittest.TestCase):
         y = self.js("(d.puntos[0].semana_hoy=r(6),d.puntos[0].lluvia_semana=[0,30,null,null,null,null,null],(x=>[x.falta*x.eficiencia,x.raw,x.etc])(S.plan(d,R,p,Object.assign(S.sectorNuevo('lechuga'),{sistema:'aspersion',q:50,inicio:'2027-04-21'}),{hoy:2,mm:[10,0,0,0,0,0,0],lluvia:{}})))")
         self.assertAlmostEqual(y[0], y[2] * 5 / 7 - y[1])
 
+    def test_roca_o_capa_dura(self):
+        raw = lambda cultivo, mas="": self.js(f"S.plan(d,R,p,Object.assign(S.sectorNuevo('{cultivo}'),{{secano:false,q:4,inicio:C.ANUALES['{cultivo}']?'2027-04-15':''}},{{{mas}}})).raw")      # noqa: E731
+        # olivo: p x 130 x la menor entre su raiz (1,2 m) y la roca. Vacio, 0 o un valor que no vale: como siempre
+        self.assertAlmostEqual(raw("olivo"), .65 * 130 * 1.2)
+        self.assertAlmostEqual(raw("olivo", "prof:40"), .65 * 130 * .4)
+        for v in ("0", "200", "5", "'x'", "9999"):
+            self.assertAlmostEqual(raw("olivo", f"prof:{v}"), .65 * 130 * 1.2, msg=v)
+        # en un anual manda la roca solo cuando la raiz llega a ella
+        self.assertAlmostEqual(raw("lechuga", "prof:20,fase:'inicial'"), .3 * 130 * .15)
+        self.assertAlmostEqual(raw("lechuga", "prof:20,fase:'media'"), .3 * 130 * .2)
+        # en semana seca pide lo mismo; tras una lluvia que ya no cabe, mas
+        neta = lambda llu, mas: self.js(f"(Object.assign(d.puntos[0],{{semana_hoy:r(8),lluvia_semana:[{llu},0,null,null,null,null,null]}}),S.plan(d,R,p,Object.assign(S.sectorNuevo('cesped'),{{q:50}},{{{mas}}})).neta)")      # noqa: E731
+        self.assertAlmostEqual(neta(0, ""), neta(0, "prof:20"))
+        self.assertAlmostEqual(neta(90, "prof:20"), 8 * .85 * 6 - .5 * 130 * .2)
+        self.assertLess(neta(90, ""), neta(90, "prof:20"))
+        # aguacate en goteo: el dato de su guia es de 30 cm de suelo
+        ag = lambda h: self.js(f"S.topeSuelo({{cultivo:'aguacate',sistema:'goteo',a:7,b:4,g:10,q:4,suelo:'franco_arenoso',prof:{h}}},45.5)")      # noqa: E731
+        self.assertEqual([ag(0), ag(50)], [205, 205])
+        self.assertAlmostEqual(ag(15), 205 / 2, delta=5)
+        # se guarda y se recupera, y lo que no vale se quita
+        g = lambda h: self.js(f"S.limpiar({{parcelas:[{{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({{}},s,{{prof:{h}}})]}}]}})[0].sectores[0].prof||null")      # noqa: E731
+        self.assertEqual([g("40"), g("'40'"), g("4"), g("null")], [40, 40, None, None])
+        self.assertEqual(self.js("[40,0,5,'x',undefined].map(h=>{const x=AR.limpiar({sueltos:{a:{l:[],h}}}).a.h;return x===undefined?null:x})"), [40, 0, None, None, None])
+
     def test_agua_del_suelo_dia_a_dia(self):
         def x(e, mm="r(0)", sector="s", datos=""):
             return self.js(f"(()=>{{{datos}const r=S.plan(d,R,p,{sector},{{hoy:2,mm:{mm},lluvia:{{}}}});return {e}}})()".replace("const r=S", "const z=S").replace("return r.", "return z."))
