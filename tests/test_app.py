@@ -203,6 +203,36 @@ class Calculo(unittest.TestCase):
         # una estacion a menos de 1 km tambien es un punto
         self.assertEqual(reg(2.02, x="b.estaciones.E={lat:39,lon:2.025};b.puntos.push(Object.assign({},b.puntos[0],{id:'E',lon:2.025}));"), ["B", None, True])
 
+        # si el punto mas cercano queda fuera del limite de su region y otra si llega, sirve la otra (en cualquier orden del indice)
+        for orden in ("[A,B]", "[B,A]"):
+            self.assertEqual(reg(2.045, regiones=orden, x="A.max_km=3;"), ["B", None, True])
+
+    def test_la_estacion_mas_cercana(self):
+        # dos estaciones a menos de 1 km: la mas cercana, en cualquier orden
+        x = """(l=>S.puntoDe({estaciones:{E:{lat:39,lon:2.008},F:{lat:39,lon:2.002}},puntos:l.map(id=>Object.assign({},d.puntos[0],{id,lat:39,lon:2}))},R,39,2).id)"""
+        self.assertEqual(self.js(f"[{x}(['E','F']),{x}(['F','E'])]"), ["F", "F"])
+
+    def test_datos_atrasados(self):
+        # semana del 14 al 20 de junio. Con mas de 3 dias puede haber llovido sin que lo digan los datos
+        e = lambda calc, hoy, mia="null": self.js(f"S.sinDatos(R,Object.assign({{}},d,{{fecha_calculo:{calc}}}),'{hoy}',{mia})")   # noqa: E731
+        self.assertIsNone(e("'2027-06-14'", "2027-06-17"))
+        self.assertEqual(e("'2027-06-14'", "2027-06-18"), "atrasado")
+        # con la lluvia de todos los dias que faltan (0 vale), si hay cantidad; con uno sin apuntar, no
+        mia = "{'2027-06-14':0,'2027-06-15':12,'2027-06-16':0%s}"
+        self.assertIsNone(e("'2027-06-14'", "2027-06-18", mia % ",'2027-06-17':0"))
+        self.assertEqual(e("'2027-06-14'", "2027-06-18", mia % ""), "atrasado")
+        # con la lluvia apuntada, el aviso de los 2 dias tampoco tiene que salir
+        falta = lambda m: self.js(f"S.faltaLluvia(Object.assign({{}},d,{{fecha_calculo:'2027-06-14'}}),'2027-06-16',{m})")       # noqa: E731
+        self.assertEqual([falta("null"), falta("{'2027-06-14':0}"), falta("{'2027-06-14':0,'2027-06-15':3}")], [True, True, False])
+        # sin fecha, con una que no vale o del futuro no se inventa el atraso
+        for c in ("undefined", "'ayer'", "'2027-06-19'"):
+            self.assertIsNone(e(c, "2027-06-18"), c)
+        self.assertEqual(self.js("['2027-06-16','2027-06-14','2027-06-20'].map(f=>S.atraso({fecha_calculo:f},'2027-06-16'))"), [0, 2, 0])
+
+    def test_la_web_dice_cuantos_cultivos_hay(self):
+        n, web = self.js("Object.keys(S.PARTIDA).length"), (SITE / "info.html").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r"(\d+) cultivos y zonas|(\d+) cultius i zones", web)), {(str(n), ""), ("", str(n))})
+
     def test_indice_que_no_vale(self):
         self.assertEqual(self.js("[null,{},{contrato:2,regiones:I.regiones},{contrato:1,regiones:[]},{contrato:1,regiones:[{id:'x',fichero:'x.json'}]},"
                                  "{contrato:1,regiones:[Object.assign({},R,{fichero:'../../x.json'})]}].map(S.indice)"), [None] * 6)
@@ -224,8 +254,19 @@ class Calculo(unittest.TestCase):
         x = "(d.puntos[0].lluvia_pasada_fuente=%s,S.plan(d,R,p,s).provisional)"
         self.assertTrue(self.js(x % "['A','A','A','A','A','S','O']"))
         self.assertFalse(self.js(x % "r('A')"))
-        self.assertFalse(self.js(x % "r('O')"))
         self.assertFalse(self.js(x % "null"))
+        self.assertFalse(self.js("(R.lluvia_pasada=I.regiones[1].lluvia_pasada,%s)" % (x % "r('O')")))
+        # en Baleares, si AEMET falta en todos los puntos, el indice dice que la usa: es provisional
+        self.assertTrue(self.js(x % "r('O')"))
+
+    def test_estacion_sin_la_lluvia_de_un_dia(self):
+        # ese dia vale la lluvia de la red; antes, la parcela se quedaba sin cantidad
+        x = self.js("""(()=>{const e={lat:p.lat,lon:p.lon}, siar={completa:true,et0:r(5),lluvia:[0,0,null,0,0,0,0]};
+          const q=Object.assign({},d.puntos[0],{id:'E',lat:p.lat,lon:p.lon,siar_pasada:siar,lluvia_pasada:[9,9,7,9,9,9,9],lluvia_pasada_fuente:['A','A','O','A','A','A','A']});
+          const D=Object.assign({},d,{estaciones:{E:e},puntos:[q]}), m=S.lluviaDatos(D,R,p);return [S.plan(D,R,p,s).estado,D.dias_pasada.map(f=>m[f]),S.plan(D,R,p,s).provisional]})()""")
+        self.assertNotEqual(x[0], "sin_lluvia")
+        self.assertEqual(x[1], [0, 0, 7, 0, 0, 0, 0])
+        self.assertTrue(x[2])
 
     def test_wkt_sigpac(self):
         w = self.js("S.wkt('POLYGON((2 39,2.02 39,2.02 39.01,2 39.01,2 39),(2.001 39.001,2.002 39.001,2.002 39.002,2.001 39.001))')")
@@ -346,7 +387,7 @@ class Calculo(unittest.TestCase):
         self.assertEqual(sit(0, sector="Object.assign({},s,{q:0})"), {"k": "falta"})
         self.assertEqual(sit(0, sector="Object.assign(S.sectorNuevo('maiz'),{inicio:''})"), {"k": "falta"})
         # sin datos nunca sale «al dia»
-        for e in ("cargando", "error", "caducado", "espera", "sin_region", "fuera", "incompleto", "sin_lluvia"):
+        for e in ("cargando", "error", "caducado", "atrasado", "espera", "sin_region", "fuera", "incompleto", "sin_lluvia"):
             self.assertEqual(self.js(f"S.situacion({{estado:'{e}'}},s,null)"), {"k": "sin"}, e)
 
     def test_inicio(self):
@@ -448,6 +489,9 @@ class Calculo(unittest.TestCase):
         self.assertEqual(plan("max:3")[2]["n"], 1)
         self.assertEqual(self.js("S.plan(d,R,p,s).litros"), self.js("S.plan(d,R,p,Object.assign({},s,{max:1})).litros"))
         self.assertEqual(self.js("[S.tandas(540,240),S.tandas(480,240),S.tandas(540,0)]"), [{"n": 3, "min": 180}, {"n": 2, "min": 240}, {"n": 1, "min": 540}])
+        # al minuto, sin pasarse: 65 min en dos tandas eran 2 x 35 = 70
+        self.assertEqual(self.js("[S.tandas(65,40),S.tandas(100,40)]"), [{"n": 2, "min": 33}, {"n": 3, "min": 33}])
+        self.assertTrue(self.js("(()=>{for(let m=5;m<900;m+=5)for(const t of [30,45,60,120]){const q=S.tandas(m,t);if(q.min>t||Math.abs(q.n*q.min-m)>q.n/2)return false}return true})()"))
         # las tandas suman lo que se apunta, y al apuntarlas juntas no queda nada que regar hoy
         for m in (1, 2, 5):
             _, total, q, _ = plan(f"max:{m},q:1.3")

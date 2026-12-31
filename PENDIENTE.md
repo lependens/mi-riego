@@ -112,6 +112,12 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Fitosanitarios y SIEX: no empezar sin confirmar los requisitos con un técnico.
 - [ ] Más regiones: las decide Capitulo-2 y aparecen solas al entrar en su índice.
 - [x] Regiones con cajas que se pisan: gana la del punto más cercano, y se enseñan todos los textos de error (28-12, PR #21).
+- [x] Datos atrasados: se ve su fecha, aviso desde 2 días y sin cantidad con más de 3, salvo que se apunte la lluvia que falta (31-12). Pendiente: el límite es un criterio, no sale de un estudio.
+- [x] Estación sin la lluvia de un día: vale la de la red. Tandas al minuto. Cita completa de SiAR (31-12).
+- [ ] La cuenta del agua: una sola cuenta diaria para la dosis y el gráfico (cambia la dosis).
+- [ ] Lo regado antes: preguntar «¿Regaste?» si llovió y no hay riego apuntado, y proponer con un botón lo que falta de semanas anteriores.
+- [ ] Registro: guardar los m² con cada riego y contar los árboles sueltos en el límite diario.
+- [ ] Próximos 7 días: seguir la cuenta después del domingo, como aproximación. Sin validar.
 - [x] Riego grande: lo que sobra se cuenta la semana siguiente, y aviso de lo que pasa de las raíces (30-12).
 - [ ] Riego grande: solo se mira una semana atrás. A manta, con más de dos semanas entre riegos y poco gasto, puede pedir agua antes de tiempo. En los árboles sueltos no se guarda lo que sobra.
 - [ ] Agua regenerada y sales: casilla con la conductividad del agua. Entre la pérdida del riego y el lavado de sales manda la mayor, no se suman.

@@ -137,8 +137,21 @@
   // ------------------------------------------------------------ calculo y textos del resultado
   function sinDatos(p) {
     if (!regiones()) return indice ? "error" : "cargando";
-    var r = regionDe(p); return S.sinDatos(r, r && datos[r.id], hoyMadrid());
+    var r = regionDe(p); return S.sinDatos(r, r && datos[r.id], hoyMadrid(), Q.lluvias(apuntes, p.id));
   }
+  // De que dia son los datos, siempre a la vista; con varias parcelas, los mas antiguos. Desde S.ATRASO dias, con aviso si falta lluvia por apuntar.
+  // Con «Datos atrasados» el aviso ya va en su texto
+  function fechaDatos(l) {
+    var hoy = hoyMadrid(), f = "", viejos = false;
+    l.forEach(function (p) {
+      var r = regionDe(p), d = r && datos[r.id]; if (!d || !d.dias_semana || diaHoy(d) < 0 || !d.fecha_calculo) return;
+      if (!f || d.fecha_calculo < f) f = d.fecha_calculo;
+      if (S.atraso(d, hoy) >= S.ATRASO && !sinDatos(p) && S.faltaLluvia(d, hoy, Q.lluvias(apuntes, p.id))) viejos = true;
+    });
+    return f ? { f: f, viejos: viejos } : null;
+  }
+  function fechaDatosTxt(l) { var x = fechaDatos(l); return !x ? "" : t(x.viejos ? "da_viejos" : "da_del", { f: fecha(x.f, true) }); }
+  function fechaDatosHTML(l) { var x = fechaDatos(l); return x ? '<p class="' + (x.viejos ? "aviso" : "suave") + ' peq" id="datos-del">' + fechaDatosTxt(l) + "</p>" : ""; }
   function hechoDe(p, s) {
     var d = datos[regionDe(p).id];
     return { hoy: diaHoy(d), mm: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_semana) : [0, 0, 0, 0, 0, 0, 0], antes: s.id ? Q.semana(apuntes, p.id, s.id, d.dias_pasada) : null, lluvia: Q.lluvias(apuntes, p.id), hist: s.res && s.res.m === "lluvia" ? pasadaDe(p, d) : null };
@@ -363,7 +376,7 @@
     var o = S.inicio(l), sola = l.length === 1, motivos = l.map(function (x) { return x.r.estado; }).filter(function (e, i, m) { return m.indexOf(e) === i; });
     h = [l.length ? heroeHTML(o, de, sola, motivos) : cabHoy("gris") + "<h1>" + t("ar_t") + "</h1></div>"];
     if (aviso) h.push('<p class="sello" role="status">' + esc(aviso) + "</p>");
-    ["espera", "caducado", "sin_region"].forEach(function (k) { if (motivos.indexOf(k) >= 0 && !(o.estado === "sin" && motivos.length === 1)) h.push('<p class="aviso peq">' + t(k + "_det") + "</p>"); });
+    ["espera", "caducado", "atrasado", "sin_region"].forEach(function (k) { if (motivos.indexOf(k) >= 0 && !(o.estado === "sin" && motivos.length === 1)) h.push('<p class="aviso peq">' + t(k + "_det") + "</p>"); });
     o.avisos.forEach(function (a) {
       var x = de[a.id];
       h.push('<a class="aviso toca-a" href="#/p/' + x.p.id + (a.k === "acabado" || a.k === "sin_dias" ? "/" : a.k === "sin_fecha" ? "/cultivo/" : "/inst/") + x.i + '"><span><strong>' + t(a.k === "sin_dias" ? "hoja_sin_dia" : a.k === "imposible" ? "sin_caudal" : a.k) + "</strong><span>" + sitioTxt(x) + "</span></span></a>");
@@ -379,7 +392,7 @@
       h.push('<a class="aviso toca-a arbolada" href="#/p/' + p.id + "/arboles" + (x.r ? "/ruta" : "") + '"><span><strong>' + (x.r ? t("ar_seguir") : x.txt) + "</strong><span>" + esc(p.nombre) + (x.r ? "" : " · " + x.det) + "</span></span></a>");
     });
     if (copiaVieja()) h.push('<section class="aviso junta"><p><strong>' + t("copia_vieja") + "</strong><br>" + t("copia_vieja_det") + '</p><button type="button" class="boton" data-a="copia_ir">' + t("copia_b") + '</button><button type="button" class="boton plano" data-a="copia_luego">' + t("copia_luego") + "</button></section>");
-    h.push(avisosIndice(false));
+    h.push(avisosIndice(false), fechaDatosHTML(parcelas));
     var grupos = S.fincas(parcelas), hay = grupos.some(function (g) { return g.nombre; });
     grupos.forEach(function (g) {
       h.push('<section class="grupo"><div class="grupo-t"><h2>' + (g.nombre ? esc(g.nombre) : t(hay ? "fi_otras" : parcelas.length === 1 ? "tu_parcela" : "mis")) + "</h2>" +
@@ -657,7 +670,7 @@
     if (reg) $("ar_err").innerHTML = t("como_et0") + " " + errores(reg, "et0_estimada") + " " + errores(reg, "lluvia");
     var est = $("mapa") && $("mapa").hidden; if (est) $("ar_plano").innerHTML = dibujoArboles(p);
     if (!x.l.length) { $("ar_hoy").innerHTML = '<p class="aviso peq">' + t("ar_vacio") + "</p>"; $("ar_lista").innerHTML = ""; return; }
-    $("ar_hoy").innerHTML = '<div class="caja hoy-ar"><p class="gran-ar">' + y.txt + "</p>" + (y.det ? "<p>" + y.det + "</p>" : "") + (x.q ? "" : '<p class="ojo-t">' + t("ar_sin_q") + "</p>") +
+    $("ar_hoy").innerHTML = fechaDatosHTML([p]) + '<div class="caja hoy-ar"><p class="gran-ar">' + y.txt + "</p>" + (y.det ? "<p>" + y.det + "</p>" : "") + (x.q ? "" : '<p class="ojo-t">' + t("ar_sin_q") + "</p>") +
       '<a class="boton lleno" href="' + base + (x.q ? "/ruta" : "/manguera") + '">' + t(!x.q ? "ar_medir" : x.r ? "ar_seguir" : "ar_ruta") + "</a></div>" + (cortos ? '<p class="aviso peq">' + t(cortos === 1 ? "ar_corto_uno" : "ar_corto", { n: cortos, d: x.d }) + "</p>" : "");
     h.push('<label class="campo" for="ar_d">' + t("ar_cada") + '<select id="ar_d" data-ar="d">' + AR.DIAS.map(function (d) { return '<option value="' + d + '"' + (d === x.d ? " selected" : "") + ">" + t("ar_dias", { d: d }) + "</option>"; }).join("") + "</select></label>");
     if (x.q) h.push('<a class="boton" href="' + base + '/manguera">' + t("ar_q", { q: fmt(x.q, x.q % 1 ? 1 : 0) }) + "</a>");
@@ -875,7 +888,7 @@
   // Un campo por dia, de ayer hacia atras y con hoy primero. Vacio = vale la de los datos
   function formLluvia(r) {
     var p = r.p, h = [volver(vuelta(p), p.nombre) + "<h1>" + t("llu_t") + "</h1>"];
-    var no = sinDatos(p), reg = regionDe(p), hay = no ? {} : S.lluviaDatos(datos[reg.id], reg, p);
+    var no = sinDatos(p), reg = regionDe(p), hay = no && no !== "atrasado" ? {} : S.lluviaDatos(datos[reg.id], reg, p);
     if (!Object.keys(hay).length) { app.innerHTML = h.join("") + "<p>" + (no === "cargando" ? t(no) : t((no || "fuera") + "_det")) + "</p>"; return; }
     var mia = Q.lluvias(apuntes, p.id), hoy = hoyMadrid();
     h.push("<p>" + t("llu_ayuda") + '</p><p class="aviso peq">' + t("llu_dosis") + '</p><div class="dias-ll">');
@@ -913,6 +926,7 @@
     if (o.pasados.length) b.push([t("hoja_pasados"), o.pasados.map(function (x) { return nom[x.id] + ": " + x.dias.map(function (j) { return t("dias")[j]; }).join(", "); }), false]);
     return b.map(function (x) { return [x[0].charAt(0).toUpperCase() + x[0].slice(1), x[1], x[2]]; });
   }
+  function notaHoja(finca) { return t("hoja_nota", { f: fecha(hoyMadrid(), true) }) + " " + fechaDatosTxt(parcelas.filter(function (p) { return !finca || p.finca === finca; })); }
   // Con varias fincas, se elige de cual es la hoja
   function fincasHoja(f) {
     var g = S.fincas(parcelas); if (g.length < 2) return "";
@@ -924,7 +938,7 @@
     var l = lineasHoja(r.finca);
     app.innerHTML = volver("#/", t("mis")) + "<h1>" + t("hoja_t") + (r.finca ? " · " + esc(r.finca) : "") + '</h1><p class="suave no-papel">' + t("hoja_ay") + "</p>" + fincasHoja(r.finca) +
       l.map(function (x) { return '<section class="hoja-r"><h2>' + esc(x[0]) + "</h2><ul>" + x[1].map(function (y) { return "<li" + (x[2] ? ' class="casilla"' : "") + ">" + esc(y) + "</li>"; }).join("") + "</ul></section>"; }).join("") +
-      '<p class="suave peq">' + t("hoja_nota", { f: fecha(hoyMadrid(), true) }) + '</p><p id="falta" class="sello no-papel" role="status" hidden></p><button type="button" class="boton lleno no-papel" data-a="compartir">' + t(navigator.share ? "hoja_enviar" : "hoja_copiar") + '</button><button type="button" class="boton no-papel" data-a="imprimir">' + t("imprimir") + "</button>";
+      '<p class="suave peq">' + notaHoja(r.finca) + '</p><p id="falta" class="sello no-papel" role="status" hidden></p><button type="button" class="boton lleno no-papel" data-a="compartir">' + t(navigator.share ? "hoja_enviar" : "hoja_copiar") + '</button><button type="button" class="boton no-papel" data-a="imprimir">' + t("imprimir") + "</button>";
   }
 
   // ------------------------------------------------------------ agua del anio
@@ -1150,7 +1164,8 @@
     }
     var mia = zonasDe(p).length ? m2Neto(p, s.id) : 0, arb = s.varios && arbolesHoy(p), sup = mia ? m2(mia) : superficie(p);
     h.push("<h1>" + esc(p.nombre) + (p.sectores.length > 1 ? "" : " · " + nombreSector(p, i)) + (ok ? "<br>" + rango(d) : "") + (sup ? "<br>" + sup : "") + '</h1><p class="grande' + (x.estado === "riega" ? "" : " texto") + '" aria-live="polite">' + (arb ? situacion(p, s).txt : titular(x)) + "</p>" + (tandasTxt(x.minutos, x) ? "<p><strong>" + t("cada_tandas", { x: tandasTxt(x.minutos, x) }) + "</strong></p>" : "") + "<p>" + (arb ? hayArboles(p) ? arb.det : t("va_det") : cantidad(x, s)) + "</p>" + lm2HTML(x) + "</div>");
-    h.push(avisosIndice(false));
+    h.push(avisosIndice(false), fechaDatosHTML([p]));
+    if (x.estado === "atrasado") h.push('<a class="boton lleno" href="#/p/' + p.id + '/lluvia">' + t("da_llovio") + "</a>");
     var av = avisoHoras(x); if (av) h.push('<p class="ojo-t">' + av + "</p>");
     if (x.perdido) h.push('<p class="ojo-t" id="perdido">' + t(x.perdido.seguro ? "pe_si" : "pe_quiza", { mm: fmt(x.perdido.mm, 0) }) + "</p>");
     if (x.masDias && !S.imposible(x)) h.push('<button type="button" class="boton" data-a="masdias" data-n="' + x.masDias + '" data-k="masdias">' + t(x.masDias === 7 ? "ta_diario" : "ta_dias", { n: x.masDias }) + "</button>");
@@ -1957,7 +1972,7 @@
       n.push('<p class="aviso peq"><strong>' + t(!x.conError ? "ojo_t" : reg.estado !== "comprobada" ? "exp_t" : "ok_t") + "</strong> " + (x.conError ? reg.estado !== "comprobada" ? errores(reg, "et0_prevista") : t("ok") : t("co_ojo", { a: fmt(x.punto.alt, 0) })) + "</p>");
       g = '<p class="suave peq">' + t("co_pie") + "</p>";
     }
-    $("co_notas").innerHTML = avisosIndice(false) + n.join("") + g + '<button type="button" class="boton" data-a="co_guardar">' + t("co_guardar") + "</button>";
+    $("co_notas").innerHTML = avisosIndice(false) + fechaDatosHTML([p]) + n.join("") + g + '<button type="button" class="boton" data-a="co_guardar">' + t("co_guardar") + "</button>";
   }
 
   // ------------------------------------------------------------ cuaderno
@@ -2778,7 +2793,7 @@
     // El texto sale solo por la aplicacion que elija el usuario, o al portapapeles
     compartir: function () {
       var f = ruta().finca;
-      compartirTexto([t("hoja_t") + (f ? " · " + f : "")].concat(lineasHoja(f).map(function (b) { return b[0] + "\n" + b[1].map(function (y) { return "- " + y; }).join("\n"); }), [t("hoja_nota", { f: fecha(hoyMadrid(), true) })]).join("\n\n"));
+      compartirTexto([t("hoja_t") + (f ? " · " + f : "")].concat(lineasHoja(f).map(function (b) { return b[0] + "\n" + b[1].map(function (y) { return "- " + y; }).join("\n"); }), [notaHoja(f)]).join("\n\n"));
     },
     inf_enviar: function () { compartirTexto(informeTexto(informeBloques().filter(function (b) { return !inf.p || b.p === inf.p; }))); },
     imprimir: function () { window.print(); },

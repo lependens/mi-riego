@@ -88,19 +88,19 @@
   function enEspana(lat, lon) { return dentro(ESPANA, lat, lon); }
   /* Region de un sitio, o null si no cae en ninguna caja. La caja solo descarta: si cae en varias, gana la region del punto mas cercano
    * (contrato). Si ese punto queda a mas de su max_km, puntoDe no lo da y el sitio esta fuera de zona. datos: ficheros ya leidos, por id.
-   * Mientras falte alguno por leer no se elige: se devuelve esa region y sinDatos dice «cargando». Una region caida (no disponible o con
-   * error) no apaga a sus vecinas: solo se devuelve si ninguna otra tiene un punto a menos de su max_km. */
+   * Un punto a mas del max_km de su region no quita el sitio a otra que si llega. Mientras falte alguno por leer no se elige: se devuelve esa region y
+   * sinDatos dice «cargando». Una region caida (no disponible o con error) no apaga a sus vecinas: solo se devuelve si ninguna otra tiene un punto a menos de su max_km. */
   function regionDe(regiones, lat, lon, datos) {
     var l = regiones.filter(function (r) { return dentro(r.bbox, lat, lon); });
     if (l.length < 2) return l[0] || null;
-    var falta = null, caida = null, mejor = null, md = Infinity;
+    var falta = null, caida = null, mejor = null, md = Infinity, llega = false;
     l.forEach(function (r) {
       var d = datos && datos[r.id];
       if (r.disponible !== true || d === "error") { caida = caida || r; return; }
       if (!d) { falta = falta || r; return; }
-      var c = cerca(d, lat, lon).km; if (c < md) { md = c; mejor = r; }
+      var c = cerca(d, lat, lon).km, si = c <= r.max_km; if (si === llega ? c < md : si) { md = c; mejor = r; llega = si; }
     });
-    return falta || (caida && !(mejor && md <= mejor.max_km) ? caida : mejor);
+    return falta || (caida && !llega ? caida : mejor);
   }
 
   // indice.json: null si no es de este contrato. Una region sin limites o sin fichero no se puede usar y se descarta
@@ -115,13 +115,21 @@
     return !!d && d.contrato === CONTRATO && d.region === region.id && Array.isArray(d.dias_semana) && d.dias_semana.length === 7 && Array.isArray(d.puntos) && !!d.estaciones && !!d.suelos;
   }
   /* Por que no se puede dar una cantidad, o null si se puede. hoy: AAAA-MM-DD en Madrid.
-   * fuera | sin_region | cargando | error | espera (aun no han salido los de esta semana) | caducado (de hace mas de una semana) */
-  function sinDatos(region, d, hoy) {
+   * fuera | sin_region | cargando | error | espera (aun no han salido los de esta semana) | caducado (de hace mas de una semana)
+   * atrasado (de esta semana, pero calculados hace mas de MAX_ATRASO dias): puede haber llovido despues. Si el usuario ha apuntado la lluvia de esos dias (mia: { fecha: mm }), si se puede.
+   * El limite es el de la alarma de Capitulo-2 (publicar_v1.py); decision de Josep, ingeniero agronomo, el 31-12-2026 */
+  var ATRASO = 2, MAX_ATRASO = 3;
+  function atraso(d, hoy) { return d && fechaOk(d.fecha_calculo) ? Math.max(0, Math.round((Date.parse(hoy) - Date.parse(d.fecha_calculo)) / 864e5)) : 0; }      // dias desde el ultimo calculo
+  // Queda algun dia desde el calculo hasta ayer sin lluvia apuntada
+  function faltaLluvia(d, hoy, mia) { return (d.dias_pasada || []).concat(d.dias_semana).some(function (f) { return f >= d.fecha_calculo && f < hoy && !(mia && propia(mia, f)); }); }
+  function sinDatos(region, d, hoy, mia) {
     if (!region) return "fuera";
     if (region.disponible !== true) return "sin_region";
     if (!d) return "cargando";
     if (d === "error") return "error";
-    if (d.dias_semana.indexOf(hoy) >= 0) return null;
+    if (d.dias_semana.indexOf(hoy) >= 0) {
+      return atraso(d, hoy) > MAX_ATRASO && faltaLluvia(d, hoy, mia) ? "atrasado" : null;
+    }
     return Date.parse(hoy) - Date.parse(d.dias_semana[6]) > 7 * 864e5 ? "caducado" : "espera";
   }
 
@@ -130,7 +138,7 @@
     var best = null, bd = Infinity, est = null, ed = Infinity;
     datos.puntos.forEach(function (p) {
       var e = datos.estaciones[p.id];
-      if (e) { var k = km(lat, lon, e.lat, e.lon); if (k <= KM_ESTACION) { est = p; ed = k; } return; }
+      if (e) { var k = km(lat, lon, e.lat, e.lon); if (k <= KM_ESTACION && k < ed) { est = p; ed = k; } return; }
       var d = km(lat, lon, p.lat, p.lon); if (d < bd) { bd = d; best = p; }
     });
     return { estacion: est, rejilla: best, kmRejilla: bd, km: Math.min(bd, ed) };
@@ -161,10 +169,10 @@
     return m < 30 ? Math.max(1, Math.floor(m)) : Math.floor(m / 5) * 5;
   }
   var TOPES = [1, 2, 3, 4, 5, 6, 8, 10, 12];                 // horas seguidas que puede elegir el usuario
-  // Parte `min` en tandas iguales de `tope` minutos como mucho (0 = sin tope): { n, min: lo que dura cada una }
+  // Parte `min` en tandas iguales de `tope` minutos como mucho (0 = sin tope): { n, min: lo que dura cada una }. Al minuto: de 5 en 5, dos tandas de 32,5 pasarian a 70 minutos
   function tandas(min, tope) {
     var n = tope > 0 ? Math.max(1, Math.ceil(min / tope)) : 1;
-    return { n: n, min: n > 1 ? redondear(min / n) : min };
+    return { n: n, min: n > 1 ? Math.max(1, Math.round(min / n)) : min };
   }
 
   function instalacion(s) {
@@ -301,19 +309,21 @@
     return Math.max(0, s);
   }
 
-  // La lluvia de SiAR (S) u Open-Meteo (O) solo es provisional donde despues llega la de AEMET (A, E)
-  function conAemet(datos) {
-    return datos.puntos.some(function (p) { return (p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []).some(function (c) { return c === "A" || c === "E"; }); });
+  // La lluvia de SiAR (S) u Open-Meteo (O) solo es provisional donde despues llega la de AEMET (A, E). Si AEMET falla en toda la region, lo dice el indice
+  function conAemet(datos, region) {
+    return /AEMET/.test(region.lluvia_pasada && region.lluvia_pasada.es || "") || datos.puntos.some(function (p) { return (p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []).some(function (c) { return c === "A" || c === "E"; }); });
   }
 
   // Lluvia de cada dia: la medida por el usuario ({ fecha: mm }) manda sobre la de los datos
   function lluviaDe(dias, serie, mia) { return dias.map(function (d, i) { return mia && propia(mia, d) ? mia[d] : serie ? serie[i] : null; }); }
   function siarDe(datos, p) { return datos.estaciones[p.id] && p.siar_pasada && p.siar_pasada.completa ? p.siar_pasada : null; }
+  // «completa» solo mira la ET0: si a la estacion le falta la lluvia de un dia, vale la de la red
+  function llovioPasada(p, siar) { return siar ? siar.lluvia.map(function (v, i) { return v === null ? p.lluvia_pasada[i] : v; }) : p.lluvia_pasada; }
   // La que dan los datos para la parcela, sin corregir: { fecha: mm o null }, solo de los dias ya pasados
   function lluviaDatos(datos, region, parcela) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon), siar = p && siarDe(datos, p), m = {};
     if (!p) return m;
-    lluviaDe(datos.dias_pasada, siar ? siar.lluvia : p.lluvia_pasada).forEach(function (v, i) { m[datos.dias_pasada[i]] = v; });
+    llovioPasada(p, siar).forEach(function (v, i) { m[datos.dias_pasada[i]] = v; });
     lluviaDe(datos.dias_semana, p.lluvia_semana).forEach(function (v, i) { m[datos.dias_semana[i]] = (p.semana_hoy_tipo || [])[i] === "est" ? v : null; });
     return m;
   }
@@ -381,7 +391,7 @@
     if (preguntar(s, cu, datos.dias_semana[0])) { out.estado = "acabado"; return out; }
     out.adulto = propia(Cultivos.ARBOLES, s.cultivo) && !(cubre(s) > 0) && !s.kc;
     var kn = kcs(s, cu, datos.dias_semana);
-    out.provisional = conAemet(datos) && ((siar ? [] : p.lluvia_pasada_fuente || []).concat(p.lluvia_semana_fuente || []))
+    out.provisional = conAemet(datos, region) && ((p.lluvia_pasada_fuente || []).filter(function (_, i) { return !siar || siar.lluvia[i] === null; }).concat(p.lluvia_semana_fuente || []))
       .some(function (c) { return c === "S" || c === "O"; });
     if (!kn.some(function (k) { return k !== null; })) { out.estado = "sin_cultivo"; return out; }
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
@@ -391,7 +401,7 @@
       return Balance.raw(Object.assign({}, cu, { Zr_m: z }), suelo);
     });
     var raw = raws ? raws[0] : Balance.raw(cu, suelo), res = reservaDe(datos, s, cu, raw, hecho), sem = {
-      et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: lluviaDe(datos.dias_pasada, siar ? siar.lluvia : p.lluvia_pasada, mia), kcPasada: kcs(s, cu, datos.dias_pasada),
+      et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: lluviaDe(datos.dias_pasada, llovioPasada(p, siar), mia), kcPasada: kcs(s, cu, datos.dias_pasada),
       raw: raw,
       et0Semana: p.semana_hoy, kcSemana: kn, lluviaSemana: lluvia,
       pasados: pasados, eficiencia: ef, superficieM2: inst.m2
@@ -805,6 +815,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, atraso: atraso, faltaLluvia: faltaLluvia, ATRASO: ATRASO, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });

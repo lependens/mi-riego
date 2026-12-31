@@ -95,7 +95,7 @@ El tiempo del resumen y la lluvia pasada se piden a [Open-Meteo](https://open-me
 
 ## Licencia
 
-[AGPLv3](LICENSE). Lo que viene de Capitulo-2 conserva su aviso Apache 2.0 ([NOTICE](NOTICE)). Datos: SiAR (MAPA), © AEMET y Open-Meteo.com (CC BY 4.0). Mapas: © OpenStreetMap contributors y PNOA (© Instituto Geográfico Nacional, CC BY 4.0). Parcelas: SIGPAC (FEGA).
+[AGPLv3](LICENSE). Lo que viene de Capitulo-2 conserva su aviso Apache 2.0 ([NOTICE](NOTICE)). Datos: «Información elaborada utilizando, entre otras, la obtenida del Sistema de Información Agroclimática para el Regadío. Ministerio de Agricultura, Pesca y Alimentación», © AEMET y Open-Meteo.com (CC BY 4.0). Mapas: © OpenStreetMap contributors y PNOA (© Instituto Geográfico Nacional, CC BY 4.0). Parcelas: SIGPAC (FEGA).
 
 ---
 
