@@ -445,3 +445,12 @@ main > .dos-col { display: flex; flex-direction: column; gap: .9rem; }
 .semana .es-hoy span { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
 #dias .aviso p { margin: 0 0 .4rem; }
 #dias .aviso ul { margin: 0 0 .6rem; padding-left: 1.2rem; }
+
+/* Balance de varias semanas */
+.largo-g { padding-bottom: 0; }
+.suelo .eje { text-anchor: middle; }
+.suelo .falta { fill: none; stroke: #b4530a; stroke-width: 2.5; stroke-linejoin: round; }
+.suelo .sed { fill: none; stroke: #8a3b00; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.suelo.largo-g circle { fill: #b4530a; }
+.leyenda .raya.l-falta { background: #b4530a; }
+.leyenda .raya.l-sed { background: repeating-linear-gradient(90deg, #8a3b00 0 4px, transparent 4px 7px); }

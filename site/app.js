@@ -4,8 +4,8 @@
  * redondeado a 1 km (Open-Meteo). */
 (function () {
   "use strict";
-  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, IN = window.Informe, RV = window.Reserva, EP = window.Epocas, T = window.TEXTOS_PARCELAS;
-  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", CLAVE_PASADA = "mi_riego_lluvia_v1", CLAVE_COPIA = "mi_riego_copia_v1", CLAVE_COPIA_AV = "mi_riego_copia_aviso_v1", SIG = "https://sigpac-hubcloud.es/";
+  var S = window.Sectores, C = window.Cultivos, Q = window.Cuaderno, Z = window.Zonas, M = window.Tiempo, G = window.Goteros, F = window.Fotos, AR = window.Arboles, SU = window.Suelos, IN = window.Informe, RV = window.Reserva, H = window.Historia, EP = window.Epocas, T = window.TEXTOS_PARCELAS;
+  var CLAVE = "et0_parcelas_v1", CLAVE_IDIOMA = "et0_idioma", CLAVE_CUADERNO = "et0_cuaderno_v1", CLAVE_TAREAS = "mi_riego_tareas_v1", CLAVE_TIEMPO = "mi_riego_tiempo_v1", CLAVE_ARBOLES = "mi_riego_arboles_v1", CLAVE_SEMANAS = "mi_riego_semanas_v1", CLAVE_PASADA = "mi_riego_lluvia_v1", CLAVE_COPIA = "mi_riego_copia_v1", CLAVE_COPIA_AV = "mi_riego_copia_aviso_v1", CLAVE_DIAS = "mi_riego_dias_v1", SIG = "https://sigpac-hubcloud.es/";
   var CORREO = "miriegoapp@gmail.com";
   var WEB = "https://lependens.github.io/Capitulo-2/";      // pagina informativa: mapa, marcador y boletin
   var FUENTE_GOTEROS = "https://www.mapa.gob.es/ministerio/pags/Biblioteca/Revistas/pdf_Vrural/Vrural_2011_327_46_51.pdf";
@@ -14,7 +14,7 @@
     "Huelva,Huesca,Jaén,León,Lleida,La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,Santa Cruz de Tenerife,Cantabria,Segovia,Sevilla,Soria," +
     "Tarragona,Teruel,Toledo,Valencia,Valladolid,Bizkaia,Zamora,Zaragoza").split(",").map(function (n, i) { return { codigo: i + 1, nombre: n }; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
   var app = document.getElementById("app"), pie = document.getElementById("pie"), barra = document.getElementById("barra"), nueva = document.getElementById("nueva");
-  var indice = null, datos = {}, parcelas = [], apuntes = [], sueltos = {}, semanas = [], filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, dia = "", rutaAnt = null,
+  var indice = null, datos = {}, parcelas = [], apuntes = [], sueltos = {}, semanas = [], historia = {}, filtro = "", aviso = "", lang = "es", guarda = true, borrador = null, mapa = null, armado = null, dia = "", rutaAnt = null,
     diaCua = "", mesCua = "", recientes = {}, cerrada = "", fotoF = null;      // cuaderno: dia elegido ("" = hoy), mes a la vista, tareas recien marcadas, la ultima y la foto del formulario
 
   function t(k, v) {
@@ -31,7 +31,7 @@
   function escribir(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { guarda = false; return false; } }
   function cargarParcelas() { try { parcelas = S.limpiar(JSON.parse(leer(CLAVE) || "null")); } catch (e) { parcelas = []; } }
   function guardar() {
-    avanzarReservas(); limpiarPasada();
+    avanzarReservas(); limpiarPasada(); limpiarDias();
     var ok = escribir(CLAVE, JSON.stringify({ v: 1, parcelas: parcelas }));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     anotarSemanas();
@@ -72,6 +72,24 @@
       });
     });
     guardarSemanas(IN.anotar(semanas, l));
+    anotarDias();
+  }
+  // ET0 y lluvia de los dias ya pasados, para el balance de varias semanas (historia.js). Tampoco se pueden volver a pedir
+  function cargarDias() { try { historia = H.limpiar(JSON.parse(leer(CLAVE_DIAS) || "null")); } catch (e) { historia = {}; } }
+  function guardarDias(h) { if (h !== historia) { historia = h; escribir(CLAVE_DIAS, JSON.stringify(h)); } }
+  function anotarDias() {
+    var h = historia;
+    parcelas.forEach(function (p) {
+      var c = sinDatos(p) ? null : S.climaDias(datos[regionDe(p).id], regionDe(p), p, null); if (!c) return;
+      h = H.anotar(h, M.clave(p), c.diasPasada.map(function (f, i) { return [f, (c.et0Pasada || [])[i], (c.lluviaPasada || [])[i]]; }).concat(c.diasSemana.map(function (f, i) { return [f, (c.et0Semana || [])[i], (c.lluviaSemana || [])[i]]; }).filter(function (x, i) { return c.pasados[i]; })));
+    });
+    guardarDias(h);
+  }
+  // Los de sitios que ya no tienen parcela se borran
+  function limpiarDias() {
+    var o = {}, usa = {}; parcelas.forEach(function (p) { usa[M.clave(p)] = true; });
+    var k = Object.keys(historia), q = k.filter(function (x) { return usa[x]; }); if (q.length === k.length) return;
+    q.forEach(function (x) { o[x] = historia[x]; }); guardarDias(o);
   }
   // Arboles sueltos: en su propia clave, para que una version antigua de la app no los borre al guardar la parcela
   function cargarArboles() { try { sueltos = AR.limpiar(JSON.parse(leer(CLAVE_ARBOLES) || "null")); } catch (e) { sueltos = {}; } }
@@ -827,6 +845,32 @@
       (fin < -.05 ? t("su_fin", { mm: fmt(-fin, 1) }) : t("su_fin_ok")) + '</p><p class="suave peq">' + t("su_nota" + (x.sobraRiego ? "_s" : "")) + "</p></section>";
   }
 
+  // ------------------------------------------------------------ balance de varias semanas
+  // Hasta seis semanas seguidas: linea, el agua que falta en el suelo; columnas, lluvia y riego; a trazos, desde donde la planta empieza a pasar sed
+  var LARGO = 42;
+  function largoHTML(p, s, d) {
+    var x = H.serie(historia[M.clave(p)], pasada[M.clave(p)], Q.lluvias(apuntes, p.id)), r = {};
+    apuntes.forEach(function (a) { if (a.tipo === "riego" && a.p === p.id && a.s === s.id) r[a.fecha] = (r[a.fecha] || 0) + a.mm; });
+    var todo = S.balanceLargo(d, s, x, r, !(x && x.om)); if (!todo || todo.length < 7) return "";
+    var l = todo.slice(-LARGO), n = l.length, u = l[n - 1], W = 336, A = 180, M0 = 28, an = (W - M0) / n, sup = 5, g = "", c = "", e = "";
+    l.forEach(function (q) { sup = Math.max(sup, q.falta, q.limite, q.lluvia + q.riego); });
+    var paso = [2, 5, 10, 20, 50, 100, 200, 500].filter(function (v) { return sup / v <= 5; })[0] || 1000, k = (A - 12) / sup, w = Math.max(3, Math.min(14, an - 2));
+    function X(i) { return (M0 + (i + .5) * an).toFixed(1); }
+    function Y(v) { return (A - v * k).toFixed(1); }
+    function caja(i, a, b, cl) { return b - a < .05 ? "" : '<rect class="' + cl + '" x="' + (X(i) - w / 2).toFixed(1) + '" y="' + Y(b) + '" width="' + w.toFixed(1) + '" height="' + ((b - a) * k).toFixed(1) + '"/>'; }
+    for (var v = 0; v <= sup; v += paso) g += '<path class="' + (v ? "reja" : "cero") + '" d="M' + M0 + "," + Y(v) + "H" + W + '"/><text x="' + (M0 - 5) + '" y="' + (+Y(v) + 4).toFixed(1) + '">' + v + "</text>";
+    l.forEach(function (q, i) {
+      c += caja(i, 0, q.lluvia, "c-lluvia") + caja(i, q.lluvia, q.lluvia + q.riego, "c-riego");
+      if ((new Date(q.f + "T12:00:00Z").getUTCDay() + 6) % 7 === 0 && n - i > 2) e += '<text class="eje" x="' + X(i) + '" y="' + (A + 16) + '">' + (+q.f.slice(8)) + "/" + (+q.f.slice(5, 7)) + "</text>";
+    });
+    function linea(cl, y) { return '<polyline class="' + cl + '" points="' + l.map(function (q, i) { return X(i) + "," + Y(q[y]); }).join(" ") + '"/>'; }
+    var ll = l.reduce(function (a, q) { return a + q.lluvia; }, 0), ri = l.reduce(function (a, q) { return a + q.riego; }, 0), ga = l.reduce(function (a, q) { return a + q.gasta; }, 0), pasa = u.falta > u.limite + .05;
+    return '<details class="largo" id="largo"><summary>' + t("la_t") + '</summary><div><p class="suave peq">' + t("la_que") + '</p><div class="suelo largo-g"><svg aria-hidden="true" viewBox="0 0 ' + W + " " + (A + 22) + '">' + g + c + linea("sed", "limite") + linea("falta", "falta") + '<circle cx="' + X(n - 1) + '" cy="' + Y(u.falta) + '" r="4.5"/>' + e +
+      '</svg></div><ul class="leyenda"><li><i class="raya l-falta"></i>' + t("la_falta") + '</li><li><i class="raya l-sed"></i>' + t("la_sed") + '</li><li><i class="c-lluvia"></i>' + t("t_lluvia") + '</li><li><i class="c-riego"></i>' + t("t_riego") + "</li></ul><p><strong>" +
+      (u.falta < .5 ? t("la_lleno", { f: fecha(u.f, true) }) : t("la_hoy", { f: fecha(u.f, true), mm: fmt(u.falta, 0) })) + "</strong> " + t(pasa ? "la_pasa" : "la_bien", { r: fmt(u.limite, 0) }) + (pasa && s.rdc ? " " + t("la_rec") : "") + "</p><p>" + t("la_suma", { f: fecha(l[0].f, true), g: fmt(ga, 0), l: fmt(ll, 0), r: fmt(ri, 0) }) + (ri ? "" : " <strong>" + t("la_sin") + "</strong>") + '</p><p class="suave peq">' +
+      [t("la_apunta"), todo.length > n ? "" : t(x.om ? "la_seco" : "la_ini", { f: fecha(l[0].f, true) }), n < LARGO && !C.ANUALES[s.cultivo] ? t("la_guarda") : "", x.om && l[0].f <= x.dias[x.om - 1] ? t("la_om") : "", t("la_nota")].filter(Boolean).join(" ") + "</p></div></details>";
+  }
+
   // ------------------------------------------------------------ lluvia medida en la parcela
   // Un campo por dia, de ayer hacia atras y con hoy primero. Vacio = vale la de los datos
   function formLluvia(r) {
@@ -1128,7 +1172,7 @@
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + totalesHTML(p, s, x) + "</section>");
     }
     h.push("</div><div>");
-    if (x.diario) h.push(sueloHTML(x, diaHoy(d), d));
+    if (x.diario) h.push(sueloHTML(x, diaHoy(d), d), largoHTML(p, s, d));
     if (!s.secano && !s.varios && !x.terminado && x.estado !== "fuera" && x.estado !== "sin_region") h.push(diasHTML(p, i, x));
     h.push("</div></div>", celdasHTML(p, i));
     if (x.punto && !arb) {
@@ -2195,7 +2239,7 @@
   // Las fotos van dentro. Si no se pueden leer, la copia sale igual y se dice
   function montarCopia() {
     var ids = F.de(apuntes);
-    function texto(o) { return JSON.stringify(Object.assign({ v: 1, parcelas: parcelas, apuntes: apuntes, sueltos: sueltos, semanas: semanas }, ids.length ? { fotos: o } : {})); }
+    function texto(o) { return JSON.stringify(Object.assign({ v: 1, parcelas: parcelas, apuntes: apuntes, sueltos: sueltos, semanas: semanas, dias: historia }, ids.length ? { fotos: o } : {})); }
     return (ids.length ? F.leer(ids) : Promise.resolve({})).then(function (o) { return { x: texto(o), mal: false }; }, function () { return { x: texto({}), mal: true }; });
   }
   // Chrome no comparte ficheros .json: el mismo contenido va como .txt, que si admite
@@ -2233,6 +2277,7 @@
       if (!p.length && !q.length) throw new Error("vacia");
       parcelas = unir(parcelas, p); apuntes = unir(apuntes, q);
       semanas = IN.anotar(semanas, IN.limpiar(j)); escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas }));
+      guardarDias(H.unir(historia, H.limpiar(j.dias)));
       var ar = AR.limpiar(j); parcelas.forEach(function (x) { if (ar[x.id]) sueltos[x.id] = ar[x.id]; });
       aviso = guardar() && guardarApuntes() && guardarArboles() ? t("copia_ok", { p: p.length, a: q.length }) : t("no_guarda");
       var o = F.limpiar(j.fotos), n = Object.keys(o).length;
@@ -2804,7 +2849,7 @@
   }
 
   lang = /[?&]lang=ca(&|$)/.test(location.search) ? "ca" : /[?&]lang=es(&|$)/.test(location.search) ? "es" : leer(CLAVE_IDIOMA) === "ca" ? "ca" : "es";
-  cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); cargarTiempo(); cargarPasada(); limpiarPasada();
+  cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); cargarDias(); cargarTiempo(); cargarPasada(); limpiarPasada();
   if ("serviceWorker" in navigator) {
     // La primera vez, los datos se piden antes de que sw.js este en marcha y no quedan guardados: al arrancar, se piden otra vez
     navigator.serviceWorker.addEventListener("controllerchange", cargarDatos);
@@ -2815,7 +2860,7 @@
   window.addEventListener("hashchange", pintar);
   // La app instalada puede quedar abierta dias: al volver a ella, el dia de hoy, los datos y la prevision se ponen al dia
   document.addEventListener("visibilitychange", function () { var v = ruta().v; if (document.hidden) return; buscaVersion(); if (dia !== hoyMadrid()) { dia = hoyMadrid(); diaCua = mesCua = ""; cargarDatos(); } if (v === "casa" || v === "cuaderno" || (tiempo.si && v === "resumen")) pintar(); });
-  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO || e.key === CLAVE_TAREAS || e.key === CLAVE_ARBOLES || e.key === CLAVE_SEMANAS) && !borrador && ruta().v !== "formApunte" && ruta().v !== "tarea" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); pintar(); } });
+  window.addEventListener("storage", function (e) { if ((e.key === CLAVE || e.key === CLAVE_CUADERNO || e.key === CLAVE_TAREAS || e.key === CLAVE_ARBOLES || e.key === CLAVE_SEMANAS || e.key === CLAVE_DIAS) && !borrador && ruta().v !== "formApunte" && ruta().v !== "tarea" && ruta().v !== "lluvia" && ruta().v !== "formGoteros") { cargarParcelas(); cargarApuntes(); cargarArboles(); cargarSemanas(); cargarDias(); pintar(); } });
   dia = hoyMadrid();
   pintar();
   cargarDatos();
