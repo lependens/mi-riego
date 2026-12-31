@@ -833,7 +833,7 @@
   // ------------------------------------------------------------ el agua del suelo, dia a dia
   function frase(x, j, hoy, d) {
     return "<strong>" + (j === hoy ? t("llu_hoy") : t("dias")[j].charAt(0).toUpperCase() + t("dias")[j].slice(1)) + " " + fecha(d.dias_semana[j]) + "</strong>. " +
-      [t("su_gasta", { mm: fmt(x.gasta, 1) }), x.lluvia ? t("su_llueve", { mm: fmt(x.lluvia, 1) }) : "", x.riego ? t("su_riegas", { mm: fmt(x.riego, 1) }) : ""].filter(Boolean).join(", ") + ". " + t(x.queda < -.05 ? "su_faltan" : "su_quedan", { mm: fmt(Math.abs(x.queda), 1) });
+      [t("su_gasta", { mm: fmt(x.gasta, 1) }), x.lluvia ? t("su_llueve", { mm: fmt(x.lluvia, 1) }) : "", x.riego ? t("su_riegas", { mm: fmt(x.riego, 1) }) : "", x.pierde + x.fuera >= .05 ? t("su_pierde", { mm: fmt(x.pierde + x.fuera, 1) }) : ""].filter(Boolean).join(", ") + ". " + t(x.queda < -.05 ? "su_faltan" : "su_quedan", { mm: fmt(Math.abs(x.queda), 1) });
   }
   // Columnas: arriba lo que entra, abajo lo que gasta. Linea: lo que queda, a trazos desde hoy porque es prevision. Tocar un dia da sus numeros
   function sueloHTML(x, hoy, d) {

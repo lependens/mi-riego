@@ -274,39 +274,12 @@
     return o;
   }
 
-  /* Cuenta del agua dia a dia (mm netos): lo que gasta el cultivo, la lluvia que cuenta y lo que queda al acabar el dia (negativo = falta).
-   * Con `raw` el suelo no puede guardar mas que raw[dia]: lo que sobra por encima se pierde; lo que falta queda pendiente y lo puede cubrir una
-   * lluvia posterior. Sin tope, o sin llegar a el, el ultimo dia da lo mismo que balance.js */
-  function diario(sobrante, kc, et0, lluvia, pasados, raw) {
-    var s = sobrante;
-    return et0.map(function (e, i) {
-      var l = pasados[i] && lluvia[i] > 0 && lluvia[i] >= Balance.UMBRAL_LLUVIA * e ? lluvia[i] : 0, g = (kc[i] || 0) * Math.max(e, 0);
-      s = Math.min(raw ? raw[i] : Infinity, s + l - g);
-      return { gasta: g, lluvia: l, queda: s };
-    });
-  }
-
-  /* Riego apuntado que cabe en el suelo cada dia, despues de lo que gasta el cultivo; lo que pasa de ahi se pierde hacia abajo ese mismo dia (FAO-56, cap. 8, ec. 88).
-   * l: lo que da diario(); riego: mm netos de cada dia; tope: mm que caben cada dia. Anade a cada dia `riego`, corrige `queda` y devuelve lo perdido */
-  function conRiego(l, riego, tope) {
-    var suma = 0, fuera = 0;
-    l.forEach(function (x, i) {
-      var pone = riego[i] || 0, entra = Math.min(pone, Math.max(0, tope[i] - x.queda - suma));
-      suma += entra; fuera += pone - entra; x.riego = entra; x.queda += suma;
-    });
-    return fuera;
-  }
   /* Lo que queda este lunes del riego de la semana pasada (decision de Josep, ingeniero agronomo, el 30-12-2026). Solo si es un riego grande: MM_SOBRA o mas,
    * para no guardar el pico de cada semana, cuando lo que falta no se arrastra. En goteo cabe lo del bulbo (topeSuelo). Solo mira una semana atras */
   var MM_SOBRA = 5;
   function sobraRiego(e, antes, riego, ef, tope) {
     if (!riego || !riego.some(function (v) { return v > 0; })) return 0;
-    var todos = riego.map(function () { return true; }), s = antes;
-    riego.forEach(function (v, i) {
-      var q = diario(s, [e.kcPasada[i]], [e.et0Pasada[i]], [e.lluviaPasada[i]], todos, [e.raw]);
-      conRiego(q, [v * ef], [tope]); s = q[0].queda;
-    });
-    return Math.max(0, s);
+    return Math.max(0, Balance.cuenta(antes, { kc: e.kcPasada, et0: e.et0Pasada, lluvia: e.lluviaPasada, raw: e.rawPasada, riego: riego.map(function (v) { return v * ef; }), cabe: tope })[6].queda);
   }
 
   // La lluvia de SiAR (S) u Open-Meteo (O) solo es provisional donde despues llega la de AEMET (A, E). Si AEMET falla en toda la region, lo dice el indice
@@ -360,7 +333,7 @@
    * Sin datos de la semana (r = null) se da por bueno para el lunes */
   function declara(r, s, niv, p, lunes, hoy) {
     var x = niv * p / 1e4;
-    if (r && r.diario && r.raw > 0) x -= r.diario.slice(0, Math.max(0, hoy)).reduce(function (t, q) { return t + q.lluvia + (q.riego || 0) - q.gasta; }, 0) / r.raw;
+    if (r && r.diario && r.raw > 0) x -= r.diario.slice(0, Math.max(0, hoy)).reduce(function (t, q) { return t + q.lluvia - q.pierde + q.riego - q.gasta; }, 0) / r.raw;
     return { m: "dicho", p: p, niv: niv, l: lunes, x: niv ? Math.round(Math.max(0, Math.min(1, x)) * 1000) / 1000 : 0 };
   }
 
@@ -397,12 +370,14 @@
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
     var suelo = datos.suelos[sueloDe(s.suelo)], pasados = pasadosDe(datos, p, mia);
     var lluvia = lluviaDe(datos.dias_semana, p.lluvia_semana, mia);
-    var raws = propia(Cultivos.ANUALES, s.cultivo) && Cultivos.raices(cu, datos.dias_semana, s.inicio, s.fase).map(function (z) {
-      return Balance.raw(Object.assign({}, cu, { Zr_m: z }), suelo);
-    });
-    var raw = raws ? raws[0] : Balance.raw(cu, suelo), res = reservaDe(datos, s, cu, raw, hecho), sem = {
+    // Lo que guarda el suelo cada dia: en los anuales crece con la raiz
+    function guarda(dias) {
+      var zr = propia(Cultivos.ANUALES, s.cultivo) && Cultivos.raices(cu, dias, s.inicio, s.fase);
+      return dias.map(function (_, i) { return Balance.raw(zr ? Object.assign({}, cu, { Zr_m: zr[i] }) : cu, suelo); });
+    }
+    var raws = guarda(datos.dias_semana), raw = raws[0], res = reservaDe(datos, s, cu, raw, hecho), sem = {
       et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: lluviaDe(datos.dias_pasada, llovioPasada(p, siar), mia), kcPasada: kcs(s, cu, datos.dias_pasada),
-      raw: raw,
+      raw: raw, rawPasada: guarda(datos.dias_pasada), rawSemana: raws,
       et0Semana: p.semana_hoy, kcSemana: kn, lluviaSemana: lluvia,
       pasados: pasados, eficiencia: ef, superficieM2: inst.m2
     };
@@ -419,17 +394,14 @@
         r = Balance.semanaEnCurso(Object.assign({}, sem, { reservaAhora: queda }));
       }
     }
-    out.sobrante = r.sobrante; out.diario = diario(r.sobrante, kn, p.semana_hoy, lluvia, pasados, raws);
-    if (raws) {
-      r.neta = Math.max(0, -out.diario[6].queda);
-      r.bruta = r.neta / ef;
-    }
-    // Lo regado se suma aparte: asi, al acabar la semana falta justo lo que pide la app. En goteo lo que cabe es muy estimado: se avisa sin descontar
+    // La misma cuenta, ahora con lo regado. En goteo lo que cabe es muy estimado: se avisa sin descontar
     var mm = hecho && hecho.mm || [0, 0, 0, 0, 0, 0, 0], libre = gota || hecho && hecho.junto;
-    var fuera = conRiego(out.diario, mm.map(function (v) { return v * ef; }), mm.map(function (_, i) { return libre ? Infinity : raws ? raws[i] : raw; }));
+    out.sobrante = r.sobrante;
+    out.diario = Balance.cuenta(r.sobrante, { kc: kn, et0: p.semana_hoy, lluvia: lluvia, pasados: pasados, raw: raws, riego: mm.map(function (v) { return v * ef; }), cabe: libre ? Infinity : raws });
+    var fuera = out.diario.reduce(function (t, q) { return t + q.fuera; }, 0);
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
     out.lluvia = r.etcSemana - r.neta;                       // la parte de la lluvia que el cultivo aprovecha esta semana
-    var suyo = TOPES.indexOf(s.max) >= 0 ? s.max * 60 : 0, puestos = s.dias.filter(Boolean).length, minimo = raws ? Math.min.apply(null, raws) : raw;
+    var suyo = TOPES.indexOf(s.max) >= 0 ? s.max * 60 : 0, puestos = s.dias.filter(Boolean).length, minimo = Math.min.apply(null, raws);
     if (gota && !(hecho && hecho.junto) && !suyo && puestos < 7) {      // con tandas, el riego de un dia no va seguido
       var cb = topeSuelo(s, minimo) / 60 * inst.lh / inst.m2;
       if (cb > 0) fuera = mm.reduce(function (t, v) { return t + Math.max(0, v - cb); }, 0);
@@ -439,7 +411,7 @@
     if (!inst.m2 || !inst.lh || !out.n) { out.estado = "sin_caudal"; return out; }
     var falta = r.bruta, regado = hecho && hecho.hoy >= 0 ? hecho.mm.reduce(function (t, v) { return t + v; }, 0) : 0;
     if (regado > 0) {                                        // con algo apuntado: lo que falta, en los dias que quedan
-      out.regado = regado; falta = fuera && !gota ? Math.max(0, -out.diario[6].queda) / ef : Math.max(0, r.bruta - regado); out.falta = falta;
+      out.regado = regado; falta = Math.max(0, -out.diario[6].queda) / ef; out.falta = falta;
       if (falta < MM_MINIMO) { out.estado = "hecho"; return out; }
       var quedan = s.dias.filter(function (on, j) { return on && j >= hecho.hoy && !hecho.mm[j]; }).length;
       out.sinDias = !quedan; out.n = quedan || 1;
