@@ -293,6 +293,28 @@
     });
     return r;
   }
+  /* Los proximos 7 dias, desde hoy. La misma cuenta diaria, seguida despues del domingo. Informa: no cambia la dosis.
+   * Los datos publicados acaban el domingo: de ahi en adelante se pone la ET0 media de los 7 dias de esta semana. Es un supuesto, sin validar. La lluvia que falta por caer no se cuenta.
+   * c: { sem, diario, raws, sobrante, hecho, ef, gota, bulbo, cu, suelo, dias: datos.dias_semana }
+   * -> { dias: [{ f, gasta, queda, aprox }], gasta: mm en los 7, riega: si se cuenta con los riegos que faltan esta semana, acaba: primer dia desde el que falta agua hasta el final, o null,
+   * falta: mm brutos que faltarian al acabar, cabe: en fin de semana, { mm brutos de mas que aun caben hoy, acaba } } */
+  function proximos(s, c) {
+    var h = c.hecho.hoy, m = c.sem.et0Semana.reduce(function (t, v) { return t + v; }, 0) / 7, extra = [];
+    for (var i = 1; i <= h; i++) extra.push(mas(c.dias[6], i));
+    var on = s.dias.map(function (v, j) { return v && j >= h && !c.hecho.mm[j]; }), n = on.filter(Boolean).length, neto = Math.max(0, -c.diario[6].queda);
+    if (neto / c.ef < MM_MINIMO) neto = 0;
+    var raws = c.raws.concat(guarda(s, c.cu, c.suelo, extra)), l = Balance.cuenta(c.sobrante, { kc: c.sem.kcSemana.concat(kcs(s, c.cu, extra)), et0: c.sem.et0Semana.concat(extra.map(function () { return m; })), lluvia: c.sem.lluviaSemana.concat(extra.map(function () { return null; })),
+      pasados: c.sem.pasados.concat(extra.map(function () { return false; })), raw: raws, riego: c.hecho.mm.map(function (v, j) { return v * c.ef + (on[j] ? neto / n : 0); }), cabe: c.gota || c.hecho.junto ? Infinity : raws }).slice(h);
+    function acaba(suma) { var k = 7; while (k > 0 && l[k - 1].queda + suma < -MM_MINIMO) k--; return k < 7 ? k : null; }
+    var f = c.dias.slice(h).concat(extra), a = acaba(0), fin = Math.max(0, -l[6].queda), o = { dias: l.map(function (q, j) { return { f: f[j], gasta: q.gasta, queda: q.queda, aprox: j + h > 6 }; }),
+      gasta: l.reduce(function (t, q) { return t + q.gasta; }, 0), riega: neto > 0 && n > 0, acaba: a === null ? null : f[a], falta: a === null ? 0 : fin / c.ef };
+    // Un riego de mas solo se propone si el lunes la app lo contara: desde MM_SOBRA y hasta lo que cabe
+    if (h >= 5 && a !== null) {
+      var sitio = Math.min.apply(null, l.slice(0, 7 - h).map(function (q, j) { return (c.gota ? c.bulbo : raws[h + j]) - q.queda; })), de = Math.min(sitio, fin), b = acaba(de);
+      if (l[6 - h].queda + de >= MM_SOBRA && (b === null || b > a)) o.cabe = { mm: de / c.ef, acaba: b === null ? null : f[b] };
+    }
+    return o;
+  }
   /* Lo que queda este lunes del riego de la semana pasada (decision de Josep, ingeniero agronomo, el 30-12-2026). Solo si es un riego grande: MM_SOBRA o mas,
    * para no guardar el pico de cada semana, cuando lo que falta no se arrastra. En goteo cabe lo del bulbo (topeSuelo). Solo mira una semana atras */
   var MM_SOBRA = 5;
@@ -360,6 +382,7 @@
    * hecho: { hoy: 0..6 (lunes = 0), mm: [7] mm brutos ya apuntados esta semana, lluvia: { fecha: mm } medida por el usuario,
    *          antes: [7] mm brutos apuntados la semana pasada, resp: lo que ha contestado de la semana pasada (si | no | nose | "" = sin contestar), suele: si apunta riegos en ese sector,
    *          debe: mm netos que faltan de semanas anteriores (ver debe()), mas: true si ha pedido sumarlos, junto: true si `mm` es la suma de varios riegos (no se sabe cuanto fue de una vez) } o nada
+   * proximos: los proximos 7 dias (ver proximos()), si hecho dice que dia es hoy
    * pregunta: hay que preguntar si rego la semana pasada (llovio: cambia lo que queda en el suelo | apunte: suele apuntar y esa semana no hay nada). Mientras, la dosis cuenta que no queda agua
    * debe: mm que faltan de semanas anteriores, solo desde MM_SOBRA; mas: ya estan sumados. Nunca se suman solos (decisiones de Josep, ingeniero agronomo, el 31-12-2026)
    * sobraRiego: mm que quedan del riego de la semana pasada | perdido: mm del riego de esta semana que han pasado de las raices; en goteo no se descuentan (seguro: false) */
@@ -424,6 +447,7 @@
     var mm = hecho && hecho.mm || [0, 0, 0, 0, 0, 0, 0], libre = gota || hecho && hecho.junto;
     out.sobrante = r.sobrante;
     out.diario = Balance.cuenta(r.sobrante, { kc: kn, et0: p.semana_hoy, lluvia: lluvia, pasados: pasados, raw: raws, riego: mm.map(function (v) { return v * ef; }), cabe: libre ? Infinity : raws });
+    if (hecho && hecho.hoy >= 0 && kn.some(function (k) { return k > 0; })) out.proximos = proximos(s, { sem: sem, diario: out.diario, raws: raws, sobrante: r.sobrante, hecho: { hoy: hecho.hoy, mm: mm, junto: hecho.junto }, ef: ef, gota: gota, bulbo: bulbo, cu: cu, suelo: suelo, dias: datos.dias_semana });
     var fuera = out.diario.reduce(function (t, q) { return t + q.fuera; }, 0);
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
     out.lluvia = r.etcSemana + Math.max(0, -r.sobrante) - r.neta;      // la parte de la lluvia que el cultivo aprovecha esta semana

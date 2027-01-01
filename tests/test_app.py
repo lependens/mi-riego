@@ -476,7 +476,7 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:3,mm:[10,10,0,0,0,0,0]}).estado"), "hecho")
         self.assertTrue(self.js("S.plan(d,R,p,s,{hoy:6,mm:[4,0,0,0,0,0,4]}).sinDias"))
         # sin apuntes, o con datos de otra semana, el plan no cambia
-        self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:3,mm:[0,0,0,0,0,0,0]})"), self.js("S.plan(d,R,p,s)"))
+        self.assertEqual(self.js("(({proximos,...o})=>o)(S.plan(d,R,p,s,{hoy:3,mm:[0,0,0,0,0,0,0]}))"), self.js("S.plan(d,R,p,s)"))       # los proximos 7 dias informan: lo demas es igual
         self.assertEqual(self.js("S.plan(d,R,p,s,{hoy:-1,mm:[4,4,0,0,0,0,0]}).n"), 5)
         self.assertAlmostEqual(self.js("Q.mm(S.instalacion(s),150)"), 4)
 
@@ -1307,6 +1307,49 @@ class Calculo(unittest.TestCase):
         self.assertEqual(rep([1], [60, 0, 0, 0, 0, 0, 0])["pasa"], [])
         x = rep([1], [150, 0, 0, 0, 0, 0, 0])                           # solo con los arboles ya se pasa: anadir dias a la zona no lo arregla
         self.assertEqual((x["pasa"], x["mas"], x["falta"]), ([0], [], 0))
+
+    def test_proximos_siete_dias(self):
+        # citricos: 3 mm al dia, riego lunes a viernes segun s.dias; H: hoy y lo apuntado
+        P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const H7=(h,mm,o)=>Object.assign({hoy:h,mm:mm||r(0),antes:r(0),lluvia:{}},o),f=(h,mm,z,o)=>S.plan(d,R,p,Object.assign({},s,z),H7(h,mm,o));"
+        js = lambda e: self.js(f"(()=>{{{P}{e}}})()")
+        x = js("return [0,3,6].map(h=>{const w=f(h,0,{dias:[1,0,1,0,1,1,0].map(Boolean)});return [w.proximos,w.neta]})")
+        for h, (q, neta) in zip((0, 3, 6), x):
+            self.assertEqual(len(q["dias"]), 7)
+            self.assertEqual(q["dias"][0]["f"], "2027-06-%d" % (14 + h))
+            self.assertEqual([z["aprox"] for z in q["dias"]], [j + h > 6 for j in range(7)])       # hasta el domingo, dato publicado
+            self.assertAlmostEqual(q["gasta"], 21)
+            self.assertEqual(neta, 21)                                  # la cantidad no cambia segun lo que venga
+        lunes, jueves, domingo = [q for q, _ in x]
+        self.assertAlmostEqual(lunes["dias"][6]["queda"], 0)            # regando lo que toca, el domingo queda en cero
+        self.assertEqual((lunes["riega"], lunes["acaba"]), (True, None))
+        self.assertEqual((jueves["acaba"], round(jueves["falta"] * .9, 6)), ("2027-06-21", 9))
+        # el domingo ya sin dias marcados: falta desde hoy
+        self.assertEqual((domingo["riega"], domingo["acaba"]), (False, "2027-06-20"))
+        # el domingo y el lunes dicen lo mismo de cada dia si la ET0 es igual
+        y = js("const w=r(0);w[0]=21/.9;const a=f(6,w).proximos,b=f(0).proximos;return [a,b]")
+        self.assertEqual([z["gasta"] for z in y[0]["dias"][1:]], [z["gasta"] for z in y[1]["dias"][:6]])
+        self.assertEqual(y[0]["acaba"], "2027-06-21")
+        for j in range(1, 7):
+            self.assertAlmostEqual(y[0]["dias"][j]["queda"], -3 * j)
+        # con ET0 distinta cada dia, despues del domingo va la media de los siete
+        z = js("d.puntos[0].semana_hoy=[2,4,6,8,10,4,8];return f(5).proximos.dias.map(q=>q.gasta)")
+        self.assertEqual([round(v, 6) for v in z], [2, 4, 3, 3, 3, 3, 3])
+        # la lluvia de un dia que no ha llegado no cuenta
+        self.assertEqual(js("d.puntos[0].lluvia_semana=[0,0,0,0,0,0,0];const a=f(3).proximos;d.puntos[0].lluvia_semana=[0,0,0,null,null,null,null];const b=f(3).proximos;return [a.gasta===b.gasta,b.dias.length]"), [True, 7])
+
+    def test_adelantar_riego_en_fin_de_semana(self):
+        P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const H7=(h,mm,o)=>Object.assign({hoy:h,mm:mm||r(0),antes:r(0),lluvia:{}},o),w=r(0);w[0]=21/.8;const z=Object.assign({},s,{sistema:'aspersion',q:50,a:10,b:10,ef:80}),f=(h,mm)=>S.plan(d,R,p,z,H7(h,mm));"
+        x = self.js(f"(()=>{{{P}const a=f(6,w),v=w.slice();v[6]=a.proximos.cabe?a.proximos.cabe.mm:0;return [a.raw,a.proximos,f(6,v).proximos,f(4,w).proximos.cabe||null,f(6,v).perdido||null]}})()")
+        raw, q, con = x[0], x[1], x[2]
+        self.assertGreater(q["cabe"]["mm"], 0)
+        self.assertLessEqual(q["cabe"]["mm"] * .8, raw + 1e-9)          # nunca mas de lo que cabe
+        self.assertEqual(con["acaba"], q["cabe"]["acaba"])              # y si lo riega, dura lo que se le dijo
+        self.assertIsNone(x[3])                                         # entre semana no se propone
+        self.assertIsNone(x[4])
+
+    def test_lluvia_que_se_espera(self):
+        v = "{dias:[['2027-06-14',4,80],['2027-06-15',3,50],['2027-06-16',30,20],['2027-06-17',9,null],['2027-06-22',50,90]].map(q=>({f:q[0],mm:q[1],p:q[2]}))}"
+        self.assertEqual(self.js(f"[require('./tiempo.js').espera({v},'2027-06-20'),require('./tiempo.js').espera({v},'2027-06-14')]"), [7, 0])       # solo dias probables, y nada si es poca
 
     def test_goteros(self):
         G = "const G=require('./goteros.js');"

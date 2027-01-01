@@ -479,7 +479,7 @@
       var x = M.leer(j); if (!x) throw new Error("respuesta");
       if (!tiempo.si) return;                                // desactivado mientras llegaba
       tiempo = M.guardar(tiempo, k, x, Date.now()); delete fallo[k]; escribir(CLAVE_TIEMPO, JSON.stringify(tiempo));
-    }).catch(function () { fallo[k] = Date.now(); }).then(function () { delete pidiendo[k]; var v = ruta().v; if (v === "casa" || v === "resumen") pintar(); });
+    }).catch(function () { fallo[k] = Date.now(); }).then(function () { delete pidiendo[k]; var v = ruta().v; if (v === "casa" || v === "resumen" || v === "ver") pintar(); });
   }
   /* Lluvia y ET0 desde octubre, para la reserva del invierno. Solo se pide si algun sector la usa, y una vez por semana y sitio.
    * Lo guardado de sitios que ya no la usan se borra */
@@ -873,6 +873,21 @@
       (fin < -.05 ? t("su_fin", { mm: fmt(-fin, 1) }) : t("su_fin_ok")) + '</p><p class="suave peq">' + t("su_nota" + (x.mas ? "_d" : x.sobraRiego ? "_s" : "")) + "</p></section>";
   }
 
+  // ------------------------------------------------------------ los proximos 7 dias
+  function proximosHTML(p, x) {
+    var q = x.proximos; if (!q) return "";
+    function d(f) { return t("dias")[(new Date(f + "T12:00:00Z").getUTCDay() + 6) % 7] + " " + +f.slice(8); }
+    function antes(f) { return d(new Date(Date.parse(f) - 864e5).toISOString().slice(0, 10)); }
+    var fin = q.dias[6].f, hoy = q.dias[0].f, ap = q.dias.filter(function (z) { return z.aprox; })[0], l = [t("px_gasta", { f: d(fin), mm: lm2(q.gasta) })], sitio = q.acaba && sitios().filter(function (z) { return z.parcelas.indexOf(p) >= 0; })[0], v = sitio && tiempo.si && vistaDe(sitio), mm = v ? M.espera(v, fin) : 0;
+    l.push("<strong>" + (!q.acaba ? t(q.riega ? "px_llega" : "px_llega_sin", { f: d(fin) }) : q.acaba === hoy ? t("px_hoy") : t(q.riega ? "px_dura" : "px_dura_sin", { f: antes(q.acaba) })) + "</strong>" + (q.acaba ? " " + t("px_falta", { f: d(fin), mm: lm2(q.falta) }) : ""));
+    if (q.cabe) l.push(t("px_cabe", { mm: lm2(q.cabe.mm), f: q.cabe.acaba ? antes(q.cabe.acaba) : d(fin) }));
+    if (mm) l.push(t("px_lluvia", { mm: fmt(mm, 0) }));
+    return '<section id="proximos"><h2>' + t("px_t") + "</h2><p>" + l.join("</p><p>") + '</p><p class="suave peq">' + t("px_num") + '</p><ul class="siete">' + q.dias.map(function (z) {
+      var n = Math.round(z.queda) || 0;
+      return "<li" + (z.aprox ? ' class="aprox"' : "") + '><span aria-hidden="true">' + t("letras")[(new Date(z.f + "T12:00:00Z").getUTCDay() + 6) % 7] + '</span><span class="oculto">' + d(z.f) + ': </span><strong' + (n < 0 ? ' class="ojo-t"' : "") + ">" + (n < 0 ? "−" : "") + Math.abs(n) + "</strong></li>";
+    }).join("") + '</ul><p class="suave peq">' + (ap ? t("px_aprox", { f: d(ap.f) }) + " " : "") + t("px_nota") + "</p></section>";
+  }
+
   // ------------------------------------------------------------ balance de varias semanas
   // Hasta seis semanas seguidas: linea, el agua que falta en el suelo; columnas, lluvia y riego; a trazos, desde donde la planta empieza a pasar sed
   var LARGO = 42;
@@ -1225,7 +1240,7 @@
         (x.estado === "nada" ? "" : '<p class="suave peq">' + t("perdida", { s: t("s_" + s.sistema), p: Math.round((1 - x.eficiencia) * 100), mm: fmt(x.bruta, 1) }) + "</p>") + (x.lluviaPropia ? '<p class="peq"><strong>' + t("llu_usada") + "</strong></p>" : "") + (x.regado ? '<p class="peq"><strong>' + t("regado_mm", { mm: fmt(x.regado, 1) }) + "</strong></p>" : "") + totalesHTML(p, s, x) + "</section>");
     }
     h.push("</div><div>");
-    if (x.diario) h.push(sueloHTML(x, diaHoy(d), d), largoHTML(p, s, d));
+    if (x.diario) h.push(sueloHTML(x, diaHoy(d), d), proximosHTML(p, x), largoHTML(p, s, d));
     if (!s.secano && !s.varios && !x.terminado && x.estado !== "fuera" && x.estado !== "sin_region") h.push(diasHTML(p, i, x));
     h.push("</div></div>", celdasHTML(p, i));
     if (x.punto && !arb) {

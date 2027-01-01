@@ -137,6 +137,10 @@ section { display: flex; flex-direction: column; gap: .65rem; margin-top: .5rem;
 .fila-ll strong { display: block; }
 .mide { flex: none; }
 .mide input { width: 5rem; min-height: 48px; border: 2px solid #8197a0; border-radius: 10px; padding: 0 .6rem; background: #fff; font-size: 1.05rem; text-align: right; }
+.siete { list-style: none; margin: .4rem 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; text-align: center; }
+.siete li { position: relative; overflow: hidden; padding: .45rem 0; border: 2px solid var(--linea); border-radius: 10px; background: #fff; }
+.siete li > span:first-child { display: block; font-size: .82rem; font-weight: 700; color: var(--suave); }
+.siete .aprox { border-style: dashed; border-color: #8197a0; }
 .suelo { position: relative; padding-bottom: 32px; }
 .suelo svg { display: block; width: 100%; height: auto; }
 .suelo text { font-size: 12px; text-anchor: end; fill: var(--suave); }
