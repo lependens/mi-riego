@@ -135,6 +135,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Si cambia el cálculo de la app o el de los datos, revisar «Metodología».
 - [ ] Al publicar una función, añadirla en «Todo lo que hace», y quitar las marcas «Nuevo» cuando dejen de serlo.
 - [ ] Al cambiar una pantalla de la app, rehacer sus capturas de `site/web/`.
-- [ ] Cuando Capitulo-2 sirva Murcia y Castilla-La Mancha: pasarlas a «En pruebas» en la tabla, el mapa (`ZONAS`), la portada, «Más zonas», el texto de la lluvia y el README, y leer sus cifras del índice (`murcia` y `castilla_la_mancha`).
+- [x] Murcia y Castilla-La Mancha: la página las pasa sola a «En pruebas» (tabla, mapa, portada, «Más zonas» y lluvia) cuando el índice de Capitulo-2 las trae (1-1).
+- [ ] Con Murcia y Castilla-La Mancha publicadas: probar la app en Hellín (Albacete) y Villacarrillo (Jaén) y revisar la página.
 - [ ] Al cerrar un estudio de Capitulo-2 o añadir una región, revisar la tabla y el mapa de zonas: las cifras de las regiones servidas se leen solas; las demás filas, no.
 - [ ] Error semanal isla por isla en Baleares: necesita un estudio de Capitulo-2.
