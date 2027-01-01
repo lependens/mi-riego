@@ -883,7 +883,7 @@
     l.push("<strong>" + (!q.acaba ? t(q.riega ? "px_llega" : "px_llega_sin", { f: d(fin) }) : q.acaba === hoy ? t("px_hoy") : t(q.riega ? "px_dura" : "px_dura_sin", { f: antes(q.acaba) })) + "</strong>" + (q.acaba ? " " + t("px_falta", { f: d(fin), mm: lm2(q.falta) }) : ""));
     if (q.cabe) l.push(t("px_cabe", { mm: lm2(q.cabe.mm), f: q.cabe.acaba ? antes(q.cabe.acaba) : d(fin) }));
     if (mm) l.push(t("px_lluvia", { mm: fmt(mm, 0) }));
-    return '<section id="proximos"><h2>' + t("px_t") + "</h2><p>" + l.join("</p><p>") + '</p><p class="suave peq">' + t("px_num") + '</p><ul class="siete">' + q.dias.map(function (z) {
+    return '<section id="proximos"><h2>' + t("px_t") + "</h2>" + (q.nada ? '<p class="aviso peq">' + t("px_nada") + "</p>" : "") + "<p>" + l.join("</p><p>") + '</p><p class="suave peq">' + t("px_num") + '</p><ul class="siete">' + q.dias.map(function (z) {
       var n = Math.round(z.queda) || 0;
       return "<li" + (z.aprox ? ' class="aprox"' : "") + '><span aria-hidden="true">' + t("letras")[(new Date(z.f + "T12:00:00Z").getUTCDay() + 6) % 7] + '</span><span class="oculto">' + d(z.f) + ': </span><strong' + (n < 0 ? ' class="ojo-t"' : "") + ">" + (n < 0 ? "−" : "") + Math.abs(n) + "</strong></li>";
     }).join("") + '</ul><p class="suave peq">' + (ap ? t("px_aprox", { f: d(ap.f) }) + " " : "") + t("px_nota") + "</p></section>";
