@@ -294,8 +294,8 @@
     return r;
   }
   /* Los proximos 7 dias, desde hoy. La misma cuenta diaria, seguida despues del domingo. Informa: no cambia la dosis.
-   * Los datos publicados acaban el domingo: de ahi en adelante se pone la ET0 media de los 7 dias de esta semana. Es un supuesto, sin validar. La lluvia que falta por caer no se cuenta.
-   * c: { sem, diario, raws, sobrante, hecho, ef, gota, bulbo, cu, suelo, dias: datos.dias_semana }
+   * Despues del domingo se usa la prevision publicada (dias_despues y et0_despues, desde enero de 2027). El dia que no la tenga lleva la ET0 media de esta semana, que es un supuesto sin validar (aprox). La lluvia que falta por caer no se cuenta.
+   * c: { sem, diario, raws, sobrante, hecho, ef, gota, bulbo, cu, suelo, dias: datos.dias_semana, despues: { fecha: ET0 prevista } }
    * -> { dias: [{ f, gasta, queda, aprox }], gasta: mm en los 7, riega: si se cuenta con los riegos que faltan esta semana, acaba: primer dia desde el que falta agua hasta el final, o null,
    * falta: mm brutos que faltarian al acabar, cabe: en fin de semana, { mm brutos de mas que aun caben hoy, acaba } } */
   function proximos(s, c) {
@@ -303,10 +303,11 @@
     for (var i = 1; i <= h; i++) extra.push(mas(c.dias[6], i));
     var on = s.dias.map(function (v, j) { return v && j >= h && !c.hecho.mm[j]; }), n = on.filter(Boolean).length, neto = Math.max(0, -c.diario[6].queda);
     if (neto / c.ef < MM_MINIMO) neto = 0;
-    var raws = c.raws.concat(guarda(s, c.cu, c.suelo, extra)), l = Balance.cuenta(c.sobrante, { kc: c.sem.kcSemana.concat(kcs(s, c.cu, extra)), et0: c.sem.et0Semana.concat(extra.map(function () { return m; })), lluvia: c.sem.lluviaSemana.concat(extra.map(function () { return null; })),
+    function prev(f) { var v = propia(c.despues, f) ? c.despues[f] : null; return typeof v === "number" && v >= 0 ? v : null; }
+    var raws = c.raws.concat(guarda(s, c.cu, c.suelo, extra)), l = Balance.cuenta(c.sobrante, { kc: c.sem.kcSemana.concat(kcs(s, c.cu, extra)), et0: c.sem.et0Semana.concat(extra.map(function (f) { return prev(f) === null ? m : prev(f); })), lluvia: c.sem.lluviaSemana.concat(extra.map(function () { return null; })),
       pasados: c.sem.pasados.concat(extra.map(function () { return false; })), raw: raws, riego: c.hecho.mm.map(function (v, j) { return v * c.ef + (on[j] ? neto / n : 0); }), cabe: c.gota || c.hecho.junto ? Infinity : raws }).slice(h);
     function acaba(suma) { var k = 7; while (k > 0 && l[k - 1].queda + suma < -MM_MINIMO) k--; return k < 7 ? k : null; }
-    var f = c.dias.slice(h).concat(extra), a = acaba(0), fin = Math.max(0, -l[6].queda), o = { dias: l.map(function (q, j) { return { f: f[j], gasta: q.gasta, queda: q.queda, aprox: j + h > 6 }; }),
+    var f = c.dias.slice(h).concat(extra), a = acaba(0), fin = Math.max(0, -l[6].queda), o = { dias: l.map(function (q, j) { return { f: f[j], gasta: q.gasta, queda: q.queda, aprox: j + h > 6 && prev(f[j]) === null }; }),
       gasta: l.reduce(function (t, q) { return t + q.gasta; }, 0), riega: neto > 0 && n > 0, acaba: a === null ? null : f[a], falta: a === null ? 0 : fin / c.ef };
     // Un riego de mas solo se propone si el lunes la app lo contara: desde MM_SOBRA y hasta lo que cabe
     if (h >= 5 && a !== null) {
@@ -447,7 +448,8 @@
     var mm = hecho && hecho.mm || [0, 0, 0, 0, 0, 0, 0], libre = gota || hecho && hecho.junto;
     out.sobrante = r.sobrante;
     out.diario = Balance.cuenta(r.sobrante, { kc: kn, et0: p.semana_hoy, lluvia: lluvia, pasados: pasados, raw: raws, riego: mm.map(function (v) { return v * ef; }), cabe: libre ? Infinity : raws });
-    if (hecho && hecho.hoy >= 0 && kn.some(function (k) { return k > 0; })) out.proximos = proximos(s, { sem: sem, diario: out.diario, raws: raws, sobrante: r.sobrante, hecho: { hoy: hecho.hoy, mm: mm, junto: hecho.junto }, ef: ef, gota: gota, bulbo: bulbo, cu: cu, suelo: suelo, dias: datos.dias_semana });
+    if (hecho && hecho.hoy >= 0 && kn.some(function (k) { return k > 0; })) out.proximos = proximos(s, { sem: sem, diario: out.diario, raws: raws, sobrante: r.sobrante, hecho: { hoy: hecho.hoy, mm: mm, junto: hecho.junto }, ef: ef, gota: gota, bulbo: bulbo, cu: cu, suelo: suelo, dias: datos.dias_semana,
+      despues: (Array.isArray(datos.dias_despues) && Array.isArray(p.et0_despues) ? datos.dias_despues : []).reduce(function (o, f, i) { o[f] = p.et0_despues[i]; return o; }, {}) });
     var fuera = out.diario.reduce(function (t, q) { return t + q.fuera; }, 0);
     out.eficiencia = ef; out.etc = r.etcSemana; out.neta = r.neta; out.bruta = r.bruta;
     out.lluvia = r.etcSemana + Math.max(0, -r.sobrante) - r.neta;      // la parte de la lluvia que el cultivo aprovecha esta semana
