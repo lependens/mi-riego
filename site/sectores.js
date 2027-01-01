@@ -296,7 +296,7 @@
   /* Los proximos 7 dias, desde hoy. La misma cuenta diaria, seguida despues del domingo. Informa: no cambia la dosis.
    * Despues del domingo se usa la prevision publicada (dias_despues y et0_despues, desde enero de 2027). El dia que no la tenga lleva la ET0 media de esta semana, que es un supuesto sin validar (aprox). La lluvia que falta por caer no se cuenta.
    * c: { sem, diario, raws, sobrante, hecho, ef, gota, bulbo, cu, suelo, dias: datos.dias_semana, despues: { fecha: ET0 prevista } }
-   * -> { dias: [{ f, gasta, queda, aprox }], gasta: mm en los 7, riega: si se cuenta con los riegos que faltan esta semana, acaba: primer dia desde el que falta agua hasta el final, o null,
+   * -> { dias: [{ f, gasta, queda, aprox }], gasta: mm en los 7, riega: si se cuenta con los riegos que faltan esta semana, nada: si toca regar, ya ha pasado algun dia de riego y no hay ninguno apuntado (se cuenta como no regado; decision de Josep, 1-1-2027), acaba: primer dia desde el que falta agua hasta el final, o null,
    * falta: mm brutos que faltarian al acabar, cabe: en fin de semana, { mm brutos de mas que aun caben hoy, acaba } } */
   function proximos(s, c) {
     var h = c.hecho.hoy, m = c.sem.et0Semana.reduce(function (t, v) { return t + v; }, 0) / 7, extra = [];
@@ -308,7 +308,7 @@
       pasados: c.sem.pasados.concat(extra.map(function () { return false; })), raw: raws, riego: c.hecho.mm.map(function (v, j) { return v * c.ef + (on[j] ? neto / n : 0); }), cabe: c.gota || c.hecho.junto ? Infinity : raws }).slice(h);
     function acaba(suma) { var k = 7; while (k > 0 && l[k - 1].queda + suma < -MM_MINIMO) k--; return k < 7 ? k : null; }
     var f = c.dias.slice(h).concat(extra), a = acaba(0), fin = Math.max(0, -l[6].queda), o = { dias: l.map(function (q, j) { return { f: f[j], gasta: q.gasta, queda: q.queda, aprox: j + h > 6 && prev(f[j]) === null }; }),
-      gasta: l.reduce(function (t, q) { return t + q.gasta; }, 0), riega: neto > 0 && n > 0, acaba: a === null ? null : f[a], falta: a === null ? 0 : fin / c.ef };
+      gasta: l.reduce(function (t, q) { return t + q.gasta; }, 0), riega: neto > 0 && n > 0, nada: neto > 0 && !c.hecho.mm.some(function (v) { return v > 0; }) && s.dias.some(function (v, j) { return v && j < h; }), acaba: a === null ? null : f[a], falta: a === null ? 0 : fin / c.ef };
     // Un riego de mas solo se propone si el lunes la app lo contara: desde MM_SOBRA y hasta lo que cabe
     if (h >= 5 && a !== null) {
       var sitio = Math.min.apply(null, l.slice(0, 7 - h).map(function (q, j) { return (c.gota ? c.bulbo : raws[h + j]) - q.queda; })), de = Math.min(sitio, fin), b = acaba(de);
