@@ -1349,6 +1349,14 @@ class Calculo(unittest.TestCase):
         for e in ("g(3)", "g(3,[],[])", "g(3,D,null)", "g(3,['2027-07-01'],[9])", "g(3,'x',[9])"):     # sin el campo, vacio o mal
             self.assertEqual(js(e), [pub + [m] * 3, 21], e)
 
+    def test_proximos_avisa_si_no_hay_riego_apuntado(self):
+        P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const f=(h,mm,on)=>{const w=S.plan(d,R,p,Object.assign({},s,{dias:on.map(Boolean)}),{hoy:h,mm:mm,antes:r(0),lluvia:{}});return [w.proximos.nada,w.neta]},ON=[1,0,0,1,0,0,0],w=r(0);w[0]=2;"
+        js = lambda e: self.js(f"(()=>{{{P}return {e}}})()")
+        self.assertEqual(js("[0,1,3,6].map(h=>f(h,r(0),ON))"), [[False, 21], [True, 21], [True, 21], [True, 21]])       # el lunes aun no ha pasado ninguno; la cantidad no cambia
+        self.assertFalse(js("f(4,w,ON)")[0])                            # con algo apuntado, no
+        self.assertFalse(js("f(2,r(0),[0,0,0,1,0,0,0])")[0])            # el primer riego aun no toca
+        self.assertFalse(js("(d.puntos[0].lluvia_semana=r(9),d.puntos[0].semana_hoy_tipo=Array(7).fill('est'),f(6,r(0),ON))")[0])       # si la lluvia caida lo cubre, no
+
     def test_adelantar_riego_en_fin_de_semana(self):
         P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const H7=(h,mm,o)=>Object.assign({hoy:h,mm:mm||r(0),antes:r(0),lluvia:{}},o),w=r(0);w[0]=21/.8;const z=Object.assign({},s,{sistema:'aspersion',q:50,a:10,b:10,ef:80}),f=(h,mm)=>S.plan(d,R,p,z,H7(h,mm));"
         x = self.js(f"(()=>{{{P}const a=f(6,w),v=w.slice();v[6]=a.proximos.cabe?a.proximos.cabe.mm:0;return [a.raw,a.proximos,f(6,v).proximos,f(4,w).proximos.cabe||null,f(6,v).perdido||null]}})()")
