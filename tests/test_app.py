@@ -1562,11 +1562,15 @@ class Pagina(unittest.TestCase):
             self.assertNotIn(x, h)
         # cada zona dibujada en el mapa tiene su ficha, y al reves
         self.assertEqual(sorted(re.findall(r'data-z="(\w+)" d=', h)), sorted(re.findall(r"(\w{3}): \{ n: \[", h)))
-        for k in re.findall(r'"(\w+:(?:et0_2020_2025|lluvia))"', h):
+        # regiones que Capitulo-2 aun no publica: la pagina guarda la cifra del estudio hasta que el indice las traiga
+        aun = {"murcia:et0_2020_2025", "castilla_la_mancha:et0_2020_2025"}
+        self.assertEqual(set(re.findall(r'data-e="([^"]+)" data-si-hay', h)), aun)
+        self.assertEqual(h.count('class="sin-mc"'), h.count('class="con-mc"'))
+        for k in set(re.findall(r'"(\w+:(?:et0_2020_2025|lluvia))"', h)) - aun:
             self.assertIn(k, [f'{x["id"]}:{e["id"]}' for x in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in x["errores"]])
         # las cifras de las regiones servidas salen del indice, y las que pide la pagina existen
         errores = {f'{r["id"]}:{e["id"]}': e for r in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in r["errores"]}
-        for k in re.findall(r'data-[eb]="([^"]+)"', h):
+        for k in set(re.findall(r'data-[eb]="([^"]+)"', h)) - aun:
             self.assertIn(k, errores)
         for e in errores.values():
             if e["valor"] is not None:
