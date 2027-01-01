@@ -4,7 +4,7 @@ App web gratuita que te dice **cuántos riegos dar esta semana y de cuántas hor
 
 **Abrir la app:** https://lependens.github.io/mi-riego/ · [Cómo funciona y cuánto se equivoca](https://lependens.github.io/mi-riego/info.html) · [Versió en català](#en-català)
 
-Funciona en las Illes Balears y, en pruebas, en Andalucía, Extremadura, Murcia y Castilla-La Mancha (estas dos, desde que Capitulo-2 publica sus datos; previsto el 4 de enero de 2027). En las zonas en pruebas no se sabe cuánto se equivoca la lluvia. Es una orientación: sigue el consejo técnico de tu finca.
+Funciona en las Illes Balears y, en pruebas, en Andalucía, Extremadura, Murcia y Castilla-La Mancha (estas dos, desde que Capitulo-2 publica sus datos; previsto el 4 de enero de 2027). En Andalucía y Extremadura la lluvia pasada sale de pluviómetros, con su error medido; en Murcia y Castilla-La Mancha, de Open-Meteo y no se sabe cuánto se equivoca. Es una orientación: sigue el consejo técnico de tu finca.
 
 ## Qué hace
 
