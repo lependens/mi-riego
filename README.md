@@ -80,7 +80,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `goteros.js` | Revisión de goteros: caudal real y uniformidad |
 | `arboles.js` | Árboles sueltos: litros, manguera y ruta |
 | `cuaderno.js` | Riegos, abonados, cosechas, tareas y notas |
-| `informe.js` | Informe de campaña y lo recomendado cada semana |
+| `informe.js` | Informe de campaña y lo recomendado cada semana, con su hora y la versión de la app |
 | `historia.js` | ET0 y lluvia de cada día, guardadas en el móvil para el balance de varias semanas |
 | `epocas.js` | Meses habituales de siembra y cosecha por provincia (Ministerio de Agricultura) |
 | `fotos.js` | Fotos de las tareas: se reducen y se guardan en el navegador |

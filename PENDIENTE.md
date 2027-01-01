@@ -119,6 +119,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Lo regado antes: pregunta «¿Regaste?» si cambia la cuenta y no hay riego apuntado, y botón para sumar lo que falta de semanas anteriores (1-1). Sin probar en campo.
 - [ ] Lo regado antes: la respuesta es zona a zona. Ver si hace falta contestar varias a la vez.
 - [x] Registro: cada riego guarda sus m², y el límite diario cuenta los árboles sueltos (1-1). Los riegos apuntados antes siguen contando con la superficie de ahora.
+- [x] Informe: cada recomendación se guarda con su hora y la versión de la app; ni una versión nueva ni un cambio de datos borran las anteriores (1-1).
+- [x] Web: las cifras de error de las zonas sin servicio están en un solo sitio (`ZONAS`, en `info.html`), con el estudio del que salen (1-1).
 - [x] Próximos 7 días: la cuenta sigue después del domingo con la ET0 media de la semana, marcada como aproximada (1-1). Informa y no cambia la cantidad.
 - [x] Próximos 7 días: después del domingo, la previsión que publica Capitulo-2 (1-1). La media de la semana queda solo para el día que no la tenga.
 - [x] Próximos 7 días: si ya ha pasado un día de riego sin apuntar nada, cuenta como no regado y lo avisa (1-1).
