@@ -1507,6 +1507,85 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.inf("IN.unir([w('2026-06-01',3,{s:'v'}),w('2026-06-08',4,{s:'v'}),w('2026-06-08',8)],'a','v','x').map(q=>q.s+q.l+q.mm)"), ["x2026-06-013", "x2026-06-088"])
 
 
+@unittest.skipUnless(NODE, "sin node")
+class ModoTecnico(unittest.TestCase):      # fichas.js solo ensena: los numeros son los de cultivos.js y S.plan()
+    js = Calculo.js
+
+    def fi(self, expr):
+        return self.js("((FI,T)=>" + expr + ")(require('./fichas.js'),require('./textos.js'))")
+
+    def test_los_57_cultivos_tienen_ficha(self):
+        fichas = self.fi("Object.keys(S.PARTIDA).map(FI.ficha)")
+        self.assertEqual(len(fichas), 57)
+        self.assertIsNone(self.fi("FI.ficha('constructor')"))
+        fuentes = self.fi("FI.FUENTES")
+        for f in fichas:
+            k = f["clave"]
+            self.assertEqual(sum(x in f for x in ("mes", "fases", "todo")), 1, k)
+            self.assertTrue(f["fuentes"], k)
+            self.assertEqual([x for x in f["fuentes"] if not fuentes[x].startswith("https://")], [], k)
+            self.assertEqual(len(set(f["fuentes"])), len(f["fuentes"]), k)
+            etiquetas = [f["kc"]["et"], f["raiz"]["et"], f["p"]["et"]] + [f[x]["et"] for x in ("fila", "copa") if x in f]
+            self.assertLessEqual(set(etiquetas), set("rges"), k)
+            # una raiz con fuente da su tramo; una prestada dice de quien es y va como supuesta
+            self.assertEqual(f["raiz"]["et"] == "s", bool(f["raiz"]["de"]), k)
+            self.assertTrue(f["raiz"]["de"] or f["raiz"]["max"] > f["raiz"]["v"], k)
+
+    def test_las_prestadas_son_las_que_dicen(self):
+        self.assertTrue(self.fi("['granado','caqui','higuera'].every(k=>C.de(k).Zr_m===C.de('frutal_hueso').Zr_m&&C.de(k).p===C.de('frutal_hueso').p)"))
+        self.assertTrue(self.fi("C.de('algarrobo').Zr_m===C.de('olivo').Zr_m&&C.de('algarrobo').p===C.de('olivo').p"))
+        # todo lo que cultivos.js dice que no es de la FAO-56 lleva otra fuente, y al reves. El ajo solo tiene prestadas las fases
+        self.assertEqual(self.fi("Object.keys(S.PARTIDA).filter(k=>(FI.ficha(k).fuentes[0]!=='fao')!==(!!C.FUENTE[k]&&k!=='ajo'))"), [])
+        self.assertEqual(self.fi("[FI.ficha('ajo').kc.et,FI.ficha('ajo').fila.et]"), ["g", "s"])
+
+    def test_textos_de_las_fichas(self):
+        for lang in ("es", "ca"):
+            self.assertEqual(self.fi("Object.keys(FI.FUENTES).filter(k=>!T.%s.fi_fuente[k])" % lang), [])
+            self.assertEqual(self.fi("Object.keys(S.PARTIDA).map(FI.ficha).reduce((l,f)=>l.concat(f.ojo.map(x=>'oj_'+x),f.raiz.de?'fi_de_'+f.raiz.de:[],f.copa?'fi_c_'+f.copa.m:[],FI.kcDe({cultivo:f.clave}).x),FI.ETIQUETAS.flatMap(k=>['et_'+k,'et_ay_'+k])).filter(k=>!T.%s[k])" % lang), [])
+            self.assertEqual(self.fi("Object.keys(S.PARTIDA).map(FI.ficha).filter(f=>f.fila&&f.fila.z&&!T.%s.fi_clima[f.fila.z]).length" % lang), 0)
+
+    def test_la_cuenta_que_se_ensena_cuadra(self):
+        # con lluvia que no cabe, riego apuntado, recorte, suelo limitado y cada sistema: lo que se ve suma lo que pide la app
+        r = self.fi("""(()=>{const mal=[];let n=0;
+          const d2=JSON.parse(JSON.stringify(d));d2.puntos[0].lluvia_semana=[60,0.5,null,null,null,null,null];
+          Object.keys(S.PARTIDA).forEach(k=>[d,d2].forEach(D=>[{},{prof:30,ef:80},{rdc:'libre',epocas:[['06-01','06-30',40]]}].forEach(e=>[[0,0,0,0,0,0,0],[6,0,0,0,0,0,0]].forEach(mm=>{
+            const z=Object.assign({},S.PARTIDA[k],{cultivo:k,secano:false,suelo:'franco_arenoso',inicio:C.ANUALES[k]?'2027-05-01':'',dias:[true,false,true,false,true,false,false]},e);
+            const h={hoy:2,mm,lluvia:{}},antes=JSON.stringify(S.plan(D,R,p,z,h)),x=JSON.parse(antes);if(x.etc===undefined)return;n++;
+            const l=FI.dias(x,D,S.lluviaDatos(D,R,p)),q=FI.pasos(x,z),v=Object.fromEntries(q.filas.map(f=>[f[0],f[1]])),ok=(a,b,t)=>{if(Math.abs(a-b)>1e-6)mal.push([k,t,a,b])};
+            FI.parametros(x,z,'2027-06-16',D.suelos).forEach(f=>{if(typeof f.v!=='number'&&f.k!=='copa')mal.push([k,f.k,f.v])});
+            let u=x.sobrante;l.forEach(y=>{u+=y.cuenta-y.pierde+y.riego-y.gasta;ok(u,y.queda,'queda')});
+            ok(l.reduce((t,y)=>t+y.et0*y.kc,0),v.etc,'etc');ok(v.etc-v.aprovecha,v.neto,'neto');ok(v.neto/x.eficiencia,v.bruto,'bruto');
+            if(q.n)ok(Math.abs((v.falta===undefined?v.bruto:v.falta)/q.n/q.mmh*60-q.minutos)<=(q.minutos<30?1:2.6)||x.tanda.n>1?0:1,0,'horas');
+            if(JSON.stringify(S.plan(D,R,p,z,h))!==antes)mal.push([k,'cambia el plan']);
+          }))));return [mal.slice(0,5),n]})()""")
+        self.assertEqual(r[0], [])
+        self.assertGreater(r[1], 500)
+
+    def test_etiquetas_de_la_zona(self):
+        def et(extra, k):
+            return self.fi("(z=>FI.parametros(S.plan(d,R,p,z),z,'2027-06-16',d.suelos).filter(f=>f.k==='%s').map(f=>[f.et,f.v])[0]||null)(Object.assign({},s,%s))" % (k, extra))
+        self.assertEqual(et("{suelo:''}", "suelo"), ["s", 130])                         # sin elegir: supuesto
+        self.assertEqual(et("{suelo:'franco_arenoso'}", "suelo"), ["g", 130])
+        self.assertEqual(et("{ef:80}", "ef"), ["t", 80])
+        self.assertEqual(et("{}", "ef")[0], "g")
+        self.assertEqual(et("{prof:40}", "raiz"), ["t", 0.4])
+        self.assertEqual(et("{prof:200}", "raiz")[0], "g")                              # la roca queda por debajo: manda la raiz
+        self.assertEqual(et("{kc:%s}" % ([0.6] * 12), "kc"), ["t", 0.6])
+        self.assertIsNone(et("{kc:%s}" % ([0.6] * 12), "copa"))                          # con Kc propio la copa no cuenta
+        self.assertEqual(et("{cultivo:'olivo'}", "kc")[0], "r")
+        self.assertEqual(et("{cultivo:'vina'}", "copa"), ["g", None])
+
+    def test_csv_para_excel(self):
+        self.assertEqual(self.fi("FI.csv([['=1+1','a;b',1.23456,null],[],['x\"y']])"), "\ufeff'=1+1;\"a;b\";1,235;\r\n\r\n\"x\"\"y\"\r\n")
+
+    def test_apagado_de_partida_y_sin_tocar_el_calculo(self):
+        ui = (SITE / "app.js").read_text(encoding="utf-8")
+        self.assertIn('tecnico = leer(CLAVE_TECNICO) === "1"', ui)
+        self.assertIn('if (tecnico) l.push(celda("tecnico"', ui)
+        for f in ("balance.js", "sectores.js", "cultivos.js"):      # el calculo no sabe que existe
+            self.assertNotIn("Fichas", (SITE / f).read_text(encoding="utf-8"))
+
+
 class Pagina(unittest.TestCase):
     def setUp(self):
         self.ui = (SITE / "app.js").read_text(encoding="utf-8")
@@ -1527,7 +1606,7 @@ class Pagina(unittest.TestCase):
     @unittest.skipUnless(NODE, "sin node")
     def test_celdas_de_la_parcela(self):      # cada celda tiene su nombre en los dos idiomas, y su dibujo
         celdas = set(re.findall(r'\.push\(celda\("(\w+)"', self.ui))
-        self.assertEqual(celdas, {"cultivo", "inst", "kc", "recorte", "suelo", "epoca", "lluvia", "agua", "arboles", "otro"})
+        self.assertEqual(celdas, {"cultivo", "inst", "kc", "recorte", "suelo", "epoca", "lluvia", "agua", "arboles", "otro", "tecnico"})
         dibujos = self.ui.split("var DIBUJO = {")[1].split("};")[0]
         self.assertEqual(set(re.findall(r'(\w+): "M', dibujos)), celdas)
         codigo = "const T=require('./textos.js');console.log(JSON.stringify([Object.keys(T.es),Object.keys(T.ca)]))"
