@@ -74,7 +74,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Cuaderno por meses, con tareas propias y cosechas; las siembras y el fin de ciclo salen de cada zona (28-12).
 - [x] Riegos largos: aviso y botón para repartirlos en más días, y tandas según las horas seguidas que ponga el usuario (29-12).
 - [x] Modo técnico, ver: datos técnicos de cada zona y ficha de los 57 cultivos, con la etiqueta de cada valor (1-1-2027).
-- [ ] Modo técnico, cambiar: Kc de anuales, agua del suelo, raíces y p de una zona, con motivo y fecha. Después del registro de cada recomendación con su hora (PR #71).
+- [ ] Modo técnico, cambiar: Kc de anuales, agua del suelo, raíces y p de una zona, con motivo y fecha. Lo ya recomendado no cambia (registro del PR #71).
 - [ ] Separar el repollo del brócoli y la coliflor: en la FAO-56 tiene raíces más hondas y un ciclo más largo.
 - [ ] Césped de jardín: la app usa el Kc de la FAO-56 (0,85 y 0,95); el método de California da 0,60 y 0,80. Decidir cuál.
 - [ ] Horas seguidas que caben en las raíces: revisarlas con un técnico, sobre todo en árboles (la FAO-56 da raíces de 1 m o más) y en suelo arcilloso (se usa el bulbo de textura media).
@@ -123,8 +123,11 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Lo regado antes: pregunta «¿Regaste?» si cambia la cuenta y no hay riego apuntado, y botón para sumar lo que falta de semanas anteriores (1-1). Sin probar en campo.
 - [ ] Lo regado antes: la respuesta es zona a zona. Ver si hace falta contestar varias a la vez.
 - [x] Registro: cada riego guarda sus m², y el límite diario cuenta los árboles sueltos (1-1). Los riegos apuntados antes siguen contando con la superficie de ahora.
+- [x] Informe: cada recomendación se guarda con su hora y la versión de la app; ni una versión nueva ni un cambio de datos borran las anteriores (1-1).
+- [x] Web: las cifras de error de las zonas sin servicio están en un solo sitio (`ZONAS`, en `info.html`), con el estudio del que salen (1-1).
 - [x] Próximos 7 días: la cuenta sigue después del domingo con la ET0 media de la semana, marcada como aproximada (1-1). Informa y no cambia la cantidad.
 - [x] Próximos 7 días: después del domingo, la previsión que publica Capitulo-2 (1-1). La media de la semana queda solo para el día que no la tenga.
+- [x] Próximos 7 días: si ya ha pasado un día de riego sin apuntar nada, cuenta como no regado y lo avisa (1-1).
 - [x] Riego grande: lo que sobra se cuenta la semana siguiente, y aviso de lo que pasa de las raíces (30-12).
 - [ ] Riego grande: solo se mira una semana atrás. A manta, con más de dos semanas entre riegos y poco gasto, puede pedir agua antes de tiempo. En los árboles sueltos no se guarda lo que sobra.
 - [ ] Agua regenerada y sales: casilla con la conductividad del agua. Entre la pérdida del riego y el lavado de sales manda la mayor, no se suman.
@@ -136,6 +139,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Si cambia el cálculo de la app o el de los datos, revisar «Metodología».
 - [ ] Al publicar una función, añadirla en «Todo lo que hace», y quitar las marcas «Nuevo» cuando dejen de serlo.
 - [ ] Al cambiar una pantalla de la app, rehacer sus capturas de `site/web/`.
-- [ ] Cuando Capitulo-2 sirva Murcia y Castilla-La Mancha: pasarlas a «En pruebas» en la tabla, el mapa (`ZONAS`), la portada, «Más zonas», el texto de la lluvia y el README, y leer sus cifras del índice (`murcia` y `castilla_la_mancha`).
+- [x] Murcia y Castilla-La Mancha: la página las pasa sola a «En pruebas» (tabla, mapa, portada, «Más zonas» y lluvia) cuando el índice de Capitulo-2 las trae (1-1).
+- [ ] Con Murcia y Castilla-La Mancha publicadas: probar la app en Hellín (Albacete) y Villacarrillo (Jaén) y revisar la página.
 - [ ] Al cerrar un estudio de Capitulo-2 o añadir una región, revisar la tabla y el mapa de zonas: las cifras de las regiones servidas se leen solas; las demás filas, no.
 - [ ] Error semanal isla por isla en Baleares: necesita un estudio de Capitulo-2.

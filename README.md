@@ -4,7 +4,7 @@ App web gratuita que te dice **cuántos riegos dar esta semana y de cuántas hor
 
 **Abrir la app:** https://lependens.github.io/mi-riego/ · [Cómo funciona y cuánto se equivoca](https://lependens.github.io/mi-riego/info.html) · [Versió en català](#en-català)
 
-Funciona en las Illes Balears y, en pruebas, en Andalucía y Extremadura. Es una orientación: sigue el consejo técnico de tu finca.
+Funciona en las Illes Balears y, en pruebas, en Andalucía, Extremadura, Murcia y Castilla-La Mancha (estas dos, desde que Capitulo-2 publica sus datos; previsto el 4 de enero de 2027). En las zonas en pruebas no se sabe cuánto se equivoca la lluvia. Es una orientación: sigue el consejo técnico de tu finca.
 
 ## Qué hace
 
@@ -81,7 +81,7 @@ Todo cambio va en un PR, con los textos en castellano y catalán y probado a 320
 | `goteros.js` | Revisión de goteros: caudal real y uniformidad |
 | `arboles.js` | Árboles sueltos: litros, manguera y ruta |
 | `cuaderno.js` | Riegos, abonados, cosechas, tareas y notas |
-| `informe.js` | Informe de campaña y lo recomendado cada semana |
+| `informe.js` | Informe de campaña y lo recomendado cada semana, con su hora y la versión de la app |
 | `historia.js` | ET0 y lluvia de cada día, guardadas en el móvil para el balance de varias semanas |
 | `epocas.js` | Meses habituales de siembra y cosecha por provincia (Ministerio de Agricultura) |
 | `fotos.js` | Fotos de las tareas: se reducen y se guardan en el navegador |
@@ -102,7 +102,7 @@ El tiempo del resumen y la lluvia pasada se piden a [Open-Meteo](https://open-me
 
 ## En català
 
-App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quantes hores** a cada sector de la teva finca, amb l'error mesurat a la vista. Sense comptes ni anuncis. Funciona a les Illes Balears i, en proves, a Andalusia i Extremadura. [Com funciona i quant s'equivoca](https://lependens.github.io/mi-riego/info.html?lang=ca).
+App web gratuïta que et diu **quants regs has de fer aquesta setmana i de quantes hores** a cada sector de la teva finca, amb l'error mesurat a la vista. Sense comptes ni anuncis. Funciona a les Illes Balears i, en proves, a Andalusia, Extremadura, Múrcia i Castella-la Manxa (aquestes dues, des que Capitulo-2 publica les seves dades; previst el 4 de gener de 2027). A les zones en proves no se sap quant s'equivoca la pluja. [Com funciona i quant s'equivoca](https://lependens.github.io/mi-riego/info.html?lang=ca).
 
 **Errors mesurats:** es veuen a l'app, a «Com ho calculam?». Surten d'estudis publicats a [Capitulo-2](https://github.com/lependens/Capitulo-2) i es llegeixen del seu [índex de dades](https://lependens.github.io/Capitulo-2/data/v1/indice.json). Són errors de l'ET0 i de la pluja, no de les hores de reg.
 

@@ -1349,6 +1349,14 @@ class Calculo(unittest.TestCase):
         for e in ("g(3)", "g(3,[],[])", "g(3,D,null)", "g(3,['2027-07-01'],[9])", "g(3,'x',[9])"):     # sin el campo, vacio o mal
             self.assertEqual(js(e), [pub + [m] * 3, 21], e)
 
+    def test_proximos_avisa_si_no_hay_riego_apuntado(self):
+        P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const f=(h,mm,on)=>{const w=S.plan(d,R,p,Object.assign({},s,{dias:on.map(Boolean)}),{hoy:h,mm:mm,antes:r(0),lluvia:{}});return [w.proximos.nada,w.neta]},ON=[1,0,0,1,0,0,0],w=r(0);w[0]=2;"
+        js = lambda e: self.js(f"(()=>{{{P}return {e}}})()")
+        self.assertEqual(js("[0,1,3,6].map(h=>f(h,r(0),ON))"), [[False, 21], [True, 21], [True, 21], [True, 21]])       # el lunes aun no ha pasado ninguno; la cantidad no cambia
+        self.assertFalse(js("f(4,w,ON)")[0])                            # con algo apuntado, no
+        self.assertFalse(js("f(2,r(0),[0,0,0,1,0,0,0])")[0])            # el primer riego aun no toca
+        self.assertFalse(js("(d.puntos[0].lluvia_semana=r(9),d.puntos[0].semana_hoy_tipo=Array(7).fill('est'),f(6,r(0),ON))")[0])       # si la lluvia caida lo cubre, no
+
     def test_adelantar_riego_en_fin_de_semana(self):
         P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const H7=(h,mm,o)=>Object.assign({hoy:h,mm:mm||r(0),antes:r(0),lluvia:{}},o),w=r(0);w[0]=21/.8;const z=Object.assign({},s,{sistema:'aspersion',q:50,a:10,b:10,ef:80}),f=(h,mm)=>S.plan(d,R,p,z,H7(h,mm));"
         x = self.js(f"(()=>{{{P}const a=f(6,w),v=w.slice();v[6]=a.proximos.cabe?a.proximos.cabe.mm:0;return [a.raw,a.proximos,f(6,v).proximos,f(4,w).proximos.cabe||null,f(6,v).perdido||null]}})()")
@@ -1497,7 +1505,7 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.inf("f([],[])"), [])
 
     def test_recomendacion_guardada(self):
-        r = self.inf("(()=>{const a=IN.anotar([],[w('2026-06-08',8)]),b=IN.anotar(a,[w('2026-06-08',8)]),c=IN.anotar(a,[w('2026-06-08',6),w('2026-06-01',3)]);return [a===b,c]})()")
+        r = self.inf("(()=>{const a=IN.anotar([],[w('2026-06-08',8)],'2026-06-08T08:00Z','60'),b=IN.anotar(a,[w('2026-06-08',8)],'2026-06-09T08:00Z','61'),c=IN.anotar(a,[w('2026-06-08',6),w('2026-06-01',3)],'2026-06-09T08:00Z','61');return [a===b,c]})()")
         self.assertTrue(r[0])                                             # si no cambia, no se vuelve a escribir
         self.assertEqual([(x["l"], x["mm"]) for x in r[1]], [("2026-06-01", 3), ("2026-06-08", 6)])
         self.assertEqual(self.inf("IN.limpiar({semanas:[w('2026-06-08',8),w('2026-13-08',8),w('2026-06-08',-1),w('2026-06-08',2,{p:'<b>'}),null]})"),
@@ -1505,6 +1513,36 @@ class Calculo(unittest.TestCase):
         self.assertEqual(self.inf("IN.limpiar(null)"), [])
         # al unir la zona v en x, sus semanas pasan a x salvo las que x ya tiene
         self.assertEqual(self.inf("IN.unir([w('2026-06-01',3,{s:'v'}),w('2026-06-08',4,{s:'v'}),w('2026-06-08',8)],'a','v','x').map(q=>q.s+q.l+q.mm)"), ["x2026-06-013", "x2026-06-088"])
+
+    def test_cada_recomendacion_con_su_hora_y_version(self):
+        # una version nueva o un dato cambiado aniaden; lo ya recomendado no se toca
+        pasos = ("[[w('2026-06-08',12),'08T07:00Z','60'],[w('2026-06-08',12),'09T07:00Z','61'],[w('2026-06-08',8),'10T07:00Z','61'],[w('2026-06-08',9),'10T07:04Z','61'],[w('2026-06-08',7),'10T07:05Z','62'],[w('2026-06-15',5),'15T07:00Z','62']]")
+        r = self.inf(f"{pasos}.reduce((l,x)=>IN.anotar(l,[x[0]],'2026-06-'+x[1],x[2]),[])")
+        self.assertEqual(r[0]["h"], [["2026-06-08T07:00Z", "60", 12], ["2026-06-10T07:04Z", "61", 9], ["2026-06-10T07:05Z", "62", 7]])
+        self.assertEqual((r[0]["mm"], r[1]["h"]), (7, [["2026-06-15T07:00Z", "62", 5]]))
+        self.assertEqual(self.inf(f"IN.limpiar({{semanas:{json.dumps(r)}}})"), r)      # se guarda y se lee igual
+        # lo guardado por versiones anteriores no llevaba hora: no se inventa
+        self.assertEqual(self.inf("[8,6].map(n=>IN.anotar([w('2026-06-08',8)],[w('2026-06-08',n)],'2026-06-09T07:00Z','62')[0].h)"),
+                         [[["2026-06-09T07:00Z", "62", 8]], [["", "", 8], ["2026-06-09T07:00Z", "62", 6]]])
+        # si se cambia el cultivo, lo anterior se queda con el suyo y el informe no lo mezcla
+        otro = "IN.anotar(IN.anotar([],[w('2026-06-08',8)],'2026-06-08T07:00Z','62'),[w('2026-06-08',3,{c:'patata'})],'2026-06-08T07:02Z','62')"
+        self.assertEqual(self.inf(otro)[0]["h"], [["2026-06-08T07:00Z", "62", 8, "olivo"], ["2026-06-08T07:02Z", "62", 3]])
+        self.assertEqual(self.inf(f"f([],{otro})")[0]["cultivos"][0]["semanas"], [{"l": "2026-06-08", "rec": 3, "reg": 0, "h": [["2026-06-08T07:02Z", "62", 3]]}])
+        # con muchos cambios quedan la primera y las ultimas
+        r = self.inf("Array.from({length:40},(_,i)=>i).reduce((l,i)=>IN.anotar(l,[w('2026-06-08',i)],new Date(Date.UTC(2026,5,8,i)).toISOString().slice(0,16)+'Z','62'),[])[0].h.map(x=>x[2])")
+        self.assertEqual((len(r), r[0], r[1], r[-1]), (24, 0, 17, 39))
+        # entradas rotas de una copia: fuera, sin perder la semana
+        self.assertEqual(self.inf("IN.limpiar({semanas:[w('2026-06-08',8,{h:[['x','62',1],['2026-06-08T07:00Z','<b>',1],['2026-06-08T07:00Z','62',-1],null]})]})"), [{"p": "a", "s": "x", "l": "2026-06-08", "c": "olivo", "mm": 8}])
+
+    def test_recuperar_copia_junta_las_recomendaciones(self):
+        a = "w('2026-06-08',6,{h:[['2026-06-08T07:00Z','61',12],['2026-06-10T07:00Z','62',6]]})"
+        b = "w('2026-06-08',9,{h:[['2026-06-08T07:00Z','61',12],['2026-06-09T07:00Z','61',9]]})"
+        junto = [["2026-06-08T07:00Z", "61", 12], ["2026-06-09T07:00Z", "61", 9], ["2026-06-10T07:00Z", "62", 6]]
+        for x, y in ((a, b), (b, a)):                                    # una copia vieja no pisa lo mas nuevo
+            r = self.inf(f"IN.juntar([{x}],[{y}])[0]")
+            self.assertEqual((r["mm"], r["h"]), (6, junto))
+        self.assertEqual(self.inf(f"IN.juntar([{a}],[w('2026-06-08',12),w('2026-06-01',3)]).map(x=>x.mm)"), [3, 6])
+        self.assertEqual(self.inf("IN.juntar([w('2026-06-08',8)],[w('2026-06-08',5)]).map(x=>x.mm)"), [5])
 
 
 @unittest.skipUnless(NODE, "sin node")
@@ -1641,8 +1679,17 @@ class Pagina(unittest.TestCase):
             self.assertNotIn(x, h)
         # cada zona dibujada en el mapa tiene su ficha, y al reves
         self.assertEqual(sorted(re.findall(r'data-z="(\w+)" d=', h)), sorted(re.findall(r"(\w{3}): \{ n: \[", h)))
+        self.assertEqual(h.count('class="sin-mc"'), h.count('class="con-mc"'))
         for k in re.findall(r'"(\w+:(?:et0_2020_2025|lluvia))"', h):
             self.assertIn(k, [f'{x["id"]}:{e["id"]}' for x in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in x["errores"]])
+        # las demas cifras, una sola vez: la tabla y el mapa las leen de ZONAS
+        zonas = dict(re.findall(r'(\w{3}): \{ n: \[.*? v: "([\d,]+)"', h))
+        self.assertEqual(zonas, {"and": "8,9", "ext": "7,7", "mur": "8,2", "clm": "9,0", "gal": "22"})
+        tabla = h.split("<table>")[1].split("</table>")[0]
+        self.assertEqual(sorted(re.findall(r'data-v="(\w+)"', tabla)), sorted(zonas))
+        self.assertNotRegex(tabla, r"\d\s%")
+        for v in ("7,7", "8,2", "9,0", "13,7"):
+            self.assertNotRegex(h, r"(?<![\d,])" + v + r"\s%")
         # las cifras de las regiones servidas salen del indice, y las que pide la pagina existen
         errores = {f'{r["id"]}:{e["id"]}': e for r in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in r["errores"]}
         for k in re.findall(r'data-[eb]="([^"]+)"', h):

@@ -390,6 +390,7 @@ label.boton { cursor: pointer; }
 .fechas-i { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem; }
 .inf .datos li { overflow-wrap: anywhere; }
 .inf .datos strong { text-align: right; }
+.inf .datos small { flex-basis: 100%; }
 .papel { display: none; }
 @media print { .papel { display: block; } .inf .datos li { break-inside: avoid; } .inf h2, .inf h3 { break-after: avoid; } .inf summary::after { content: none !important; } }
 

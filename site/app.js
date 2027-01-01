@@ -59,6 +59,7 @@
     anotarSemanas();
     return a && b;
   }
+  function versionApp() { var s = document.querySelector('script[src^="app.js"]'); return s ? s.getAttribute("src").split("v=")[1] : "?"; }
   // Lo recomendado cada semana, para el informe: los datos de semanas anteriores no se pueden volver a pedir. Si falla, la app sigue igual
   function cargarSemanas() { try { semanas = IN.limpiar(JSON.parse(leer(CLAVE_SEMANAS) || "null")); } catch (e) { semanas = []; } }
   function guardarSemanas(l) { if (l !== semanas) { semanas = l; escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas })); } }
@@ -71,7 +72,7 @@
         if (r && typeof r.bruta === "number" && isFinite(r.bruta)) l.push({ p: p.id, s: s.id, l: datos[regionDe(p).id].dias_semana[0], c: s.cultivo, mm: Math.round(r.bruta * 10) / 10 });
       });
     });
-    guardarSemanas(IN.anotar(semanas, l));
+    guardarSemanas(IN.anotar(semanas, l, new Date().toISOString().slice(0, 16) + "Z", versionApp()));
     anotarDias();
   }
   // ET0 y lluvia de los dias ya pasados, para el balance de varias semanas (historia.js). Tampoco se pueden volver a pedir
@@ -885,7 +886,7 @@
     l.push("<strong>" + (!q.acaba ? t(q.riega ? "px_llega" : "px_llega_sin", { f: d(fin) }) : q.acaba === hoy ? t("px_hoy") : t(q.riega ? "px_dura" : "px_dura_sin", { f: antes(q.acaba) })) + "</strong>" + (q.acaba ? " " + t("px_falta", { f: d(fin), mm: lm2(q.falta) }) : ""));
     if (q.cabe) l.push(t("px_cabe", { mm: lm2(q.cabe.mm), f: q.cabe.acaba ? antes(q.cabe.acaba) : d(fin) }));
     if (mm) l.push(t("px_lluvia", { mm: fmt(mm, 0) }));
-    return '<section id="proximos"><h2>' + t("px_t") + "</h2><p>" + l.join("</p><p>") + '</p><p class="suave peq">' + t("px_num") + '</p><ul class="siete">' + q.dias.map(function (z) {
+    return '<section id="proximos"><h2>' + t("px_t") + "</h2>" + (q.nada ? '<p class="aviso peq">' + t("px_nada") + "</p>" : "") + "<p>" + l.join("</p><p>") + '</p><p class="suave peq">' + t("px_num") + '</p><ul class="siete">' + q.dias.map(function (z) {
       var n = Math.round(z.queda) || 0;
       return "<li" + (z.aprox ? ' class="aprox"' : "") + '><span aria-hidden="true">' + t("letras")[(new Date(z.f + "T12:00:00Z").getUTCDay() + 6) % 7] + '</span><span class="oculto">' + d(z.f) + ': </span><strong' + (n < 0 ? ' class="ojo-t"' : "") + ">" + (n < 0 ? "−" : "") + Math.abs(n) + "</strong></li>";
     }).join("") + '</ul><p class="suave peq">' + (ap ? t("px_aprox", { f: d(ap.f) }) + " " : "") + t("px_nota") + "</p></section>";
@@ -1333,7 +1334,7 @@
       }).join("") + "</tbody></table>" + o.notas.map(function (x) { return '<p class="peq">' + x + "</p>"; }).join("") + "</section>");
     h.push("<section><h2>" + t("dt_pasos") + '</h2><ul class="cuentas">' + o.filas.map(function (f) { return "<li><span>" + f[0] + "</span><strong>" + f[1] + "</strong></li>"; }).join("") + "</ul>" + (o.pasos.n ? '<p class="suave peq">' + t("dt_redondeo") + "</p>" : "") + "</section>");
     h.push("<section><h2>" + t("dt_params") + '</h2><ul class="params">' + o.params.map(function (q) { return param(q.n, q.v, q.de, q.q.et); }).join("") + "</ul>" + etiquetas() + '<a class="boton no-papel" href="' + b + "ficha/" + r.i + '">' + t("fi_ver") + "</a></section>");
-    h.push("<section><h2>" + t("dt_origen") + '</h2><ul class="datos">' + [o.sitio, [t("dt_alt"), fmt(o.x.punto.alt, 0) + "\u00a0m"], [t("dt_region"), delIndice(o.reg.nombre)], [t("dt_calc"), fecha(o.d.fecha_calculo, true)]].concat(o.lluvia ? [[t("dt_ll_de"), o.lluvia]] : []).map(function (f) { return "<li><span>" + f[0] + "</span><strong>" + f[1] + "</strong></li>"; }).join("") + "</ul>" +
+    h.push("<section><h2>" + t("dt_origen") + '</h2><ul class="datos">' + [o.sitio, [t("dt_alt"), fmt(o.x.punto.alt, 0) + "\u00a0m"], [t("dt_region"), delIndice(o.reg.nombre)], [t("dt_calc"), fecha(o.d.fecha_calculo, true)], [t("dt_version"), versionApp()]].concat(o.lluvia ? [[t("dt_ll_de"), o.lluvia]] : []).map(function (f) { return "<li><span>" + f[0] + "</span><strong>" + f[1] + "</strong></li>"; }).join("") + "</ul>" +
       [o.x.conError ? errores(o.reg, "et0_estimada") : t("como_sin"), o.x.conError && errores(o.reg, "et0_prevista"), o.x.conError && errores(o.reg, "lluvia")].map(function (q) { return q ? '<p class="peq">' + q + "</p>" : ""; }).join("") + '<div class="peq">' + avisosIndice(true) + "</div></section>");
     h.push('<p id="falta" class="sello no-papel" role="status" hidden></p><button type="button" class="boton lleno no-papel" data-a="dt_enviar">' + t(navigator.share ? "hoja_enviar" : "hoja_copiar") + '</button><button type="button" class="boton no-papel" data-a="imprimir">' + t("imprimir") + '</button><button type="button" class="boton no-papel" data-a="dt_csv">' + t("csv") + "</button>");
     app.innerHTML = h.join("");
@@ -1344,12 +1345,12 @@
       t("dt_dias") + " (mm)\n" + t("dt_antes") + ": " + num(o.x.sobrante, 1) + "\n" + o.dias.map(function (q) { return diaCorto(q.f) + (q.prev ? " (" + t("dt_prev") + ")" : "") + ": " + c.map(function (k) { return t("dc_" + k) + " " + (k === "lluvia" ? q.cae === null ? "–" : num(q.cuenta - q.pierde, 1) : num(q[k], k === "kc" ? 2 : 1)); }).join(" · "); }).join("\n") + o.notas.map(function (x) { return "\n" + x; }).join(""),
       t("dt_pasos") + "\n" + o.filas.map(function (f) { return f[0] + ": " + f[1]; }).join("\n"),
       t("dt_params") + "\n" + o.params.map(function (q) { return q.n + ": " + q.v + (q.q.et ? " [" + t("et_" + q.q.et) + "]" : "") + ". " + q.de; }).join("\n"),
-      t("dt_origen") + "\n" + o.sitio.join(": ") + ". " + t("dt_calc") + " " + fecha(o.d.fecha_calculo, true) + "."].map(desescapa).join("\n\n");
+      t("dt_origen") + "\n" + o.sitio.join(": ") + ". " + t("dt_calc") + " " + fecha(o.d.fecha_calculo, true) + ". " + t("dt_version") + " " + versionApp() + "."].map(desescapa).join("\n\n");
   }
   // Tres tablas seguidas: dias, cuenta y parametros. Los numeros, sin redondear a la vista
   function tecnicoCsv(r) {
     var o = tecnicoDe(r);
-    return [[t("ce_tecnico"), r.p.nombre, desescapa(o.nombre)], [desescapa(o.sitio[0]), desescapa(o.sitio[1]), t("dt_calc"), o.d.fecha_calculo], [], t("dt_cab")].concat(o.dias.map(function (q) { return [q.f, t(q.prev ? "dt_prev" : "dt_est"), q.et0, q.kc, q.gasta, q.cae, q.de ? t("ll_" + q.de) : "", q.cuenta, q.pierde, q.riego, q.fuera, q.queda]; }),
+    return [[t("ce_tecnico"), r.p.nombre, desescapa(o.nombre)], [desescapa(o.sitio[0]), desescapa(o.sitio[1]), t("dt_calc"), o.d.fecha_calculo, t("dt_version"), versionApp()], [], t("dt_cab")].concat(o.dias.map(function (q) { return [q.f, t(q.prev ? "dt_prev" : "dt_est"), q.et0, q.kc, q.gasta, q.cae, q.de ? t("ll_" + q.de) : "", q.cuenta, q.pierde, q.riego, q.fuera, q.queda]; }),
       [[], [t("dt_antes"), o.x.sobrante, "mm"]], o.pasos.filas.map(function (q) { return [t("dt_" + q[0], { e: num(o.x.eficiencia, 2) }), q[1], "mm"]; }), o.pasos.n ? [[t("dt_n"), o.pasos.n, ""], [t("dt_min"), o.pasos.minutos, "min"]] : [],
       [[], t("dt_cab_p")], o.params.map(function (q) { return [q.n, q.q.v, q.q.u, q.q.et ? t("et_" + q.q.et) : "", q.de]; }));
   }
@@ -2334,7 +2335,7 @@
         if (y.n) f.push([t("inf_riegos"), fmt(y.n, 0) + " · " + horas(Math.round(y.min))], [t("inf_agua"), (y.m3 === null ? "" : m3(y.m3) + " · ") + m3ha(y.mm)]);
         else if (y.semanas.length) f.push([t("inf_riegos"), t("inf_ninguno")]);
         if (y.cosechas) f.push([t("inf_cosecha"), y.kg ? fmt(y.kg, y.kg % 1 ? 1 : 0) + "\u00a0kg" : t("inf_sin_kg")]);
-        b = { t: nom, filas: f, sem: y.semanas.map(function (w) { return [t("semana", { a: fecha(w.l, true), b: fecha(domingo(w.l), true) }), t("inf_sem", { r: fmt(w.rec * 10, 0), g: fmt(w.reg * 10, 0) })]; }) };
+        b = { t: nom, filas: f, sem: y.semanas.map(function (w) { return [t("semana", { a: fecha(w.l, true), b: fecha(domingo(w.l), true) }), t("inf_sem", { r: fmt(w.rec * 10, 0), g: fmt(w.reg * 10, 0) }), cambios(w.h)]; }) };
         if (y.semanas.length) f.push([t("inf_rec", { n: y.semanas.length }), m3ha(y.rec)], [t("inf_reg"), m3ha(y.reg)]);
         else if (y.n) b.peq = t("inf_sin_rec");
         l.push(b);
@@ -2351,6 +2352,13 @@
       delete b.x; return b;
     });
   }
+  // Lo que fue diciendo la app esa semana, con el dia y la version. Con una sola cifra basta la fecha
+  function cambios(h) {
+    var l = h.filter(function (x) { return x[0]; }), v = l.map(function (x) { return x[1]; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    if (!l.length) return "";
+    return (h.length > 1 ? t("inf_cambios", { x: h.map(function (x) { return fmt(x[2] * 10, 0) + (x[0] ? " (" + cuando(x[0]) + ")" : ""); }).join(" · ") }) : t("inf_visto", { f: cuando(l[0][0]) })) + " " + t("inf_version", { v: v.join(", ") });
+  }
+  function cuando(x) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(x)); }
   function domingo(l) { return new Date(Date.parse(l) + 6 * 864e5).toISOString().slice(0, 10); }
   function desescapa(h) { var e = document.createElement("textarea"); e.innerHTML = h; return e.value; }
   function informeTexto(l) {
@@ -2375,15 +2383,14 @@
         }).join("") + '<div class="aviso peq">' + t("inf_notas_pie").map(function (q) { return "<p>" + q + "</p>"; }).join("") + "</div>" +
         '<p id="falta" class="sello no-papel" role="status" hidden></p><button type="button" class="boton lleno no-papel" data-a="inf_enviar">' + t(navigator.share ? "hoja_enviar" : "hoja_copiar") + '</button><button type="button" class="boton no-papel" data-a="imprimir">' + t("imprimir") + "</button>");
   }
-  function filaInforme(f) { return "<li><span>" + esc(f[0]) + "</span><strong>" + esc(f[1]) + "</strong></li>"; }
+  function filaInforme(f) { return "<li><span>" + esc(f[0]) + "</span><strong>" + esc(f[1]) + "</strong>" + (f[2] ? '<small class="suave">' + esc(f[2]) + "</small>" : "") + "</li>"; }
   // En papel, las semanas tambien se ven
   window.addEventListener("beforeprint", function () { if (ruta().v === "informe") app.querySelectorAll("details").forEach(function (d) { d.open = true; }); });
 
   // ------------------------------------------------------------ mas
   // Abre el correo del usuario con las preguntas. Solo lleva la version de la app y el idioma: nada de las parcelas ni del cuaderno
   function opinar() {
-    var s = document.querySelector('script[src^="app.js"]'), v = s ? s.getAttribute("src").split("v=")[1] : "?";
-    var texto = t("op_correo").map(function (x) { return x + "\r\n\r\n\r\n"; }).join("") + t("op_version", { v: v, l: lang });
+    var texto = t("op_correo").map(function (x) { return x + "\r\n\r\n\r\n"; }).join("") + t("op_version", { v: versionApp(), l: lang });
     return "mailto:" + CORREO + "?subject=" + encodeURIComponent(t("op_asunto")) + "&body=" + encodeURIComponent(texto);
   }
   function mas() {
@@ -2455,7 +2462,7 @@
       var j = JSON.parse(x), p = S.limpiar(j), q = Q.limpiar(j);
       if (!p.length && !q.length) throw new Error("vacia");
       parcelas = unir(parcelas, p); apuntes = unir(apuntes, q);
-      semanas = IN.anotar(semanas, IN.limpiar(j)); escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas }));
+      semanas = IN.juntar(semanas, IN.limpiar(j)); escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas }));
       guardarDias(H.unir(historia, H.limpiar(j.dias)));
       var ar = AR.limpiar(j); parcelas.forEach(function (x) { if (ar[x.id]) sueltos[x.id] = ar[x.id]; });
       aviso = guardar() && guardarApuntes() && guardarArboles() ? t("copia_ok", { p: p.length, a: q.length }) : t("no_guarda");
