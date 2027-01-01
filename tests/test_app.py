@@ -1337,6 +1337,18 @@ class Calculo(unittest.TestCase):
         # la lluvia de un dia que no ha llegado no cuenta
         self.assertEqual(js("d.puntos[0].lluvia_semana=[0,0,0,0,0,0,0];const a=f(3).proximos;d.puntos[0].lluvia_semana=[0,0,0,null,null,null,null];const b=f(3).proximos;return [a.gasta===b.gasta,b.dias.length]"), [True, 7])
 
+    def test_prevision_despues_del_domingo(self):
+        P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const g=(h,f,v)=>{if(f)d.dias_despues=f;if(v)d.puntos[0].et0_despues=v;const w=S.plan(d,R,p,s,{hoy:h,mm:r(0),antes:r(0),lluvia:{}});return [w.proximos.dias.map(q=>[q.gasta,q.aprox]),w.neta]},D=['2027-06-21','2027-06-22','2027-06-23'];"
+        js = lambda e: self.js(f"(()=>{{{P}return {e}}})()")
+        m = [3, True]                                                   # la media: ET0 de 6, Kc de 0,5
+        pub = [[3, False]] * 4
+        x = js("g(3,D,[2,4,8])")
+        self.assertEqual(x, [pub + [[1, False], [2, False], [4, False]], 21])      # la publicada, y la cantidad no cambia
+        self.assertEqual(js("g(4,D,[2,4,8])")[0][3:], [[1, False], [2, False], [4, False], m])       # datos de ayer: el ultimo dia, con la media
+        self.assertEqual(js("g(3,D,[2,null,'x'])")[0][4:], [[1, False], m, m])
+        for e in ("g(3)", "g(3,[],[])", "g(3,D,null)", "g(3,['2027-07-01'],[9])", "g(3,'x',[9])"):     # sin el campo, vacio o mal
+            self.assertEqual(js(e), [pub + [m] * 3, 21], e)
+
     def test_adelantar_riego_en_fin_de_semana(self):
         P = "d.puntos[0].lluvia_semana=r(0);d.puntos[0].lluvia_pasada=r(0);const H7=(h,mm,o)=>Object.assign({hoy:h,mm:mm||r(0),antes:r(0),lluvia:{}},o),w=r(0);w[0]=21/.8;const z=Object.assign({},s,{sistema:'aspersion',q:50,a:10,b:10,ef:80}),f=(h,mm)=>S.plan(d,R,p,z,H7(h,mm));"
         x = self.js(f"(()=>{{{P}const a=f(6,w),v=w.slice();v[6]=a.proximos.cabe?a.proximos.cabe.mm:0;return [a.raw,a.proximos,f(6,v).proximos,f(4,w).proximos.cabe||null,f(6,v).perdido||null]}})()")
