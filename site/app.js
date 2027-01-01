@@ -59,6 +59,7 @@
     anotarSemanas();
     return a && b;
   }
+  function versionApp() { var s = document.querySelector('script[src^="app.js"]'); return s ? s.getAttribute("src").split("v=")[1] : "?"; }
   // Lo recomendado cada semana, para el informe: los datos de semanas anteriores no se pueden volver a pedir. Si falla, la app sigue igual
   function cargarSemanas() { try { semanas = IN.limpiar(JSON.parse(leer(CLAVE_SEMANAS) || "null")); } catch (e) { semanas = []; } }
   function guardarSemanas(l) { if (l !== semanas) { semanas = l; escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas })); } }
@@ -71,7 +72,7 @@
         if (r && typeof r.bruta === "number" && isFinite(r.bruta)) l.push({ p: p.id, s: s.id, l: datos[regionDe(p).id].dias_semana[0], c: s.cultivo, mm: Math.round(r.bruta * 10) / 10 });
       });
     });
-    guardarSemanas(IN.anotar(semanas, l));
+    guardarSemanas(IN.anotar(semanas, l, new Date().toISOString().slice(0, 16) + "Z", versionApp()));
     anotarDias();
   }
   // ET0 y lluvia de los dias ya pasados, para el balance de varias semanas (historia.js). Tampoco se pueden volver a pedir
@@ -2230,7 +2231,7 @@
         if (y.n) f.push([t("inf_riegos"), fmt(y.n, 0) + " · " + horas(Math.round(y.min))], [t("inf_agua"), (y.m3 === null ? "" : m3(y.m3) + " · ") + m3ha(y.mm)]);
         else if (y.semanas.length) f.push([t("inf_riegos"), t("inf_ninguno")]);
         if (y.cosechas) f.push([t("inf_cosecha"), y.kg ? fmt(y.kg, y.kg % 1 ? 1 : 0) + "\u00a0kg" : t("inf_sin_kg")]);
-        b = { t: nom, filas: f, sem: y.semanas.map(function (w) { return [t("semana", { a: fecha(w.l, true), b: fecha(domingo(w.l), true) }), t("inf_sem", { r: fmt(w.rec * 10, 0), g: fmt(w.reg * 10, 0) })]; }) };
+        b = { t: nom, filas: f, sem: y.semanas.map(function (w) { return [t("semana", { a: fecha(w.l, true), b: fecha(domingo(w.l), true) }), t("inf_sem", { r: fmt(w.rec * 10, 0), g: fmt(w.reg * 10, 0) }), cambios(w.h)]; }) };
         if (y.semanas.length) f.push([t("inf_rec", { n: y.semanas.length }), m3ha(y.rec)], [t("inf_reg"), m3ha(y.reg)]);
         else if (y.n) b.peq = t("inf_sin_rec");
         l.push(b);
@@ -2247,6 +2248,13 @@
       delete b.x; return b;
     });
   }
+  // Lo que fue diciendo la app esa semana, con el dia y la version. Con una sola cifra basta la fecha
+  function cambios(h) {
+    var l = h.filter(function (x) { return x[0]; }), v = l.map(function (x) { return x[1]; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    if (!l.length) return "";
+    return (h.length > 1 ? t("inf_cambios", { x: h.map(function (x) { return fmt(x[2] * 10, 0) + (x[0] ? " (" + cuando(x[0]) + ")" : ""); }).join(" · ") }) : t("inf_visto", { f: cuando(l[0][0]) })) + " " + t("inf_version", { v: v.join(", ") });
+  }
+  function cuando(x) { return new Intl.DateTimeFormat(lang === "ca" ? "ca-ES" : "es-ES", { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date(x)); }
   function domingo(l) { return new Date(Date.parse(l) + 6 * 864e5).toISOString().slice(0, 10); }
   function desescapa(h) { var e = document.createElement("textarea"); e.innerHTML = h; return e.value; }
   function informeTexto(l) {
@@ -2271,15 +2279,14 @@
         }).join("") + '<div class="aviso peq">' + t("inf_notas_pie").map(function (q) { return "<p>" + q + "</p>"; }).join("") + "</div>" +
         '<p id="falta" class="sello no-papel" role="status" hidden></p><button type="button" class="boton lleno no-papel" data-a="inf_enviar">' + t(navigator.share ? "hoja_enviar" : "hoja_copiar") + '</button><button type="button" class="boton no-papel" data-a="imprimir">' + t("imprimir") + "</button>");
   }
-  function filaInforme(f) { return "<li><span>" + esc(f[0]) + "</span><strong>" + esc(f[1]) + "</strong></li>"; }
+  function filaInforme(f) { return "<li><span>" + esc(f[0]) + "</span><strong>" + esc(f[1]) + "</strong>" + (f[2] ? '<small class="suave">' + esc(f[2]) + "</small>" : "") + "</li>"; }
   // En papel, las semanas tambien se ven
   window.addEventListener("beforeprint", function () { if (ruta().v === "informe") app.querySelectorAll("details").forEach(function (d) { d.open = true; }); });
 
   // ------------------------------------------------------------ mas
   // Abre el correo del usuario con las preguntas. Solo lleva la version de la app y el idioma: nada de las parcelas ni del cuaderno
   function opinar() {
-    var s = document.querySelector('script[src^="app.js"]'), v = s ? s.getAttribute("src").split("v=")[1] : "?";
-    var texto = t("op_correo").map(function (x) { return x + "\r\n\r\n\r\n"; }).join("") + t("op_version", { v: v, l: lang });
+    var texto = t("op_correo").map(function (x) { return x + "\r\n\r\n\r\n"; }).join("") + t("op_version", { v: versionApp(), l: lang });
     return "mailto:" + CORREO + "?subject=" + encodeURIComponent(t("op_asunto")) + "&body=" + encodeURIComponent(texto);
   }
   function mas() {
@@ -2348,7 +2355,7 @@
       var j = JSON.parse(x), p = S.limpiar(j), q = Q.limpiar(j);
       if (!p.length && !q.length) throw new Error("vacia");
       parcelas = unir(parcelas, p); apuntes = unir(apuntes, q);
-      semanas = IN.anotar(semanas, IN.limpiar(j)); escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas }));
+      semanas = IN.juntar(semanas, IN.limpiar(j)); escribir(CLAVE_SEMANAS, JSON.stringify({ v: 1, semanas: semanas }));
       guardarDias(H.unir(historia, H.limpiar(j.dias)));
       var ar = AR.limpiar(j); parcelas.forEach(function (x) { if (ar[x.id]) sueltos[x.id] = ar[x.id]; });
       aviso = guardar() && guardarApuntes() && guardarArboles() ? t("copia_ok", { p: p.length, a: q.length }) : t("no_guarda");
