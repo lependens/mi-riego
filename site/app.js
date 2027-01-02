@@ -121,15 +121,16 @@
   function delIndice(x) { return x ? esc(x[lang] || x.es || "").replace(/ %/g, "\u00a0%") : ""; }
   function errores(reg, magnitud) { return (reg.errores || []).filter(function (e) { return e.magnitud === magnitud; }).map(function (e) { return delIndice(e.texto); }).join(" "); }
   /* El error medido de la ET0 es el de la media del modelo y las estaciones: no vale para los dias que van solo con el modelo (contrato de datos v1).
-   * Si hay alguno, se dice cuales; si lo son todos los ya pasados, no se ensena el error. punto: el de la parcela */
+   * Si hay alguno, se dice cuales y, si el indice lo trae, el error de una semana entera solo con el modelo (et0_solo_modelo); si lo son todos
+   * los ya pasados, el de la media no se ensena. punto: el de la parcela */
   function errorEt0(reg, d, punto) {
     var o = S.origenEt0(d, punto), l = d.dias_pasada.concat(d.dias_semana).map(function (f, i) { return { f: f, o: o.pasada.concat(o.semana)[i] }; }).filter(function (q) { return q.o !== "P"; }),
-      m = l.filter(function (q) { return q.o === "M"; });
-    if (m.length && m.length === l.length) return t("or_todo");
-    return errores(reg, "et0_estimada") + (m.length ? " <strong>" + t("or_dias", { d: varios(m.map(function (q) { return diaCorto(q.f); })) }) + "</strong>" : "");
+      m = l.filter(function (q) { return q.o === "M"; }), solo = errores(reg, "et0_solo_modelo"), c = solo ? "_solo" : "";
+    if (m.length && m.length === l.length) return t("or_todo" + c) + " " + solo;
+    return errores(reg, "et0_estimada") + (m.length ? " <strong>" + t("or_dias" + c, { d: varios(m.map(function (q) { return diaCorto(q.f); })) }) + "</strong> " + solo : "");
   }
   // Los de una magnitud que esta version no conoce: se ensenan igual, cada uno en su parrafo
-  function otrosErrores(reg) { return (reg.errores || []).filter(function (e) { return ["et0_estimada", "et0_prevista", "lluvia"].indexOf(e.magnitud) < 0; }).map(function (e) { return delIndice(e.texto); }); }
+  function otrosErrores(reg) { return (reg.errores || []).filter(function (e) { return ["et0_estimada", "et0_solo_modelo", "et0_prevista", "lluvia"].indexOf(e.magnitud) < 0; }).map(function (e) { return delIndice(e.texto); }); }
   function zonas() {
     var l = regiones(); if (!l) return "";
     return [["zonas", true], ["zonas_prueba", false]].map(function (x) {

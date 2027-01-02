@@ -1664,6 +1664,22 @@ class ModoTecnico(unittest.TestCase):      # fichas.js solo ensena: los numeros 
         ui = (SITE / "app.js").read_text(encoding="utf-8")
         self.assertEqual(ui.count('"et0_estimada")'), 1)
 
+    def test_error_solo_con_el_modelo(self):
+        # errorEt0() de verdad, con lo demas de app.js de mentira: el error del modelo solo sale los dias M, y solo si el indice lo trae
+        ui = (SITE / "app.js").read_text(encoding="utf-8")
+        f = ui[ui.index("  function errorEt0("):ui.index("  // Los de una magnitud que esta version no conoce")]
+        def e(origen, solo):
+            return self.js("""(()=>{const t=(k,v)=>k+(v?':'+v.d:''),varios=l=>l.join('+'),diaCorto=f=>f,errores=(r,m)=>r[m]||'';%s
+              return errorEt0({et0_estimada:'MEDIA',et0_solo_modelo:%s},{dias_pasada:['a','b'],dias_semana:['c','d'],et0_pasada_origen:1},
+              {o:%s})})()""" % (f.replace("S.origenEt0(d, punto)", "punto.o"), json.dumps(solo), json.dumps(origen)))
+        mixto, todo, bien = ({"pasada": list(p), "semana": list(s)} for p, s in (("EE", "MP"), ("MM", "MP"), ("EE", "EP")))
+        self.assertEqual(e(mixto, "SOLO"), "MEDIA <strong>or_dias_solo:c</strong> SOLO")
+        self.assertEqual(e(todo, "SOLO"), "or_todo_solo SOLO")
+        self.assertEqual(e(bien, "SOLO"), "MEDIA")
+        self.assertEqual(e(mixto, ""), "MEDIA <strong>or_dias:c</strong> ")
+        self.assertEqual(e(todo, "").strip(), "or_todo")
+        self.assertIn('["et0_estimada", "et0_solo_modelo", "et0_prevista", "lluvia"]', ui)       # ni repetido ni suelto en otro parrafo
+
     def test_csv_para_excel(self):
         self.assertEqual(self.fi("FI.csv([['=1+1','a;b',1.23456,null],[],['x\"y']])"), "\ufeff'=1+1;\"a;b\";1,235;\r\n\r\n\"x\"\"y\"\r\n")
 
