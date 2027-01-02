@@ -89,16 +89,18 @@
   /* Region de un sitio, o null si no cae en ninguna caja. La caja solo descarta: si cae en varias, gana la region del punto mas cercano
    * (contrato). Si ese punto queda a mas de su max_km, puntoDe no lo da y el sitio esta fuera de zona. datos: ficheros ya leidos, por id.
    * Un punto a mas del max_km de su region no quita el sitio a otra que si llega. Mientras falte alguno por leer no se elige: se devuelve esa region y
-   * sinDatos dice «cargando». Una region caida (no disponible o con error) no apaga a sus vecinas: solo se devuelve si ninguna otra tiene un punto a menos de su max_km. */
-  function regionDe(regiones, lat, lon, datos) {
+   * sinDatos dice «cargando». Una region caida (no disponible o con error) no apaga a sus vecinas: solo se devuelve si ninguna otra tiene un punto a menos de su max_km.
+   * hoy (AAAA-MM-DD, opcional): entre las que llegan, una con los datos al dia va antes que otra mas cercana que no puede dar cantidades (sinDatos) */
+  function regionDe(regiones, lat, lon, datos, hoy) {
     var l = regiones.filter(function (r) { return dentro(r.bbox, lat, lon); });
     if (l.length < 2) return l[0] || null;
-    var falta = null, caida = null, mejor = null, md = Infinity, llega = false;
+    var falta = null, caida = null, mejor = null, md = Infinity, llega = false, nota = -1;
     l.forEach(function (r) {
       var d = datos && datos[r.id];
       if (r.disponible !== true || d === "error") { caida = caida || r; return; }
       if (!d) { falta = falta || r; return; }
-      var c = cerca(d, lat, lon).km, si = c <= r.max_km; if (si === llega ? c < md : si) { md = c; mejor = r; llega = si; }
+      var c = cerca(d, lat, lon).km, si = c <= r.max_km, n = !si ? 0 : hoy && sinDatos(r, d, hoy) ? 1 : 2;      // 0: no llega; 1: llega, con datos atrasados; 2: sirve
+      if (n === nota ? c < md : n > nota) { md = c; mejor = r; nota = n; llega = si; }
     });
     return falta || (caida && !llega ? caida : mejor);
   }
@@ -334,6 +336,14 @@
   function siarDe(datos, p) { return datos.estaciones[p.id] && p.siar_pasada && p.siar_pasada.completa ? p.siar_pasada : null; }
   // «completa» solo mira la ET0: si a la estacion le falta la lluvia de un dia, vale la de la red
   function llovioPasada(p, siar) { return siar ? siar.lluvia.map(function (v, i) { return v === null ? p.lluvia_pasada[i] : v; }) : p.lluvia_pasada; }
+  /* De que sale la ET0 de cada dia (contrato de datos v1, et0_pasada_origen y semana_hoy_origen): { pasada: [7], semana: [7] }
+   * E: media del modelo y las estaciones | M: solo el modelo, sin dato de ninguna estacion: el error publicado no vale | P: prevision | S: medida de la estacion de la parcela | null: no se sabe */
+  function origenEt0(datos, p) {
+    function de(l, i) { var c = Array.isArray(l) && l.length === 7 ? l[i] : null; return c === "E" || c === "M" || c === "P" ? c : null; }
+    var siar = siarDe(datos, p), tipos = p.semana_hoy_tipo || [];
+    return { pasada: datos.dias_pasada.map(function (_, i) { return siar ? "S" : de(datos.et0_pasada_origen, i); }),
+      semana: datos.dias_semana.map(function (_, i) { return tipos[i] === "prev" ? "P" : de(datos.semana_hoy_origen, i); }) };
+  }
   // La que dan los datos para la parcela, sin corregir: { fecha: mm o null }, solo de los dias ya pasados
   function lluviaDatos(datos, region, parcela) {
     var p = puntoDe(datos, region, parcela.lat, parcela.lon), siar = p && siarDe(datos, p), m = {};
@@ -868,6 +878,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, prof: prof, sueloCon: sueloCon, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, atraso: atraso, faltaLluvia: faltaLluvia, ATRASO: ATRASO, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, riegoDicho: riegoDicho, debe: debe, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, prof: prof, sueloCon: sueloCon, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, origenEt0: origenEt0, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, atraso: atraso, faltaLluvia: faltaLluvia, ATRASO: ATRASO, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, riegoDicho: riegoDicho, debe: debe, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
