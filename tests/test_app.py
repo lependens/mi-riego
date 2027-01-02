@@ -1730,7 +1730,9 @@ class Pagina(unittest.TestCase):
             self.assertNotIn(x, h)
         # cada zona dibujada en el mapa tiene su ficha, y al reves
         self.assertEqual(sorted(re.findall(r'data-z="(\w+)" d=', h)), sorted(re.findall(r"(\w{3}): \{ n: \[", h)))
+        # textos que cambian con el indice: cada uno con sus dos versiones ("con-mc suma" solo anade una frase)
         self.assertEqual(h.count('class="sin-mc"'), h.count('class="con-mc"'))
+        self.assertEqual(h.count('class="sin-lp"'), h.count('class="con-lp"'))
         for k in re.findall(r'"(\w+:(?:et0_2020_2025|lluvia))"', h):
             self.assertIn(k, [f'{x["id"]}:{e["id"]}' for x in json.loads((MUESTRA / "indice.json").read_text(encoding="utf-8"))["regiones"] for e in x["errores"]])
         # las demas cifras, una sola vez: la tabla y el mapa las leen de ZONAS

@@ -111,7 +111,7 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Meses: revisar los de Baleares que no cuadran (tomate, berenjena, alcachofa, boniato y nogal). El pistacho no está en la fuente.
 - [ ] Informe: los abonados van en kg de producto, no en N, P y K.
 - [ ] Margen de la recomendación («entre 4 y 6 h»): necesita un estudio.
-- [ ] Lluvia de Andalucía y Extremadura: esperar al estudio 05.3 de Capitulo-2.
+- [x] Lluvia de Andalucía y Extremadura con pluviómetros (estudio 05.3): la web cambia sola cuando el índice de Capitulo-2 trae su error (1-1).
 - [ ] Usar la superficie de SIGPAC para dar los m³ de toda la parcela.
 - [ ] Ver las parcelas en varios dispositivos: decidir el servicio y ampliar la política de privacidad.
 - [ ] Fitosanitarios y SIEX: no empezar sin confirmar los requisitos con un técnico.
