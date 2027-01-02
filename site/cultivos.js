@@ -64,7 +64,8 @@
     alcachofa: c(0.50, 1.00, 0.95, [40, 40, 250, 30], null, null, 0.6, 0.45),
     haba: c(0.50, 1.15, 1.10, [20, 30, 35, 15], null, null, 0.5, 0.45),               // en verde
     berenjena: c(0.60, 1.05, 0.90, [30, 45, 40, 25], null, null, 0.7, 0.45),
-    col: c(0.70, 1.05, 0.95, [20, 30, 20, 10], null, null, 0.4, 0.45),                // brocoli, coliflor y repollo: mismos Kc
+    col: c(0.70, 1.05, 0.95, [20, 30, 20, 10], null, null, 0.4, 0.45),                // brocoli y coliflor
+    repollo: c(0.70, 1.05, 0.95, [40, 60, 50, 15], null, null, 0.5, 0.45),            // T11 «Cabbage», septiembre, desierto de California; T22, 0,5-0,8. Aparte desde el 2-1-2027 (decision de Josep)
     judia: c(0.50, 1.05, 0.90, [20, 30, 30, 10], null, null, 0.5, 0.45),              // verde
     calabaza: c(0.50, 1.00, 0.80, [20, 30, 30, 20], null, null, 1.0, 0.35),
     boniato: c(0.50, 1.15, 0.65, [20, 30, 60, 40], null, null, 1.0, 0.65),
@@ -124,14 +125,17 @@
    * ajustados para Extremadura. Decision de Josep, ingeniero agronomo, el 29-12-2026: la fila de la FAO-56 (0,65-0,70-0,70) pide un 30-40 % mas en verano.
    * Las fases a mano: la media es la de julio y agosto, y las de los lados, las de abril y octubre */
   var PROPIO = {
-    olivo: { Kc_ini: 0.70, Kc_mid: 0.55, Kc_end: 0.70, mes: [0.75, 0.75, 0.75, 0.70, 0.65, 0.60, 0.55, 0.55, 0.65, 0.70, 0.75, 0.75], fases_dias: null, inicio: null, Kc_fuera_temporada: 0.75, Zr_m: 1.2, p: 0.65 }
+    olivo: { Kc_ini: 0.70, Kc_mid: 0.55, Kc_end: 0.70, mes: [0.75, 0.75, 0.75, 0.70, 0.65, 0.60, 0.55, 0.55, 0.65, 0.70, 0.75, 0.75], fases_dias: null, inicio: null, Kc_fuera_temporada: 0.75, Zr_m: 1.2, p: 0.65 },
+    // Norma ANSI/ASABE S623 (Universidad de California), cespedes de uso general: 0,6 y 0,8. Son medias de todo el anio, para California y un aspecto aceptable; no valen para deporte ni golf.
+    // La FAO-56 (0,85 y 0,95) es para cesped denso y sin falta de agua. Decision de Josep, ingeniero agronomo, el 2-1-2027
+    cesped: c(0.60, 0.60, 0.60, null, null, null, 0.5, 0.5), cesped_frio: c(0.80, 0.80, 0.80, null, null, null, 0.5, 0.4)
   };
   var KR_OLIVO = [0, 0.15, 0.27, 0.38, 0.48, 0.57, 0.65, 0.73, 0.80, 0.86, 0.91, 0.95, 0.99];      // de 5 en 5 % de suelo cubierto; mas del 60 %: 1
   // Para comparar: FAO-56, T12, nota 24 (Pastor y Orgaz, 1994), olivares de Espana con el 60 % de suelo cubierto
   var FAO_MES = { olivo: [0.50, 0.50, 0.65, 0.60, 0.55, 0.50, 0.45, 0.45, 0.55, 0.60, 0.65, 0.50] };
   function de(clave) { return [PROPIO, EXTRA, ESTUDIADOS].reduce(function (x, l) { return x || (Object.prototype.hasOwnProperty.call(l, clave) ? l[clave] : null); }, null); }
   // De donde sale el Kc de los que no son de la FAO-56 (textos como_f_*)
-  var FUENTE = { olivo: "olivo", granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "algarrobo", ajo: "ajo", j_flores: "jardin", j_rastreras: "jardin", j_aromaticas: "jardin", j_arbustos: "jardin", j_mixto: "jardin" };
+  var FUENTE = { olivo: "olivo", granado: "ivia", caqui: "ivia", higuera: "higuera", pistacho: "pistacho", nogal: "nogal", algarrobo: "algarrobo", ajo: "ajo", cesped: "cesped", cesped_frio: "cesped", j_flores: "jardin", j_rastreras: "jardin", j_aromaticas: "jardin", j_arbustos: "jardin", j_mixto: "jardin" };
   /* Riego deficitario: parte de las necesidades que se da en cada epoca, segun ensayos. [desde, hasta, parte], MM-DD incluidos; fuera de ellas, todo.
    * vina: CICYTEX, Manual practico de riego de vid para vinificacion, tabla 3 (Extremadura): antes y despues del envero. No da fecha: el cambio a 1 de agosto es el de su tabla 4.
    * almendro: IFAPA, recomendaciones de riego del almendro, estrategia RDC_1: 50 % en el llenado; critico de marzo a mediados de mayo y en septiembre y octubre.
@@ -187,10 +191,10 @@
   }
   // Orden y grupos de las listas de la app
   var GRUPOS = [["arboles", ["citricos", "almendro", "olivo", "vina", "uva_mesa", "algarrobo", "higuera", "granado", "caqui", "frutal_hueso", "frutal_pepita", "aguacate", "pistacho", "nogal"]],
-    ["huerta", ["tomate_verano", "patata", "cebolla", "lechuga", "pimiento", "berenjena", "calabacin", "calabaza", "melon", "sandia", "col", "alcachofa", "haba", "judia", "guisante", "boniato", "zanahoria", "remolacha_mesa", "ajo", "espinaca", "apio", "pepino", "esparrago", "maiz_dulce"]],
+    ["huerta", ["tomate_verano", "patata", "cebolla", "lechuga", "pimiento", "berenjena", "calabacin", "calabaza", "melon", "sandia", "col", "repollo", "alcachofa", "haba", "judia", "guisante", "boniato", "zanahoria", "remolacha_mesa", "ajo", "espinaca", "apio", "pepino", "esparrago", "maiz_dulce"]],
     ["campo", ["trigo", "cebada", "maiz", "sorgo", "alfalfa", "pradera", "girasol", "algodon", "remolacha", "cacahuete", "judia_seca", "lenteja"]],
     ["jardin", ["cesped", "cesped_frio", "j_flores", "j_rastreras", "j_aromaticas", "j_arbustos", "j_mixto"]]];
-  var ANUALES = { tomate_verano: 1, patata: 1, cebolla: 1, lechuga: 1, pimiento: 1, melon: 1, sandia: 1, calabacin: 1, maiz: 1, alcachofa: 1, haba: 1, berenjena: 1, col: 1, judia: 1, calabaza: 1, boniato: 1,
+  var ANUALES = { tomate_verano: 1, patata: 1, cebolla: 1, lechuga: 1, pimiento: 1, melon: 1, sandia: 1, calabacin: 1, maiz: 1, alcachofa: 1, haba: 1, berenjena: 1, col: 1, repollo: 1, judia: 1, calabaza: 1, boniato: 1,
     zanahoria: 1, ajo: 1, espinaca: 1, apio: 1, pepino: 1, guisante: 1, remolacha_mesa: 1, maiz_dulce: 1, trigo: 1, cebada: 1, sorgo: 1, girasol: 1, algodon: 1, remolacha: 1, judia_seca: 1, lenteja: 1, cacahuete: 1 };
   /* Fases segun el mes de siembra o trasplante: otras filas de T11, solo donde la tabla da otra duracion para esa epoca.
    * De clima mediterraneo si la hay; si no, de clima arido o de California. Los meses sin fila propia usan la de arriba. Son una guia: la FAO pide datos locales */
@@ -202,6 +206,8 @@
     tomate_verano: [[[10, 11], [35, 45, 70, 30]]],
     haba: [[[10, 11, 12], [90, 45, 40, 0]]],
     col: [[[2], [25, 35, 25, 10]], [[9], [35, 50, 40, 15]], [[10, 11], [30, 35, 90, 40]]],
+    // Las filas de «Crucifers» del Mediterraneo juntan todas las coles: el repollo, que es de los largos, solo toma la de octubre y noviembre
+    repollo: [[[10, 11], [30, 35, 90, 40]]],
     judia: [[[8, 9], [15, 25, 25, 10]]],
     zanahoria: [[[10], [30, 50, 90, 30]]],
     espinaca: [[[11], [20, 30, 40, 10]]],
@@ -326,7 +332,7 @@
    * Solo los que son claramente el mismo cultivo; las mezclas y lo demas quedan sin proponer */
   var DECLARADO = {};
   [["citricos", 204, 205, 206, 207, 208, 209, 210, 356, 911, 915, 1005, 1011], ["almendro", 104], ["olivo", 101], ["vina", 102], ["uva_mesa", 103, 221], ["algarrobo", 122], ["higuera", 218], ["granado", 217], ["caqui", 213], ["pistacho", 124], ["nogal", 112],
-    ["alcachofa", 164], ["berenjena", 162], ["col", 154, 160, 172, 173, 174], ["judia", 180], ["calabaza", 185], ["boniato", 121], ["tomate_verano", 197, 198],
+    ["alcachofa", 164], ["berenjena", 162], ["col", 154, 160], ["repollo", 172, 173, 174], ["judia", 180], ["calabaza", 185], ["boniato", 121], ["tomate_verano", 197, 198],
     ["frutal_hueso", 105, 106, 107, 110, 111, 201, 202, 437, 506, 1070, 1071, 1072, 1073], ["frutal_pepita", 108, 109, 211, 909], ["aguacate", 343], ["patata", 99],
     ["cebolla", 157, 167], ["lechuga", 155], ["pimiento", 98, 152, 182], ["melon", 153], ["sandia", 156], ["calabacin", 163], ["maiz", 4, 585], ["alfalfa", 60],
     ["maiz_dulce", 326], ["trigo", 1, 3], ["cebada", 5, 8], ["sorgo", 7], ["girasol", 33], ["lenteja", 51], ["pradera", 69, 78, 524, 525, 526], ["algodon", 81, 599, 601], ["remolacha", 590], ["cacahuete", 87],

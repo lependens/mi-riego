@@ -7,6 +7,7 @@
  *  - Vina sin copa: Kc de la FAO-56 o el publicado que elija el usuario (s.fk, cultivos.js).
  *  - Reserva del invierno (s.res, reserva.js): apagada de partida; en los que no son anuales, agua que ya habia en el suelo antes de la semana pasada.
  *  - Kc del tecnico (s.kc, 12 meses): se usa tal cual, sin copa ni fase.
+ *  - Criterio del tecnico (s.cri): Kc de los anuales, agua del suelo, raiz y p de esa zona, con su fecha y su motivo. Ver criDe().
  *  - Suelo sin elegir o «no lo se»: se cuenta el arenoso, el que menos agua guarda.
  *  - Anuales: la raiz crece desde la siembra (cultivos.js) y la lluvia, la de la semana pasada y la de esta, solo cuenta hasta el agua
  *    que alcanza. balance.js no pone ese tope a la de esta semana; en los demas cultivos se sigue igual.
@@ -49,7 +50,7 @@
     pistacho: { sistema: "goteo", a: 7, b: 6, g: 8, q: 4 }, nogal: { sistema: "goteo", a: 7, b: 7, g: 12, q: 4 },
     algarrobo: { sistema: "goteo", a: 8, b: 8, g: 8, q: 4, secano: true }, alcachofa: { sistema: "goteo", a: 1.5, b: 0.8, g: 2, q: 2 },
     haba: { sistema: "goteo", a: 0.8, b: 0.3, g: 1, q: 2 }, berenjena: { sistema: "goteo", a: 1.2, b: 0.5, g: 1, q: 2 },
-    col: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, judia: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
+    col: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, repollo: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, judia: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
     calabaza: { sistema: "goteo", a: 2.5, b: 1, g: 2, q: 2 }, boniato: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
     zanahoria: { sistema: "goteo", a: 0.5, b: 0.1, g: 1, q: 2 },
     ajo: { sistema: "goteo", a: 0.5, b: 0.15, g: 1, q: 2 },
@@ -186,6 +187,55 @@
   // d: un dia de la semana que se calcula; solo hace falta para saber de que anio es la fecha de partida del cultivo
   function cubre(s) { return s.sistema === "goteo" && num(s.c) ? Cultivos.cubierto(s.cultivo, num(s.c), num(s.a), num(s.b)) : s.copa || 0; }
   function cultivoDe(s, d) {
+    var cu = cultivoApp(s, d), c = criDe(s), o = {};
+    if (!cu || !(c.zr || c.p)) return cu;
+    if (c.zr) o.Zr_m = c.zr; if (c.p) o.p = c.p;
+    return Object.assign({}, cu, o);
+  }
+  /* «Mi criterio tecnico»: s.cri = [{ f: dia en que se puso, m: motivo, kc: [inicial, medio, final] o null el que no se cambia (solo anuales), taw: mm/m, zr: m, p }]. Cada entrada lleva el juego entero;
+   * una sin valores es la vuelta a los de la app. Lo anterior se queda: dice que se uso y por que.
+   *  - Kc: cada dia lleva el que valia ese dia, asi que cambiarlo no toca los dias ya pasados.
+   *  - Suelo, raiz y p describen el terreno: vale el ultimo en toda la cuenta. Con el de antes, lo que ya no cabe seguiria contando.
+   * Las recomendaciones ya guardadas (informe.js) no se rehacen */
+  var MAX_CRI = 12, CRI = { kc: [0, 2], taw: [20, 250], zr: [0.15, 3], p: [0.1, 0.8] }, SIN_CRI = {};
+  function criDe(s) { return s.cri && s.cri.length ? s.cri[s.cri.length - 1] : SIN_CRI; }
+  function hayCri(c) { return !!(c.kc || c.taw || c.zr || c.p); }
+  function kcCri(s, cu, d) {
+    var c = (s.cri || []).filter(function (x) { return x.f <= d; }).pop(), k = c && c.kc; if (!k) return cu;
+    return Object.assign({}, cu, { Kc_ini: k[0] === null ? cu.Kc_ini : k[0], Kc_mid: k[1] === null ? cu.Kc_mid : k[1], Kc_end: k[2] === null ? cu.Kc_end : k[2] });
+  }
+  function enCri(k, v) { return typeof v === "number" && v >= CRI[k][0] && v <= CRI[k][1]; }
+  // Una entrada con solo lo que vale. Lo que esta fuera de CRI se quita
+  function entradaCri(x, anual) {
+    var o = { f: x.f, m: String(x.m || "").trim().slice(0, 140) }, kc = anual && Array.isArray(x.kc) && x.kc.length === 3 ? x.kc.map(function (v) { return enCri("kc", v) ? v : null; }) : null;
+    if (kc && kc.some(function (v) { return v !== null; })) o.kc = kc;
+    ["taw", "zr", "p"].forEach(function (k) { if (enCri(k, x[k])) o[k] = x[k]; });
+    return o;
+  }
+  function valoresCri(x) { return JSON.stringify([x.kc || 0, x.taw || 0, x.zr || 0, x.p || 0]); }
+  function mismoCri(a, b) { function v(x) { return valoresCri(Object.assign({}, x, { kc: x.kc && x.kc.some(function (k) { return k !== null; }) ? x.kc : 0 })); } return v(a) === v(b); }
+  function limpiarCri(l, cultivo) {
+    l = (Array.isArray(l) ? l : []).filter(function (x) { return x && fechaOk(x.f); }).map(function (x) { return entradaCri(x, propia(Cultivos.ANUALES, cultivo)); });
+    l.sort(function (a, b) { return a.f < b.f ? -1 : a.f > b.f ? 1 : 0; });
+    return l.reduce(function (q, x) {
+      var u = q[q.length - 1]; if (u ? valoresCri(x) !== valoresCri(u) || x.m !== u.m : hayCri(x)) q.push(x);
+      return q;
+    }, []).slice(-MAX_CRI);
+  }
+  // Pone x desde el dia x.f. Dos cambios el mismo dia son uno: queda el ultimo
+  function conCri(s, x) { return limpiarCri((s.cri || []).filter(function (y) { return y.f < x.f; }).concat([x]), s.cultivo); }
+  // Al cambiar de cultivo solo sigue valiendo el agua del suelo
+  function criSuelo(s, cultivo) { return limpiarCri((s.cri || []).map(function (x) { return { f: x.f, m: x.m, taw: x.taw }; }).filter(function (x, i, l) { return x.taw || i && l[i - 1].taw; }), cultivo); }
+  // Desde cuando y por que se usa el valor k (kc | taw | zr | p) de ahora: la entrada en la que se puso, o null
+  function criDesde(s, k) {
+    var l = s.cri || [], i = l.length - 1, v = i >= 0 && JSON.stringify(l[i][k]); if (!v) return null;
+    while (i > 0 && JSON.stringify(l[i - 1][k]) === v) i--;
+    return l[i];
+  }
+  // La misma zona con los valores de la app: sin este criterio, sin el Kc mes a mes y sin la eficiencia que haya puesto
+  function sinCri(s) { var o = Object.assign({}, s, { ef: 0 }); delete o.cri; delete o.kc; return o; }
+  function sueloZona(datos, s) { var x = sueloCon(datos.suelos, s.suelo, s.prof), c = criDe(s); return c.taw ? Object.assign({}, x, { agua_disponible_mm_por_m: c.taw }) : x; }
+  function cultivoApp(s, d) {
     var base = Cultivos.de(s.cultivo);
     if (!base) return null;
     var cu = Cultivos.conEpoca(s.cultivo, Cultivos.conJardin(s.cultivo, Cultivos.conCopa(s.cultivo, base, cubre(s)), s.j), s.inicio);
@@ -211,6 +261,10 @@
     return kcsEnteros(s, cu, dias).map(function (k, i) { return k === null ? k : k * Cultivos.parte(s, dias[i]); });
   }
   function kcsEnteros(s, cu, dias) {
+    if (s.cri && propia(Cultivos.ANUALES, s.cultivo)) return dias.map(function (d) { return kcsDe(s, kcCri(s, cu, d), [d])[0]; });
+    return kcsDe(s, cu, dias);
+  }
+  function kcsDe(s, cu, dias) {
     if (!porCalendario(s) && !s.kc) {
       var k = Balance.kcDeFase(cu, s.fase);
       return dias.map(function () { return k; });
@@ -414,7 +468,7 @@
       .some(function (c) { return c === "S" || c === "O"; });
     if (!kn.some(function (k) { return k !== null; })) { out.estado = "sin_cultivo"; return out; }
     var ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], inst = instalacion(s);
-    var suelo = sueloCon(datos.suelos, s.suelo, s.prof), pasados = pasadosDe(datos, p, mia);
+    var suelo = sueloZona(datos, s), pasados = pasadosDe(datos, p, mia);
     var lluvia = lluviaDe(datos.dias_semana, p.lluvia_semana, mia);
     var raws = guarda(s, cu, suelo, datos.dias_semana), raw = raws[0], res = reservaDe(datos, s, cu, raw, hecho), sem = {
       et0Pasada: siar ? siar.et0 : p.et0_pasada, lluviaPasada: lluviaDe(datos.dias_pasada, llovioPasada(p, siar), mia), kcPasada: kcs(s, cu, datos.dias_pasada),
@@ -730,7 +784,7 @@
   function riegoDicho(datos, s, x, riego, resp, lunes) {
     var o = { r: Object.assign({}, riego), sup: {}, sabe: false }, cu = x && !s.secano && !s.varios && cultivoDe(s, x.dias[x.dias.length - 1]), sem = {};
     if (!cu) return o;
-    var suelo = sueloCon(datos.suelos, s.suelo, s.prof), ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], kc = kcs(s, cu, x.dias), raw = guarda(s, cu, suelo, x.dias);
+    var suelo = sueloZona(datos, s), ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema], kc = kcs(s, cu, x.dias), raw = guarda(s, cu, suelo, x.dias);
     x.dias.forEach(function (f, i) { var l = lunesDe(f); if (l < lunes) (sem[l] = sem[l] || []).push(i); });
     Object.keys(sem).forEach(function (l) {
       var n = sem[l]; function de(a) { return n.map(function (i) { return a[i]; }); }
@@ -756,7 +810,7 @@
     if (!x || s.secano || s.varios) return null;
     var fin = x.dias[x.dias.length - 1], cu = cultivoDe(s, fin), anual = propia(Cultivos.ANUALES, s.cultivo), ini = cu && anual ? inicioDe(s, cu, fin) : "";
     if (!cu || (anual && !ini)) return null;
-    var de = x.dias.filter(function (f) { return f < ini; }).length, dias = x.dias.slice(de), kc = (corte ? kcs : kcsEnteros)(s, cu, dias), suelo = sueloCon(datos.suelos, s.suelo, s.prof), ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema];
+    var de = x.dias.filter(function (f) { return f < ini; }).length, dias = x.dias.slice(de), kc = (corte ? kcs : kcsEnteros)(s, cu, dias), suelo = sueloZona(datos, s), ef = eficiencia(s.ef) / 100 || Balance.EFICIENCIAS[s.sistema];
     if (!dias.some(function (f, i) { return kc[i] > 0; })) return null;
     var zr = anual ? Cultivos.raices(cu, dias, s.inicio, s.fase) : null, falta = null;
     return dias.map(function (f, i) {
@@ -840,6 +894,7 @@
           if (propia(Cultivos.ARBOLES, s.cultivo) && num(s.c)) o.c = Math.min(num(s.c), MAX_COPA);
           if (propia(Cultivos.JARDIN, s.cultivo) && s.j) o.j = Cultivos.jardinDe(s.cultivo, s.j);
           var kc = !propia(Cultivos.ANUALES, s.cultivo) && kcPropio(s.kc); if (kc) o.kc = kc;
+          var cri = limpiarCri(s.cri, s.cultivo); if (cri.length) o.cri = cri;
           if (s.cultivo === "vina" && propia(Cultivos.KC_VINAS, s.fk)) o.fk = s.fk;
           var res = !propia(Cultivos.ANUALES, s.cultivo) && Reserva.limpiar(s.res); if (res) o.res = res;
           var antes = (Array.isArray(s.antes) ? s.antes : []).filter(function (x) { return x && propia(PARTIDA, x.cultivo) && fechaOk(x.fin); }).slice(-MAX_ANTES);
@@ -868,6 +923,6 @@
    * El arenoso puro (bola) guarda menos que el franco arenoso: va con el por ser el mas parecido, y la app lo avisa. */
   var TACTO = { bola: "franco_arenoso", corto: "franco_arenoso", curva: "franco_arcilloso", anillo: "franco_arcilloso" };
 
-  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, prof: prof, sueloCon: sueloCon, sueloDicho: function (s) { return s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, atraso: atraso, faltaLluvia: faltaLluvia, ATRASO: ATRASO, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, riegoDicho: riegoDicho, debe: debe, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
+  return { TACTO: TACTO, cubre: cubre, sueloDe: sueloDe, prof: prof, sueloCon: sueloCon, CRI: CRI, criDe: criDe, hayCri: hayCri, mismoCri: mismoCri, conCri: conCri, criSuelo: criSuelo, criDesde: criDesde, sinCri: sinCri, cultivoDe: cultivoDe, sueloDicho: function (s) { return !!criDe(s).taw || s.suelo === "franco_arenoso" || s.suelo === "franco_arcilloso"; }, kcMeses: kcMeses, serieKc: serieKc, declara: declara, MAX_COPA: MAX_COPA, TOPES: TOPES, tandas: tandas, topeSuelo: topeSuelo, hitos: hitos, DATOS: DATOS, enEspana: enEspana, indice: indice, datosOk: datosOk, sinDatos: sinDatos, atraso: atraso, faltaLluvia: faltaLluvia, ATRASO: ATRASO, PARTIDA: PARTIDA, plan: plan, lluviaDatos: lluviaDatos, clima: clima, climaDias: climaDias, consulta: consulta, situacion: situacion, imposible: imposible, inicio: inicio, linea: linea, resembrar: resembrar, puntoDe: puntoDe, regionDe: regionDe, instalacion: instalacion, wkt: wkt, contorno: contorno, encaja: encaja, area: area, cortar: cortar, interior: interior, declaradas: declaradas, fincas: fincas, enFinca: enFinca, hoja: hoja, balanceLargo: balanceLargo, riegoDicho: riegoDicho, debe: debe, grupo: grupo, limiteDia: limiteDia, reparto: reparto, sobrantes: sobrantes, instalacionAlUnir: instalacionAlUnir, unirSectores: unirSectores, MAX_ZONAS: MAX_ZONAS, MIN_ZONA: MIN_ZONA, CRUCE: CRUCE,
            dias: dias, eficiencia: eficiencia, sectorNuevo: sectorNuevo, limpiar: limpiar, MM_MINIMO: MM_MINIMO };
 });
