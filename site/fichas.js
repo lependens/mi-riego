@@ -89,25 +89,32 @@
   }
 
   /* La semana dia a dia, tal como la hace Balance.cuenta(). x: lo que da S.plan(); d: los datos de la region; cae: { fecha: mm } de lluvia, la medida por el usuario incluida.
-   * kc: el que entra en la cuenta, ya con el recorte si lo hay. Siempre: queda = queda de ayer + cuenta - pierde + riego - gasta */
-  function dias(x, d, cae) {
+   * kc: el que entra en la cuenta, ya con el recorte si lo hay; parte: lo que deja ese recorte (1 = sin recorte), si se pasa la zona s. Siempre: queda = queda de ayer + cuenta - pierde + riego - gasta */
+  function dias(x, d, cae, s) {
     return x.diario.map(function (q, i) {
       var e = x.punto.semana_hoy[i], f = d.dias_semana[i], l = cae && tiene(cae, f) && typeof cae[f] === "number" ? cae[f] : null;
-      return { f: f, prev: (x.punto.semana_hoy_tipo || [])[i] !== "est", et0: e, kc: e > 0 ? q.gasta / e : null, gasta: q.gasta, cae: l, cuenta: q.lluvia, pierde: q.pierde, riego: q.riego, fuera: q.fuera, queda: q.queda };
+      return { f: f, prev: (x.punto.semana_hoy_tipo || [])[i] !== "est", et0: e, kc: e > 0 ? q.gasta / e : null, gasta: q.gasta, parte: s ? C.parte(s, f) : 1, cae: l, cuenta: q.lluvia, pierde: q.pierde, riego: q.riego, fuera: q.fuera, queda: q.queda };
     });
   }
-  /* Del consumo a las horas, en mm: [clave, valor, signo]. Las cuatro primeras suman: etc + debe - aprovecha = neto. mmh: lo que echa la instalacion en una hora */
+  /* Del consumo a las horas, en mm: [clave, valor, signo]. Las cuatro primeras suman: etc + debe - aprovecha = neto. mmh: lo que echa la instalacion en una hora.
+   * Lo regado sale de la cuenta diaria: S.plan() no lo da si con la lluvia ya no toca regar, o si falta el caudal */
   function pasos(x, s) {
-    var i = S.instalacion(s), mmh = i.m2 && i.lh ? i.lh / i.m2 : 0, l = [["etc", x.etc, 1]];
+    var i = S.instalacion(s), mmh = i.m2 && i.lh ? i.lh / i.m2 : 0, l = [["etc", x.etc, 1]], ya = x.diario.reduce(function (n, q) { return n + q.riego + q.fuera; }, 0) / x.eficiencia;
     if (x.mas) l.push(["debe", x.debe, 1]);
     l.push(["aprovecha", x.lluvia, -1], ["neto", x.neta, 0], ["bruto", x.bruta, 0]);
-    if (x.regado) l.push(["regado", x.regado, 0], ["falta", x.falta, 0]);
+    if (ya > 0) l.push(["regado", ya, 0], ["falta", Math.max(0, -x.diario[6].queda) / x.eficiencia, 0]);
     return { filas: l, mmh: mmh, n: x.estado === "riega" ? x.n : 0, minutos: x.estado === "riega" ? x.minutos : 0 };
   }
-  /* Parametros de la zona: { k: nombre, v: valor, d: decimales, u: unidad, et: etiqueta, f: clave del texto que dice de donde sale }. hoy: AAAA-MM-DD */
+  // El marco y el caudal siguen siendo los que pone la app al elegir cultivo o sistema (sectores.js y app.js): el usuario no ha cambiado ninguno
+  function dePartida(s) {
+    var b = S.PARTIDA[s.cultivo];
+    if (b.sistema !== s.sistema) b = s.sistema === "superficie" ? { sup: 1000, q: 20 } : s.sistema === "aspersion" ? { a: 12, b: 12, q: 1500 } : { a: 1, b: .5, g: 1, q: 2 };
+    return (s.sistema === "superficie" ? ["sup", "q"] : s.sistema === "aspersion" ? ["a", "b", "q"] : ["a", "b", "g", "q"]).every(function (k) { return Number(String(s[k]).replace(",", ".")) === (b[k] === undefined ? 1000 : b[k]); });
+  }
+  /* Parametros de la zona: { k: nombre, n: nombre si es el del lunes, porque la raiz crece cada dia, v: valor, d: decimales, u: unidad, et: etiqueta, f: clave del texto que dice de donde sale }. hoy: AAAA-MM-DD */
   function parametros(x, s, hoy, suelos) {
-    var cu = C.de(s.cultivo), fi = ficha(s.cultivo), l = [], ser = S.serieKc(s, hoy), cub = S.cubre(s), i = S.instalacion(s), taw = suelos[S.sueloDe(s.suelo)].agua_disponible_mm_por_m, zr = x.raw / (cu.p * taw), roca = S.prof(s.prof) / 100, kc = kcDe(s);
-    function pon(k, v, d, u, et, f) { l.push({ k: k, v: v, d: d, u: u, et: et, f: f }); }
+    var cu = C.de(s.cultivo), fi = ficha(s.cultivo), l = [], ser = S.serieKc(s, hoy), cub = S.cubre(s), i = S.instalacion(s), taw = suelos[S.sueloDe(s.suelo)].agua_disponible_mm_por_m, zr = x.raw / (cu.p * taw), roca = S.prof(s.prof) / 100, kc = kcDe(s), suyo = !dePartida(s);
+    function pon(k, v, d, u, et, f) { l.push({ k: k, n: fi.anual && (k === "raiz" || k === "facil") ? k + "_l" : k, v: v, d: d, u: u, et: et, f: f }); }
     if (ser && ser.hoy.k !== null) pon("kc", ser.hoy.k, 2, "", kc.et, kc.x);
     if (ser && ser.hoy.p < 1) pon("parte", ser.hoy.p * 100, 0, "%", s.epocas ? "t" : "r", s.epocas ? "fi_tuyo" : "fi_ensayo");
     if (fi.copa && !s.kc) pon("copa", cub || fi.copa.ref || null, 0, "%", cub ? "t" : fi.copa.ref ? "s" : "g", cub ? "fi_tuyo" : "fi_copa_no");
@@ -116,7 +123,7 @@
     pon("p", cu.p, 2, "", fi.p.et, fi.p.de ? "fi_de_" + fi.p.de : "fi_t22p");
     pon("facil", x.raw, 0, "mm", "", "fi_facil");
     pon("ef", x.eficiencia * 100, 0, "%", S.eficiencia(s.ef) ? "t" : "g", S.eficiencia(s.ef) ? "fi_tuyo" : "fi_ef");
-    if (i.m2 && i.lh) pon("mmh", i.lh / i.m2, 2, "mm/h", "t", "fi_inst");
+    if (i.m2 && i.lh) pon("mmh", i.lh / i.m2, 2, "mm/h", suyo ? "t" : "s", suyo ? "fi_inst" : "fi_inst_no");
     if (x.cabe) pon("cabe", x.cabe, 0, "min", s.sistema !== "goteo" ? "e" : s.cultivo === "aguacate" ? "r" : "s", s.sistema !== "goteo" ? "fi_cabe_no" : s.cultivo === "aguacate" ? "fi_cabe_ag" : "fi_cabe");
     return l;
   }

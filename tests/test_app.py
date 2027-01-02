@@ -1613,6 +1613,31 @@ class ModoTecnico(unittest.TestCase):      # fichas.js solo ensena: los numeros 
         self.assertEqual(et("{cultivo:'olivo'}", "kc")[0], "r")
         self.assertEqual(et("{cultivo:'vina'}", "copa"), ["g", None])
 
+    def test_marco_y_caudal_de_partida_no_son_del_usuario(self):
+        # recien elegido el cultivo o el sistema, nadie ha puesto el marco ni el caudal: van como supuesto
+        self.assertEqual(self.fi("""Object.keys(S.PARTIDA).filter(k=>{const z=Object.assign(S.sectorNuevo(k),{inicio:C.ANUALES[k]?'2027-05-01':''}),x=S.plan(d,R,p,z);
+          if(x.etc===undefined)return false;const f=FI.parametros(x,z,'2027-06-16',d.suelos).find(q=>q.k==='mmh');return f.et!=='s'||f.f!=='fi_inst_no'})"""), [])
+        def et(extra):
+            return self.fi("(z=>FI.parametros(S.plan(d,R,p,z),z,'2027-06-16',d.suelos).find(q=>q.k==='mmh').et)(Object.assign(S.sectorNuevo('olivo'),%s))" % extra)
+        self.assertEqual([et("{q:3}"), et("{a:6.5}"), et("{sistema:'superficie',sup:1000,q:20}"), et("{sistema:'superficie',sup:800,q:20}")], ["t", "t", "s", "t"])
+
+    def test_recorte_dia_a_dia_y_raices_del_lunes(self):
+        # el recorte que acaba antes de hoy o empieza despues tambien se ve, en su dia
+        def dias(epocas, hoy):
+            return self.fi("(z=>{const x=S.plan(d,R,p,z,{hoy:%d,mm:[0,0,0,0,0,0,0],lluvia:{}});return [FI.dias(x,d,{},z).map(q=>Math.round(q.parte*100)),FI.parametros(x,z,d.dias_semana[%d],d.suelos).some(q=>q.k==='parte')]})(Object.assign({},s,{rdc:'libre',epocas:%s}))" % (hoy, hoy, epocas))
+        self.assertEqual(dias("[['06-14','06-16',40]]", 3), [[60, 60, 60, 100, 100, 100, 100], False])
+        self.assertEqual(dias("[['06-18','06-30',40]]", 3), [[100, 100, 100, 100, 60, 60, 60], False])
+        self.assertEqual(dias("[['06-01','06-30',0]]", 3)[0], [100] * 7)
+        nombres = "(z=>FI.parametros(S.plan(d,R,p,z),z,'2027-06-16',d.suelos).map(q=>q.n).filter(n=>/^(raiz|facil)/.test(n)))"
+        self.assertEqual(self.fi(nombres + "(Object.assign(S.sectorNuevo('tomate_verano'),{inicio:'2027-05-01'}))"), ["raiz_l", "facil_l"])
+        self.assertEqual(self.fi(nombres + "(s)"), ["raiz", "facil"])
+
+    def test_lo_regado_se_ve_aunque_ya_no_toque(self):
+        # la lluvia deja la dosis en cero: S.plan() no da lo regado, pero los pasos si. En mm brutos, como se apunta
+        r = self.fi("""(()=>{const D=JSON.parse(JSON.stringify(d));D.puntos[0].lluvia_semana=[0,0,90,90,90,90,90];D.puntos[0].semana_hoy_tipo=Array(7).fill('est');
+          const x=S.plan(D,R,p,s,{hoy:6,mm:[10,0,0,0,0,0,0],lluvia:{}});return [x.estado,FI.pasos(x,s).filas.filter(f=>f[0]==='regado'||f[0]==='falta').map(f=>[f[0],Math.round(f[1]*1e6)/1e6])]})()""")
+        self.assertEqual(r, ["nada", [["regado", 10], ["falta", 0]]])
+
     def test_csv_para_excel(self):
         self.assertEqual(self.fi("FI.csv([['=1+1','a;b',1.23456,null],[],['x\"y']])"), "\ufeff'=1+1;\"a;b\";1,235;\r\n\r\n\"x\"\"y\"\r\n")
 
