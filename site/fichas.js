@@ -89,11 +89,12 @@
   }
 
   /* La semana dia a dia, tal como la hace Balance.cuenta(). x: lo que da S.plan(); d: los datos de la region; cae: { fecha: mm } de lluvia, la medida por el usuario incluida.
-   * kc: el que entra en la cuenta, ya con el recorte si lo hay; parte: lo que deja ese recorte (1 = sin recorte), si se pasa la zona s. Siempre: queda = queda de ayer + cuenta - pierde + riego - gasta */
+   * kc: el que entra en la cuenta, ya con el recorte si lo hay; parte: lo que deja ese recorte (1 = sin recorte), si se pasa la zona s; origen: de que sale la ET0 (S.origenEt0). Siempre: queda = queda de ayer + cuenta - pierde + riego - gasta */
   function dias(x, d, cae, s) {
+    var o = S.origenEt0(d, x.punto).semana;
     return x.diario.map(function (q, i) {
       var e = x.punto.semana_hoy[i], f = d.dias_semana[i], l = cae && tiene(cae, f) && typeof cae[f] === "number" ? cae[f] : null;
-      return { f: f, prev: (x.punto.semana_hoy_tipo || [])[i] !== "est", et0: e, kc: e > 0 ? q.gasta / e : null, gasta: q.gasta, parte: s ? C.parte(s, f) : 1, cae: l, cuenta: q.lluvia, pierde: q.pierde, riego: q.riego, fuera: q.fuera, queda: q.queda };
+      return { f: f, prev: (x.punto.semana_hoy_tipo || [])[i] !== "est", et0: e, origen: o[i], kc: e > 0 ? q.gasta / e : null, gasta: q.gasta, parte: s ? C.parte(s, f) : 1, cae: l, cuenta: q.lluvia, pierde: q.pierde, riego: q.riego, fuera: q.fuera, queda: q.queda };
     });
   }
   /* Del consumo a las horas, en mm: [clave, valor, signo]. Las cuatro primeras suman: etc + debe - aprovecha = neto. mmh: lo que echa la instalacion en una hora.

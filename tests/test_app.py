@@ -195,6 +195,16 @@ class Calculo(unittest.TestCase):
         self.assertEqual(reg(2.18), ["B", None, True])                              # 6,9 km: vale el limite de B, no el de A
         self.assertEqual(reg(2.3), ["B", None, False])                              # 17 km: fuera de zona
         self.assertEqual(reg(1.94), ["A", None, False])                             # 5,2 km del de A, el mas cercano: fuera
+        # con la fecha de hoy, la mas cercana con datos atrasados cede ante otra que llega y esta al dia; si no llega ninguna otra, sigue siendo ella
+        def hoy(lon, fa, fb):
+            return self.js(f"""(()=>{{const caja={{oeste:1,sur:38,este:3,norte:40}}, A=Object.assign({{}},R,{{id:'A',bbox:caja,max_km:4.5}}), B=Object.assign({{}},R,{{id:'B',bbox:caja,max_km:8}});
+              const f=(lon,c)=>({{fecha_calculo:c,dias_pasada:d.dias_pasada,dias_semana:d.dias_semana,estaciones:{{}},puntos:[Object.assign({{}},d.puntos[0],{{lat:39,lon}})]}});
+              return S.regionDe([A,B],39,{lon},{{A:f(2,'{fa}'),B:f(2.1,'{fb}')}},'2027-06-20').id}})()""")
+        self.assertEqual(hoy(2.02, "2027-06-20", "2027-06-20"), "A")
+        self.assertEqual(hoy(2.02, "2027-06-18", "2027-06-20"), "A")                # dos dias: aun da cantidad
+        self.assertEqual(hoy(2.02, "2027-06-15", "2027-06-20"), "B")
+        self.assertEqual(hoy(2.02, "2027-06-15", "2027-06-15"), "A")
+        self.assertEqual(hoy(1.99, "2027-06-15", "2027-06-20"), "A")                # B queda a mas de 8 km
         # sin todos los ficheros no se elige; una region caida solo cuenta si no hay otra que sirva
         self.assertEqual(reg(2.08, datos="{B:b}")[:2], ["A", "cargando"])
         self.assertEqual(reg(2.08, datos="{A:'error',B:b}"), ["B", None, True])
@@ -1637,6 +1647,22 @@ class ModoTecnico(unittest.TestCase):      # fichas.js solo ensena: los numeros 
         r = self.fi("""(()=>{const D=JSON.parse(JSON.stringify(d));D.puntos[0].lluvia_semana=[0,0,90,90,90,90,90];D.puntos[0].semana_hoy_tipo=Array(7).fill('est');
           const x=S.plan(D,R,p,s,{hoy:6,mm:[10,0,0,0,0,0,0],lluvia:{}});return [x.estado,FI.pasos(x,s).filas.filter(f=>f[0]==='regado'||f[0]==='falta').map(f=>[f[0],Math.round(f[1]*1e6)/1e6])]})()""")
         self.assertEqual(r, ["nada", [["regado", 10], ["falta", 0]]])
+
+    def test_origen_de_la_et0(self):
+        def o(extra="", punto=""):
+            return self.js("(D=>{%s;const q=D.puntos[0];%s;return S.origenEt0(D,q)})(JSON.parse(JSON.stringify(d)))" % (extra, punto))
+        n, prev = [None] * 7, [None, None] + ["P"] * 5
+        self.assertEqual(o(), {"pasada": n, "semana": prev})                             # datos de antes de enero de 2027: no se sabe, y no se supone E
+        campos = "D.et0_pasada_origen=['E','E','E','E','E','E','M'];D.semana_hoy_origen=['E','M','P','P','P','P','P']"
+        self.assertEqual(o(campos), {"pasada": ["E"] * 6 + ["M"], "semana": ["E", "M"] + ["P"] * 5})
+        self.assertEqual(o("D.et0_pasada_origen=null;D.semana_hoy_origen=['X','M']"), {"pasada": n, "semana": prev})      # codigo nuevo o serie corta: no se sabe
+        siar = "D.estaciones={P:{nombre:'x',lat:39.6,lon:2.9,alt:5}};q.siar_pasada={et0:[1,1,1,1,1,1,1],lluvia:[0,0,0,0,0,0,0],completa:%s}"
+        self.assertEqual(o(campos, siar % "true")["pasada"], ["S"] * 7)                  # en la estacion, la semana pasada es la medida
+        self.assertEqual(o(campos, siar % "true")["semana"][:2], ["E", "M"])             # y esta semana, no
+        self.assertEqual(o(campos, siar % "false")["pasada"][6], "M")
+        # el error publicado solo se ensena a traves de errorEt0(), que quita los dias M
+        ui = (SITE / "app.js").read_text(encoding="utf-8")
+        self.assertEqual(ui.count('"et0_estimada")'), 1)
 
     def test_csv_para_excel(self):
         self.assertEqual(self.fi("FI.csv([['=1+1','a;b',1.23456,null],[],['x\"y']])"), "\ufeff'=1+1;\"a;b\";1,235;\r\n\r\n\"x\"\"y\"\r\n")

@@ -114,12 +114,20 @@
   var regionesDe = {};      // region de cada sitio: con cajas que se pisan hay que recorrer los puntos. Se vacia al llegar datos
   function regionDe(p) {
     if (!regiones()) return null;
-    var k = p.lat + "," + p.lon;
-    if (!(k in regionesDe)) regionesDe[k] = S.regionDe(regiones(), p.lat, p.lon, datos);
+    var hoy = hoyMadrid(), k = p.lat + "," + p.lon + "," + hoy;
+    if (!(k in regionesDe)) regionesDe[k] = S.regionDe(regiones(), p.lat, p.lon, datos, hoy);
     return regionesDe[k];
   }
   function delIndice(x) { return x ? esc(x[lang] || x.es || "").replace(/ %/g, "\u00a0%") : ""; }
   function errores(reg, magnitud) { return (reg.errores || []).filter(function (e) { return e.magnitud === magnitud; }).map(function (e) { return delIndice(e.texto); }).join(" "); }
+  /* El error medido de la ET0 es el de la media del modelo y las estaciones: no vale para los dias que van solo con el modelo (contrato de datos v1).
+   * Si hay alguno, se dice cuales; si lo son todos los ya pasados, no se ensena el error. punto: el de la parcela */
+  function errorEt0(reg, d, punto) {
+    var o = S.origenEt0(d, punto), l = d.dias_pasada.concat(d.dias_semana).map(function (f, i) { return { f: f, o: o.pasada.concat(o.semana)[i] }; }).filter(function (q) { return q.o !== "P"; }),
+      m = l.filter(function (q) { return q.o === "M"; });
+    if (m.length && m.length === l.length) return t("or_todo");
+    return errores(reg, "et0_estimada") + (m.length ? " <strong>" + t("or_dias", { d: varios(m.map(function (q) { return diaCorto(q.f); })) }) + "</strong>" : "");
+  }
   // Los de una magnitud que esta version no conoce: se ensenan igual, cada uno en su parrafo
   function otrosErrores(reg) { return (reg.errores || []).filter(function (e) { return ["et0_estimada", "et0_prevista", "lluvia"].indexOf(e.magnitud) < 0; }).map(function (e) { return delIndice(e.texto); }); }
   function zonas() {
@@ -681,7 +689,7 @@
   function listaArboles(p) {
     if (!$("ar_lista")) return;                               // han llegado los datos entre cambiar de direccion y pintar
     var x = arbolesDe(p), y = arbolesHoy(p), base = "#/p/" + p.id + "/arboles", hoy = hoyMadrid(), h = [], cortos = x.l.filter(function (a) { return y.de[a.n].corto; }).length, reg = !sinDatos(p) && regionDe(p);
-    if (reg) $("ar_err").innerHTML = t("como_et0") + " " + errores(reg, "et0_estimada") + " " + errores(reg, "lluvia");
+    if (reg) $("ar_err").innerHTML = t("como_et0") + " " + errorEt0(reg, datos[reg.id], S.puntoDe(datos[reg.id], reg, p.lat, p.lon)) + " " + errores(reg, "lluvia");
     var est = $("mapa") && $("mapa").hidden; if (est) $("ar_plano").innerHTML = dibujoArboles(p);
     if (!x.l.length) { $("ar_hoy").innerHTML = '<p class="aviso peq">' + t("ar_vacio") + "</p>"; $("ar_lista").innerHTML = ""; return; }
     $("ar_hoy").innerHTML = fechaDatosHTML([p]) + '<div class="caja hoy-ar"><p class="gran-ar">' + y.txt + "</p>" + (y.det ? "<p>" + y.det + "</p>" : "") + (x.q ? "" : '<p class="ojo-t">' + t("ar_sin_q") + "</p>") +
@@ -1251,7 +1259,7 @@
       var tipo = !x.conError ? "ojo" : reg.estado !== "comprobada" ? "exp" : "ok";
       h.push('<div class="sello' + (tipo === "ok" ? "" : " ojo") + '"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + (tipo === "ok" ? "#2b6b2f" : "#8a3b00") +
         '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + (tipo === "ok" ? "M4 12.500l5.500 5.500L20 6.500" : "M12 5v8M12 18v.2") + '"/></svg><p><strong>' + t(tipo + "_t") + "</strong> " + (tipo === "exp" ? errores(reg, "et0_prevista") : t(tipo, { a: fmt(x.punto.alt, 0) })) + "</p></div>");
-      h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errores(reg, "et0_estimada"), errores(reg, "et0_prevista"), errores(reg, "lluvia")].concat(otrosErrores(reg)).map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
+      h.push("<details><summary>" + t("como") + '</summary><div class="peq">' + [t("como_et0") + " " + errorEt0(reg, d, x.punto), errores(reg, "et0_prevista"), errores(reg, "lluvia")].concat(otrosErrores(reg)).map(function (q) { return q ? "<p>" + q + "</p>" : ""; }).join("") + avisosIndice(true) +
         (x.lluviaPropia ? "<p>" + t("como_lluvia") + "</p>" : "") + (x.regado ? "<p>" + t("como_regado") + "</p>" : "") + (x.cabe ? "<p>" + t(s.sistema !== "goteo" ? "como_cabe_no" : s.cultivo === "aguacate" ? "como_cabe_ag" : "como_cabe", { h: horas(x.cabe) }) + "</p>" : "") + "<p>" + fuenteKc(s) + "</p>" + (C.ANUALES[s.cultivo] ? "<p>" + t("como_raiz") + "</p>" : "") + (x.conError ? "" : "<p><strong>" + t("como_sin") + "</strong></p>") + (x.provisional ? "<p>" + t("provisional") + "</p>" : "") + "<p>" + t("como_kc") + " " + t("como_red") +
         '</p><p><a href="' + WEB + '?lang=' + lang + "&region=" + encodeURIComponent(reg.id) + "#punto=" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "," + (C.EXTRA[s.cultivo] || s.cultivo === "olivo" ? "x" : s.cultivo) + '">' + t("todo") + "</a></p></div></details>");
     }
@@ -1309,12 +1317,19 @@
       return { n: t("pa_" + q.n), q: q, v: q.v === null ? t("fi_sin_decir") : q.k === "cabe" ? horas(q.v) : num(q.v, q.d) + (q.u ? "\u00a0" + q.u : ""), de: t(q.f) };
     });
     o.dias.forEach(function (q, i) { q.de = mia[q.f] !== undefined ? "mia" : q.cae === null ? "" : (x.punto.lluvia_semana_fuente || [])[i] || ""; if (q.de) f[q.de] = 1; });
-    o.sitio = e ? [t("dt_estacion"), esc(e.nombre)] : [t("dt_punto"), fmt(x.punto.lat, 2) + " / " + fmt(x.punto.lon, 2)];
+    o.et0 = [["pasada", d.dias_pasada], ["semana", d.dias_semana]].map(function (q) { return [t("or_" + q[0]), tramos(q[1], S.origenEt0(d, x.punto)[q[0]])]; });
+    o.sitio = e ? [t("dt_estacion"), esc(e.nombre), t("or_estacion")] : [t("dt_punto"), fmt(x.punto.lat, 2) + " / " + fmt(x.punto.lon, 2)];
     o.lluvia = varios(Object.keys(f).map(function (k) { return t("ll_" + k); }));
     o.filas = o.pasos.filas.map(function (q) { return [t("dt_" + q[0], q[0] === "bruto" ? { e: num(x.eficiencia, 2) } : null), (q[2] < 0 && q[1] > 0 ? "−" : "") + num(q[1], 1) + "\u00a0mm"]; });
     if (o.pasos.n) o.filas.push([t(o.pasos.n === 1 ? "dt_una" : "dt_varios", { n: o.pasos.n, v: num(o.pasos.mmh, 2) }), horas(o.pasos.minutos)]);
     o.notas = notasDias(o);
     return o;
+  }
+  // Dias seguidos con el mismo origen de la ET0: «lun 15 y mar 16: modelo y estaciones; …». Si es el mismo toda la semana, sin los dias
+  function tramos(dias, o) {
+    var l = [];
+    dias.forEach(function (f, i) { var u = l[l.length - 1]; if (u && u.o === o[i]) u.b = f; else l.push({ o: o[i], a: f, b: f }); });
+    return l.map(function (q) { return (l.length < 2 ? "" : (q.a === q.b ? diaCorto(q.a) : t("or_de_a", { a: diaCorto(q.a), b: diaCorto(q.b) })) + ": ") + t("or_" + (q.o || "no")); });
   }
   function notasDias(o) {
     var suma = function (k) { return o.dias.reduce(function (n, q) { return n + q[k]; }, 0); }, l = [], re = o.dias.filter(function (q) { return q.parte < 1; }),
@@ -1337,23 +1352,23 @@
       }).join("") + "</tbody></table>" + o.notas.map(function (x) { return '<p class="peq">' + x + "</p>"; }).join("") + "</section>");
     h.push("<section><h2>" + t("dt_pasos") + '</h2><ul class="cuentas">' + o.filas.map(function (f) { return "<li><span>" + f[0] + "</span><strong>" + f[1] + "</strong></li>"; }).join("") + "</ul>" + (o.pasos.n ? '<p class="suave peq">' + t("dt_redondeo") + "</p>" : "") + "</section>");
     h.push("<section><h2>" + t("dt_params") + '</h2><ul class="params">' + o.params.map(function (q) { return param(q.n, q.v, q.de, q.q.et); }).join("") + "</ul>" + etiquetas() + '<a class="boton no-papel" href="' + b + "ficha/" + r.i + '">' + t("fi_ver") + "</a></section>");
-    h.push("<section><h2>" + t("dt_origen") + '</h2><ul class="datos">' + [o.sitio, [t("dt_alt"), fmt(o.x.punto.alt, 0) + "\u00a0m"], [t("dt_region"), delIndice(o.reg.nombre)], [t("dt_calc"), fecha(o.d.fecha_calculo, true)], [t("dt_version"), versionApp()]].concat(o.lluvia ? [[t("dt_ll_de"), o.lluvia]] : []).map(function (f) { return "<li><span>" + f[0] + "</span><strong>" + f[1] + "</strong></li>"; }).join("") + "</ul>" +
-      [o.x.conError ? errores(o.reg, "et0_estimada") : t("como_sin"), o.x.conError && errores(o.reg, "et0_prevista"), o.x.conError && errores(o.reg, "lluvia")].map(function (q) { return q ? '<p class="peq">' + q + "</p>" : ""; }).join("") + '<div class="peq">' + avisosIndice(true) + "</div></section>");
+    h.push("<section><h2>" + t("dt_origen") + '</h2><ul class="datos">' + [o.sitio, [t("dt_alt"), fmt(o.x.punto.alt, 0) + "\u00a0m"], [t("dt_region"), delIndice(o.reg.nombre)], [t("dt_calc"), fecha(o.d.fecha_calculo, true)], [t("dt_version"), versionApp()]].concat(o.et0.map(function (q) { return [q[0], q[1].join("<br>")]; }), o.lluvia ? [[t("dt_ll_de"), o.lluvia]] : []).map(function (f) { return "<li><span>" + f[0] + "</span><strong class=\"der\">" + f[1] + "</strong></li>"; }).join("") + "</ul>" +
+      [o.sitio[2], o.x.conError ? errorEt0(o.reg, o.d, o.x.punto) : t("como_sin"), o.x.conError && errores(o.reg, "et0_prevista"), o.x.conError && errores(o.reg, "lluvia")].map(function (q) { return q ? '<p class="peq">' + q + "</p>" : ""; }).join("") + '<div class="peq">' + avisosIndice(true) + "</div></section>");
     h.push('<p id="falta" class="sello no-papel" role="status" hidden></p><button type="button" class="boton lleno no-papel" data-a="dt_enviar">' + t(navigator.share ? "hoja_enviar" : "hoja_copiar") + '</button><button type="button" class="boton no-papel" data-a="imprimir">' + t("imprimir") + '</button><button type="button" class="boton no-papel" data-a="dt_csv">' + t("csv") + "</button>");
     app.innerHTML = h.join("");
   }
   function tecnicoTexto(r) {
     var o = tecnicoDe(r), c = ["et0", "kc", "gasta", "lluvia", "riego", "queda"];
     return [t("ce_tecnico") + " · " + r.p.nombre + " · " + desescapa(o.nombre) + "\n" + rango(o.d),
-      t("dt_dias") + " (mm)\n" + t("dt_antes") + ": " + num(o.x.sobrante, 1) + "\n" + o.dias.map(function (q) { return diaCorto(q.f) + (q.prev ? " (" + t("dt_prev") + ")" : "") + ": " + c.map(function (k) { return t("dc_" + k) + " " + (k === "lluvia" ? q.cae === null ? "–" : num(q.cuenta - q.pierde, 1) : num(q[k], k === "kc" ? 2 : 1)); }).join(" · "); }).join("\n") + o.notas.map(function (x) { return "\n" + x; }).join(""),
+      t("dt_dias") + " (mm)\n" + t("dt_antes") + ": " + num(o.x.sobrante, 1) + "\n" + o.dias.map(function (q) { return diaCorto(q.f) + " (" + t("or_" + (q.origen || "no")) + "): " + c.map(function (k) { return t("dc_" + k) + " " + (k === "lluvia" ? q.cae === null ? "–" : num(q.cuenta - q.pierde, 1) : num(q[k], k === "kc" ? 2 : 1)); }).join(" · "); }).join("\n") + o.notas.map(function (x) { return "\n" + x; }).join(""),
       t("dt_pasos") + "\n" + o.filas.map(function (f) { return f[0] + ": " + f[1]; }).join("\n"),
       t("dt_params") + "\n" + o.params.map(function (q) { return q.n + ": " + q.v + (q.q.et ? " [" + t("et_" + q.q.et) + "]" : "") + ". " + q.de; }).join("\n"),
-      t("dt_origen") + "\n" + o.sitio.join(": ") + ". " + t("dt_region") + ": " + delIndice(o.reg.nombre) + ". " + (o.lluvia ? t("dt_ll_de") + ": " + o.lluvia + ". " : "") + t("dt_calc") + " " + fecha(o.d.fecha_calculo, true) + ". " + t("dt_version") + " " + versionApp() + "."].map(desescapa).join("\n\n");
+      t("dt_origen") + "\n" + o.sitio.slice(0, 2).join(": ") + ". " + t("dt_region") + ": " + delIndice(o.reg.nombre) + ". " + o.et0[0][0] + ": " + o.et0[0][1].join("; ") + ". " + (o.sitio[2] ? o.sitio[2] + " " : "") + (o.lluvia ? t("dt_ll_de") + ": " + o.lluvia + ". " : "") + t("dt_calc") + " " + fecha(o.d.fecha_calculo, true) + ". " + t("dt_version") + " " + versionApp() + "."].map(desescapa).join("\n\n");
   }
   // Tres tablas seguidas: dias, cuenta y parametros. Los numeros, sin redondear a la vista
   function tecnicoCsv(r) {
     var o = tecnicoDe(r);
-    return [[t("ce_tecnico"), r.p.nombre, desescapa(o.nombre)], [desescapa(o.sitio[0]), desescapa(o.sitio[1]), t("dt_region"), desescapa(delIndice(o.reg.nombre)), t("dt_calc"), o.d.fecha_calculo, t("dt_version"), versionApp()], [], t("dt_cab")].concat(o.dias.map(function (q) { return [q.f, t(q.prev ? "dt_prev" : "dt_est"), q.et0, q.kc, q.parte * 100, q.gasta, q.cae, q.de ? t("ll_" + q.de) : "", q.cae === null ? null : q.cuenta, q.cae === null ? null : q.pierde, q.riego, q.fuera, q.queda]; }),
+    return [[t("ce_tecnico"), r.p.nombre, desescapa(o.nombre)], [desescapa(o.sitio[0]), desescapa(o.sitio[1]), t("dt_region"), desescapa(delIndice(o.reg.nombre)), t("dt_calc"), o.d.fecha_calculo, t("dt_version"), versionApp()], [], t("dt_cab")].concat(o.dias.map(function (q) { return [q.f, t(q.prev ? "dt_prev" : "dt_est"), q.et0, t("or_" + (q.origen || "no")), q.kc, q.parte * 100, q.gasta, q.cae, q.de ? t("ll_" + q.de) : "", q.cae === null ? null : q.cuenta, q.cae === null ? null : q.pierde, q.riego, q.fuera, q.queda]; }),
       [[], [t("dt_antes"), o.x.sobrante, "mm"]], o.pasos.filas.map(function (q) { return [t("dt_" + q[0], { e: num(o.x.eficiencia, 2) }), q[2] < 0 ? -q[1] : q[1], "mm"]; }), o.pasos.n ? [[t("dt_n"), o.pasos.n, ""], [t("dt_min"), o.pasos.minutos, "min"]] : [],
       [[], t("dt_cab_p")], o.params.map(function (q) { return [q.n, q.q.v, q.q.u, q.q.et ? t("et_" + q.q.et) : "", q.de]; }));
   }

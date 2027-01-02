@@ -118,6 +118,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [ ] Más regiones: las decide Capitulo-2 y aparecen solas al entrar en su índice.
 - [x] Regiones con cajas que se pisan: gana la del punto más cercano, y se enseñan todos los textos de error (28-12, PR #21).
 - [x] Datos atrasados: se ve su fecha, aviso desde 2 días y sin cantidad con más de 3, salvo que se apunte la lluvia que falta (31-12). Pendiente: el límite es un criterio, no sale de un estudio.
+- [x] Origen de la ET0 de cada día (modelo y estaciones, solo el modelo o previsión): se ve en «Datos técnicos», y el error medido no se aplica a los días de solo modelo (2-1).
+- [x] Zonas que se pisan: la que tiene datos atrasados cede ante otra que llega y está al día (2-1).
+- [ ] Avisar si entre dos riegos de la semana se acaba el agua fácil: hoy solo se cuadra el domingo. Primero, propuesta con números.
 - [x] Estación sin la lluvia de un día: vale la de la red. Tandas al minuto. Cita completa de SiAR (31-12).
 - [x] La cuenta del agua: una sola cuenta diaria para la dosis, lo regado, los árboles sueltos y el gráfico de la semana (31-12).
 - [x] Lo regado antes: pregunta «¿Regaste?» si cambia la cuenta y no hay riego apuntado, y botón para sumar lo que falta de semanas anteriores (1-1). Sin probar en campo.
