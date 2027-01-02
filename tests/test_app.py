@@ -1649,6 +1649,78 @@ class ModoTecnico(unittest.TestCase):      # fichas.js solo ensena: los numeros 
             self.assertNotIn("Fichas", (SITE / f).read_text(encoding="utf-8"))
 
 
+class Criterio(unittest.TestCase):      # «Mi criterio tecnico» (s.cri): lo unico del modo tecnico que cambia la dosis
+    js = Calculo.js
+    TOM = "Object.assign(S.sectorNuevo('tomate_verano'),{inicio:'2027-04-20',suelo:'franco_arenoso'})"
+    H = "{hoy:2,mm:[0,0,0,0,0,0,0],lluvia:{}}"
+
+    def test_sin_valores_no_cambia_nada(self):
+        # una lista vacia, una entrada que no vale o una vuelta a los de la app dan la misma cuenta que no tenerlo, en los 57 cultivos
+        r = self.js("""Object.keys(S.PARTIDA).filter(k=>{const z=Object.assign(S.sectorNuevo(k),{inicio:C.ANUALES[k]?'2027-05-01':'',suelo:'franco_arenoso'}),a=JSON.stringify(S.plan(d,R,p,z,%s));
+          return [[],[{f:'2027-06-01',m:'x'}],[{f:'2027-05-01',m:'x',taw:60},{f:'2027-06-01',m:''}]].some(cri=>JSON.stringify(S.plan(d,R,p,Object.assign({},z,{cri}),%s))!==a)})""" % (self.H, self.H))
+        self.assertEqual(r, [])
+
+    def test_kc_desde_el_dia_que_se_pone(self):
+        # puesto el miercoles 16: lunes y martes siguen con el de la app
+        def kc(cri, extra="{}"):
+            return self.js("(z=>S.plan(d,R,p,z,%s).diario.map(q=>Math.round(q.gasta/6*100)/100))(Object.assign(%s,{cri:%s},%s))" % (self.H, self.TOM, cri, extra))
+        app = kc("[]", "{fase:'media'}")
+        self.assertEqual(len(set(app)), 1)
+        self.assertEqual(kc("[{f:'2027-06-16',m:'x',kc:[null,0.8,null]}]", "{fase:'media'}"), app[:2] + [0.8] * 5)
+        # solo el final: en pleno desarrollo no cambia
+        self.assertEqual(kc("[{f:'2027-06-16',m:'x',kc:[null,null,0.3]}]", "{fase:'media'}"), app)
+        # con el calendario, el desarrollo va del inicial al de pleno; y quitado el viernes, vuelve el de la app
+        a, b = kc("[]"), kc("[{f:'2027-06-16',m:'x',kc:[null,0.5,null]},{f:'2027-06-18',m:''}]")
+        self.assertEqual([x == y for x, y in zip(a, b)], [True, True, False, False, True, True, True])
+
+    def test_suelo_raiz_y_p(self):
+        def plan(cri, lluvia="[60,0]", z="s"):
+            return self.js("(z=>{const D=JSON.parse(JSON.stringify(d));D.puntos[0].lluvia_pasada=[0,0,0,0,0].concat(%s);const x=S.plan(D,R,p,z,%s);return [x.raw,x.bruta]})(Object.assign({},%s,{cri:%s}))" % (lluvia, self.H, z, cri))
+        base, c = plan("[]"), "[{f:'2027-06-16',m:'x',%s}]"
+        zr, pe = self.js("[C.de('citricos').Zr_m,C.de('citricos').p]")
+        self.assertAlmostEqual(plan(c % "taw:60")[0], zr * pe * 60)
+        self.assertAlmostEqual(plan(c % "zr:0.5")[0], 0.5 * pe * 130)
+        self.assertAlmostEqual(plan(c % "p:0.3")[0], zr * 0.3 * 130)
+        # puesto hoy, cuenta tambien para la lluvia de la semana pasada: si cabe menos, toca mas
+        self.assertGreater(plan(c % "taw:25")[1], base[1] + 1)
+        # sin lluvia no cambia la cantidad
+        self.assertAlmostEqual(plan(c % "taw:60", "[0,0]")[1], plan("[]", "[0,0]")[1])
+        # la roca manda si esta mas arriba
+        self.assertAlmostEqual(plan(c % "zr:1.5", z="Object.assign({},s,{prof:40})")[0], 0.4 * pe * 130)
+        # en los anuales la raiz crece hasta la que se pone
+        self.assertGreater(plan("[]", z=self.TOM)[0], plan(c % "zr:0.3", z=self.TOM)[0])
+
+    def test_guardar_y_leer(self):
+        g = "S.limpiar({parcelas:[{id:'a',lat:39.6,lon:2.9,sectores:[Object.assign({},%s,{cri:%s})]}]})[0].sectores[0].cri||null"
+        self.assertEqual(self.js(g % (self.TOM, "[{f:'2027-06-16',m:' sonda ',kc:[0.5,9,null],taw:80,zr:99,p:0.4,otro:1},{f:'mal',taw:60}]")), [{"f": "2027-06-16", "m": "sonda", "kc": [0.5, None, None], "taw": 80, "p": 0.4}])
+        self.assertEqual(self.js(g % ("s", "[{f:'2027-06-16',m:'x',kc:[0.5,0.6,0.7],zr:0.8}]")), [{"f": "2027-06-16", "m": "x", "zr": 0.8}])      # el Kc de tres fases, solo en anuales
+        for malo in ("'x'", "[null]", "[{f:'2027-06-16',m:'x'}]", "{}"):
+            self.assertIsNone(self.js(g % ("s", malo)))
+        # dos cambios el mismo dia son uno; lo anterior se queda, y cada valor sabe desde cuando va
+        h = "(z=>{z.cri=S.conCri(z,{f:'2027-06-01',m:'analisis',taw:80});z.cri=S.conCri(z,{f:'2027-06-16',m:'mal',taw:80,p:0.9});z.cri=S.conCri(z,{f:'2027-06-16',m:'hoja',taw:80,p:0.4});return %s})(Object.assign({},s))"
+        self.assertEqual(self.js(h % "[z.cri.length,S.criDesde(z,'taw').m,S.criDesde(z,'p').m,S.criDesde(z,'zr')]"), [2, "analisis", "hoja", None])
+        # al cambiar de cultivo solo queda el agua del suelo
+        self.assertEqual(self.js(h % "S.criSuelo(z,'olivo')"), [{"f": "2027-06-01", "m": "analisis", "taw": 80}, {"f": "2027-06-16", "m": "hoja", "taw": 80}])
+        self.assertEqual(self.js(h % "S.criSuelo({cri:[{f:'2027-06-01',m:'x',zr:1}]},'olivo')"), [])
+
+    def test_lo_ya_recomendado_no_cambia(self):
+        r = self.js("(()=>{const a=IN.anotar([],[{p:'a',s:'b',l:'2027-06-14',c:'citricos',mm:20}],'2027-06-14T08:00Z','67'),b=IN.anotar(a,[{p:'a',s:'b',l:'2027-06-14',c:'citricos',mm:26}],'2027-06-16T08:00Z','67');return b[0].h})()")
+        self.assertEqual(r, [["2027-06-14T08:00Z", "67", 20], ["2027-06-16T08:00Z", "67", 26]])
+
+    def test_datos_tecnicos_lo_dicen(self):
+        def pa(cri, z="s"):
+            return {q["k"]: q for q in self.js("(z=>require('./fichas.js').parametros(S.plan(d,R,p,z),z,'2027-06-16',d.suelos))(Object.assign({},%s,{cri:%s}))" % (z, cri))}
+        q = pa("[{f:'2027-06-10',m:'calicata',taw:60,p:0.4}]")
+        self.assertEqual([q["suelo"][k] for k in ("v", "et", "f", "app")], [60, "t", "fi_cri", 130])
+        self.assertEqual(q["suelo"]["desde"]["m"], "calicata")
+        self.assertEqual([q["p"]["v"], q["p"]["et"], q["raiz"]["et"]], [0.4, "t", "g"])
+        self.assertAlmostEqual(q["raiz"]["v"], self.js("C.de('citricos').Zr_m"))
+        # un Kc propio de otra fase no es el de hoy
+        z = self.TOM[:-2] + ",fase:'media'})"
+        self.assertEqual(pa("[{f:'2027-06-10',m:'x',kc:[null,null,0.3]}]", z)["kc"]["et"], "g")
+        self.assertEqual([pa("[{f:'2027-06-10',m:'x',kc:[null,0.8,null]}]", z)["kc"][k] for k in ("v", "et")], [0.8, "t"])
+
+
 class Pagina(unittest.TestCase):
     def setUp(self):
         self.ui = (SITE / "app.js").read_text(encoding="utf-8")
@@ -1669,7 +1741,7 @@ class Pagina(unittest.TestCase):
     @unittest.skipUnless(NODE, "sin node")
     def test_celdas_de_la_parcela(self):      # cada celda tiene su nombre en los dos idiomas, y su dibujo
         celdas = set(re.findall(r'\.push\(celda\("(\w+)"', self.ui))
-        self.assertEqual(celdas, {"cultivo", "inst", "kc", "recorte", "suelo", "epoca", "lluvia", "agua", "arboles", "otro", "tecnico"})
+        self.assertEqual(celdas, {"cultivo", "inst", "kc", "recorte", "suelo", "epoca", "lluvia", "agua", "arboles", "otro", "tecnico", "criterio"})
         dibujos = self.ui.split("var DIBUJO = {")[1].split("};")[0]
         self.assertEqual(set(re.findall(r'(\w+): "M', dibujos)), celdas)
         codigo = "const T=require('./textos.js');console.log(JSON.stringify([Object.keys(T.es),Object.keys(T.ca)]))"

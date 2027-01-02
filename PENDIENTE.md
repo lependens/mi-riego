@@ -74,7 +74,8 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Cuaderno por meses, con tareas propias y cosechas; las siembras y el fin de ciclo salen de cada zona (28-12).
 - [x] Riegos largos: aviso y botón para repartirlos en más días, y tandas según las horas seguidas que ponga el usuario (29-12).
 - [x] Modo técnico, ver: datos técnicos de cada zona y ficha de los 57 cultivos, con la etiqueta de cada valor (1-1-2027).
-- [ ] Modo técnico, cambiar: Kc de anuales, agua del suelo, raíces y p de una zona, con motivo y fecha. Lo ya recomendado no cambia (registro del PR #71).
+- [x] Modo técnico, cambiar: Kc de anuales, agua del suelo, raíces y p de una zona, con motivo, fecha y comparación con la app. Lo ya recomendado no cambia (2-1-2027).
+- [ ] Mi criterio técnico: el Kc mes a mes de los demás cultivos y la eficiencia siguen en sus pantallas, sin motivo ni fecha. En el aguacate, las horas seguidas salen de la guía del IFAPA y no miran estos valores. Probarlo con un técnico.
 - [ ] Separar el repollo del brócoli y la coliflor: en la FAO-56 tiene raíces más hondas y un ciclo más largo.
 - [ ] Césped de jardín: la app usa el Kc de la FAO-56 (0,85 y 0,95); el método de California da 0,60 y 0,80. Decidir cuál.
 - [ ] Horas seguidas que caben en las raíces: revisarlas con un técnico, sobre todo en árboles (la FAO-56 da raíces de 1 m o más) y en suelo arcilloso (se usa el bulbo de textura media).

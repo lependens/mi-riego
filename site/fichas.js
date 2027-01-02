@@ -84,6 +84,7 @@
   function kcDe(s) {
     var manual = s.cultivo === "vina" && !!s.rdc && s.rdc !== "libre", f = s.fk || "fao";
     if (s.kc) return { x: "como_f_tecnico", et: "t" };
+    if (S.criDe(s).kc) return { x: "como_f_cri", et: "t" };
     if (s.cultivo === "vina") return manual ? { x: "como_f_vina_rd", et: "r" } : S.cubre(s) ? { x: "como_f_vina", et: "g" } : { x: "como_f_vina_" + f, et: f === "fao" ? "g" : "r" };
     return { x: C.FUENTE[s.cultivo] ? "como_f_" + C.FUENTE[s.cultivo] : C.EXTRA[s.cultivo] ? "como_extra" : "como_f_fao", et: tiene(KC, s.cultivo) ? KC[s.cultivo][0] : "g" };
   }
@@ -111,16 +112,25 @@
     if (b.sistema !== s.sistema) b = s.sistema === "superficie" ? { sup: 1000, q: 20 } : s.sistema === "aspersion" ? { a: 12, b: 12, q: 1500 } : { a: 1, b: .5, g: 1, q: 2 };
     return (s.sistema === "superficie" ? ["sup", "q"] : s.sistema === "aspersion" ? ["a", "b", "q"] : ["a", "b", "g", "q"]).every(function (k) { return Number(String(s[k]).replace(",", ".")) === (b[k] === undefined ? 1000 : b[k]); });
   }
-  /* Parametros de la zona: { k: nombre, n: nombre si es el del lunes, porque la raiz crece cada dia, v: valor, d: decimales, u: unidad, et: etiqueta, f: clave del texto que dice de donde sale }. hoy: AAAA-MM-DD */
+  /* Parametros de la zona: { k: nombre, n: nombre si es el del lunes, porque la raiz crece cada dia, v: valor, d: decimales, u: unidad, et: etiqueta, f: clave del texto que dice de donde sale }.
+   * Si lo ha puesto en «Mi criterio tecnico»: f = fi_cri, desde: { f: fecha, m: motivo } y app: el valor que usaria la app. hoy: AAAA-MM-DD */
   function parametros(x, s, hoy, suelos) {
-    var cu = C.de(s.cultivo), fi = ficha(s.cultivo), l = [], ser = S.serieKc(s, hoy), cub = S.cubre(s), i = S.instalacion(s), taw = suelos[S.sueloDe(s.suelo)].agua_disponible_mm_por_m, zr = x.raw / (cu.p * taw), roca = S.prof(s.prof) / 100, kc = kcDe(s), suyo = !dePartida(s);
+    var cri = S.criDe(s), app = S.cultivoDe(S.sinCri(s), hoy), cu = S.cultivoDe(s, hoy), fi = ficha(s.cultivo), l = [], ser = S.serieKc(s, hoy), serA = cri.kc && S.serieKc(S.sinCri(s), hoy), cub = S.cubre(s), i = S.instalacion(s), tawA = suelos[S.sueloDe(s.suelo)].agua_disponible_mm_por_m, taw = cri.taw || tawA, zr = x.raw / (cu.p * taw), roca = S.prof(s.prof) / 100, kc = kcDe(s), suyo = !dePartida(s);
     function pon(k, v, d, u, et, f) { l.push({ k: k, n: fi.anual && (k === "raiz" || k === "facil") ? k + "_l" : k, v: v, d: d, u: u, et: et, f: f }); }
-    if (ser && ser.hoy.k !== null) pon("kc", ser.hoy.k, 2, "", kc.et, kc.x);
+    function mio(k, v) { var q = l[l.length - 1]; q.et = "t"; q.f = "fi_cri"; q.desde = S.criDesde(s, k); q.app = v; }
+    if (ser && ser.hoy.k !== null) {
+      // con un criterio que solo cambia otra fase, el Kc de hoy sigue siendo el de la app
+      var otra = serA && Math.abs(serA.hoy.k - ser.hoy.k) < 1e-9 ? kcDe(S.sinCri(s)) : kc;
+      pon("kc", ser.hoy.k, 2, "", otra.et, otra.x); if (serA && otra === kc) mio("kc", serA.hoy.k);
+    }
     if (ser && ser.hoy.p < 1) pon("parte", ser.hoy.p * 100, 0, "%", s.epocas ? "t" : "r", s.epocas ? "fi_tuyo" : "fi_ensayo");
     if (fi.copa && !s.kc) pon("copa", cub || fi.copa.ref || null, 0, "%", cub ? "t" : fi.copa.ref ? "s" : "g", cub ? "fi_tuyo" : "fi_copa_no");
     pon("raiz", zr, 2, "m", roca && Math.abs(zr - roca) < 1e-6 ? "t" : fi.raiz.et, roca && Math.abs(zr - roca) < 1e-6 ? "fi_roca" : fi.raiz.de ? "fi_de_" + fi.raiz.de : fi.anual ? "fi_t22_anual" : "fi_t22");
+    if (cri.zr && !(roca && Math.abs(zr - roca) < 1e-6)) mio("zr", app.Zr_m);
     pon("suelo", taw, 0, "mm/m", S.sueloDicho(s) ? "g" : "s", S.sueloDicho(s) ? S.sueloDe(s.suelo) === "franco_arcilloso" ? "fi_t19_medio" : "fi_t19" : "fi_suelo_no");
+    if (cri.taw) mio("taw", tawA);
     pon("p", cu.p, 2, "", fi.p.et, fi.p.de ? "fi_de_" + fi.p.de : "fi_t22p");
+    if (cri.p) mio("p", app.p);
     pon("facil", x.raw, 0, "mm", "", "fi_facil");
     pon("ef", x.eficiencia * 100, 0, "%", S.eficiencia(s.ef) ? "t" : "g", S.eficiencia(s.ef) ? "fi_tuyo" : "fi_ef");
     if (i.m2 && i.lh) pon("mmh", i.lh / i.m2, 2, "mm/h", suyo ? "t" : "s", suyo ? "fi_inst" : "fi_inst_no");
