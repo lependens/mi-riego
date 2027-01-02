@@ -1243,7 +1243,7 @@ class Calculo(unittest.TestCase):
         # en semana seca pide lo mismo; tras una lluvia que ya no cabe, mas
         neta = lambda llu, mas: self.js(f"(Object.assign(d.puntos[0],{{semana_hoy:r(8),lluvia_semana:[{llu},0,null,null,null,null,null]}}),S.plan(d,R,p,Object.assign(S.sectorNuevo('cesped'),{{q:50}},{{{mas}}})).neta)")      # noqa: E731
         self.assertAlmostEqual(neta(0, ""), neta(0, "prof:20"))
-        self.assertAlmostEqual(neta(90, "prof:20"), 8 * .85 * 6 - .5 * 130 * .2)
+        self.assertAlmostEqual(neta(90, "prof:20"), 8 * .6 * 6 - .5 * 130 * .2)
         self.assertLess(neta(90, ""), neta(90, "prof:20"))
         # aguacate en goteo: el dato de su guia es de 30 cm de suelo
         ag = lambda h: self.js(f"S.topeSuelo({{cultivo:'aguacate',sistema:'goteo',a:7,b:4,g:10,q:4,suelo:'franco_arenoso',prof:{h}}},45.5)")      # noqa: E731
@@ -1552,9 +1552,9 @@ class ModoTecnico(unittest.TestCase):      # fichas.js solo ensena: los numeros 
     def fi(self, expr):
         return self.js("((FI,T)=>" + expr + ")(require('./fichas.js'),require('./textos.js'))")
 
-    def test_los_57_cultivos_tienen_ficha(self):
+    def test_los_58_cultivos_tienen_ficha(self):
         fichas = self.fi("Object.keys(S.PARTIDA).map(FI.ficha)")
-        self.assertEqual(len(fichas), 57)
+        self.assertEqual(len(fichas), 58)
         self.assertIsNone(self.fi("FI.ficha('constructor')"))
         fuentes = self.fi("FI.FUENTES")
         for f in fichas:
@@ -1649,13 +1649,27 @@ class ModoTecnico(unittest.TestCase):      # fichas.js solo ensena: los numeros 
             self.assertNotIn("Fichas", (SITE / f).read_text(encoding="utf-8"))
 
 
+class RepolloYCesped(unittest.TestCase):      # decisiones de Josep, 2-1-2027
+    js = Calculo.js
+
+    def test_repollo_aparte(self):
+        self.assertEqual(self.js("[C.de('repollo').Zr_m,C.de('repollo').p,C.de('repollo').fases_dias,C.de('col').Zr_m]"), [0.5, 0.45, [40, 60, 50, 15], 0.4])
+        dias = "C.conEpoca('repollo',C.de('repollo'),'2027-%s-10').fases_dias.reduce((a,b)=>a+b)"
+        self.assertEqual(self.js("[" + ",".join(dias % m for m in ("02", "04", "09", "10", "11")) + "]"), [165, 165, 165, 195, 195])
+        self.assertEqual(self.js("[154,160,172,173,174].map(k=>C.DECLARADO[k])"), ["col", "col", "repollo", "repollo", "repollo"])
+
+    def test_cesped_con_la_norma_s623(self):
+        self.assertEqual(self.js("['cesped','cesped_frio'].map(k=>S.plan(d,R,p,S.sectorNuevo(k)).etc).map(v=>Math.round(v/42*1e6)/1e6)"), [0.6, 0.8])
+        self.assertEqual(self.js("C.ESTUDIADOS.cesped.Kc_mid"), 0.85)      # el del estudio 05 no se toca
+
+
 class Criterio(unittest.TestCase):      # «Mi criterio tecnico» (s.cri): lo unico del modo tecnico que cambia la dosis
     js = Calculo.js
     TOM = "Object.assign(S.sectorNuevo('tomate_verano'),{inicio:'2027-04-20',suelo:'franco_arenoso'})"
     H = "{hoy:2,mm:[0,0,0,0,0,0,0],lluvia:{}}"
 
     def test_sin_valores_no_cambia_nada(self):
-        # una lista vacia, una entrada que no vale o una vuelta a los de la app dan la misma cuenta que no tenerlo, en los 57 cultivos
+        # una lista vacia, una entrada que no vale o una vuelta a los de la app dan la misma cuenta que no tenerlo, en todos los cultivos
         r = self.js("""Object.keys(S.PARTIDA).filter(k=>{const z=Object.assign(S.sectorNuevo(k),{inicio:C.ANUALES[k]?'2027-05-01':'',suelo:'franco_arenoso'}),a=JSON.stringify(S.plan(d,R,p,z,%s));
           return [[],[{f:'2027-06-01',m:'x'}],[{f:'2027-05-01',m:'x',taw:60},{f:'2027-06-01',m:''}]].some(cri=>JSON.stringify(S.plan(d,R,p,Object.assign({},z,{cri}),%s))!==a)})""" % (self.H, self.H))
         self.assertEqual(r, [])

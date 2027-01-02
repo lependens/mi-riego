@@ -26,17 +26,17 @@
     almazara: "https://www.juntadeandalucia.es/agriculturaypesca/ifapa/servifapa/registro-servifapa/86eec268-d626-4465-8e74-e73073360f1b/download"
   };
   // Kc que no son de la FAO-56: tipo de valor y fuentes
-  var KC = { olivo: ["r", "olivo"], granado: ["r", "dossier88"], caqui: ["r", "dossier88"], higuera: ["g", "higuera"], pistacho: ["g", "chaparrillo"], nogal: ["g", "dossier88"], algarrobo: ["e", "algarve"],
+  var KC = { olivo: ["r", "olivo"], granado: ["r", "dossier88"], caqui: ["r", "dossier88"], higuera: ["g", "higuera"], pistacho: ["g", "chaparrillo"], nogal: ["g", "dossier88"], cesped: ["g", "california"], cesped_frio: ["g", "california"], algarrobo: ["e", "algarve"],
     j_flores: ["e", "jardin", "california"], j_rastreras: ["e", "jardin"], j_aromaticas: ["e", "jardin", "california"], j_arbustos: ["e", "jardin"], j_mixto: ["e", "jardin"] };
-  /* FAO-56, T22: el otro extremo del tramo de raices (m). La app usa siempre el corto. En col, el repollo llega a 0,80 y empieza en 0,50.
+  /* FAO-56, T22: el otro extremo del tramo de raices (m). La app usa siempre el corto.
    * Los que no estan aqui no salen en la tabla y su raiz y su p son prestadas (DE) */
   var ZR_MAX = { citricos: 1.5, almendro: 2, olivo: 1.7, vina: 2, tomate_verano: 1.5, cesped: 1, frutal_hueso: 2, frutal_pepita: 2, aguacate: 1, alfalfa: 2, patata: 0.6, cebolla: 0.6, lechuga: 0.5, pimiento: 1, melon: 1.5,
-    sandia: 1.5, calabacin: 1, maiz: 1.7, uva_mesa: 2, pistacho: 1.5, nogal: 2.4, alcachofa: 0.9, haba: 0.7, berenjena: 1.2, col: 0.8, judia: 0.7, calabaza: 1.5, boniato: 1.5, zanahoria: 1, ajo: 0.5, espinaca: 0.5, apio: 0.5,
+    sandia: 1.5, calabacin: 1, maiz: 1.7, uva_mesa: 2, pistacho: 1.5, nogal: 2.4, alcachofa: 0.9, haba: 0.7, berenjena: 1.2, col: 0.7, repollo: 0.8, judia: 0.7, calabaza: 1.5, boniato: 1.5, zanahoria: 1, ajo: 0.5, espinaca: 0.5, apio: 0.5,
     pepino: 1.2, guisante: 1, remolacha_mesa: 1, maiz_dulce: 1.2, esparrago: 1.8, trigo: 1.8, cebada: 1.5, sorgo: 2, girasol: 1.5, algodon: 1.7, remolacha: 1.2, judia_seca: 0.9, lenteja: 0.8, cacahuete: 1, pradera: 1, cesped_frio: 1 };
   var DE = { granado: "hueso", caqui: "hueso", higuera: "hueso", algarrobo: "olivo", j_flores: "jardin", j_rastreras: "jardin", j_aromaticas: "jardin", j_arbustos: "jardin", j_mixto: "jardin" };
   // FAO-56, T11: meses de siembra y clima de la fila usada. Sin clima, la tabla no lo dice
   var FILA = { citricos: [[1], "med"], almendro: [[3], "cal"], vina: [[4], "vino"], uva_mesa: [[3], "cal"], tomate_verano: [[4, 5], "med"], frutal_hueso: [[3], "cal"], frutal_pepita: [[3], "cal"], patata: [[5], "cont"], cebolla: [[4], "med"],
-    lechuga: [[4], "med"], pimiento: [[4, 6], "med"], melon: [[5], "med"], sandia: [[4], "ita"], calabacin: [[4, 12], "medarid"], maiz: [[4], "esp"], alcachofa: [[4], "cal"], haba: [[3, 4], "med"], berenjena: [[5, 6], "med"], col: [[4], "med"],
+    lechuga: [[4], "med"], pimiento: [[4, 6], "med"], melon: [[5], "med"], sandia: [[4], "ita"], calabacin: [[4, 12], "medarid"], maiz: [[4], "esp"], alcachofa: [[4], "cal"], haba: [[3, 4], "med"], berenjena: [[5, 6], "med"], col: [[4], "med"], repollo: [[9], "cal"],
     judia: [[2, 3], "medcal"], calabaza: [[3, 8], "med"], boniato: [[4], "med"], zanahoria: [[2, 3], "med"], ajo: [[10, 1], "cal"], espinaca: [[4, 9, 10], "med"], apio: [[4], "med"], pepino: [[6, 8], "arid"], guisante: [[3, 4], "med"],
     remolacha_mesa: [[4, 5], "med"], maiz_dulce: [[5, 6], "med"], esparrago: [[2], "med"], trigo: [[11], "med"], cebada: [[11], ""], sorgo: [[5, 6], "medusa"], girasol: [[4, 5], "medcal"], algodon: [[3, 4, 5], "calarid"], remolacha: [[5], "med"],
     judia_seca: [[5, 6], "cont"], lenteja: [[4], "eur"], cacahuete: [[5, 6], "med"] };
@@ -73,10 +73,10 @@
     if (o.raiz.et === "g") o.fuentes.push("fao22");
     if (!otra) o.ojo.push("clima");
     if (anual) o.ojo.push("ini");
-    if (o.todo && !jar) o.ojo.push("todo");
+    if (o.todo && !jar && k !== "cesped" && k !== "cesped_frio") o.ojo.push("todo");
     if (a && k !== "citricos") o.ojo.push("joven");
-    if (k === "col" || k === "melon") o.ojo.push(k);
-    if (k === "cesped" || k === "cesped_frio") { o.ojo.push("cesped"); o.fuentes.push("jardin", "california"); }
+    if (k === "repollo" || k === "melon") o.ojo.push(k);
+    if (k === "cesped" || k === "cesped_frio") { o.ojo.push("cesped"); o.fuentes.push("fao"); }
     return o;
   }
 

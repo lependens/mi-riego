@@ -5,7 +5,7 @@
 // y solo se borran y se leen las propias.
 var PROPIAS = "mi-riego-";
 var CACHE = "mi-riego-v2";
-var BASE = ["./", "app.css?v=41", "balance.js?v=6", "cultivos.js?v=15", "goteros.js?v=2", "reserva.js?v=1", "sectores.js?v=49", "polygon-clipping.js?v=1", "zonas.js?v=2", "cuaderno.js?v=8", "fotos.js?v=1", "tiempo.js?v=2", "arboles.js?v=8", "suelos.js?v=1", "informe.js?v=3", "historia.js?v=1", "epocas.js?v=2", "fichas.js?v=4", "textos.js?v=66", "app.js?v=67",
+var BASE = ["./", "app.css?v=43", "balance.js?v=6", "cultivos.js?v=16", "goteros.js?v=2", "reserva.js?v=1", "sectores.js?v=49", "polygon-clipping.js?v=1", "zonas.js?v=2", "cuaderno.js?v=8", "fotos.js?v=1", "tiempo.js?v=2", "arboles.js?v=8", "suelos.js?v=1", "informe.js?v=3", "historia.js?v=1", "epocas.js?v=3", "fichas.js?v=4", "textos.js?v=66", "app.js?v=67",
   "fuentes/archivo.woff2", "app.webmanifest", "icono-192.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE.map(function (u) { return new Request(u, { cache: "no-cache" }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {

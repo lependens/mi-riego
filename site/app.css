@@ -467,6 +467,8 @@ main > .dos-col { display: flex; flex-direction: column; gap: .9rem; }
 .mt th:first-child { text-align: left; font-weight: 500; white-space: normal; }
 .mt .es-hoy th, .mt .es-hoy td { background: var(--agua-c); font-weight: 700; }
 .mt .prev { font-style: italic; color: var(--suave); }
+#cri_ve .mt th + th, #cri_ve .mt td { padding-left: .8rem; }
+.cambios-c { list-style: none; margin: 0; padding: 0; } .cambios-c li { display: flex; flex-direction: column; gap: .1rem; padding: .55rem 0; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
 .mt + p, .cuentas + p { margin-top: .6rem; }
 .etq { display: inline-block; border: 1.5px solid; border-radius: 6px; padding: 0 .45rem; font-size: .82rem; font-weight: 650; white-space: nowrap; }
 .etq.r { color: var(--verde); } .etq.g { color: var(--suave); } .etq.e, .etq.s { color: #8a3b00; } .etq.s { border-style: dashed; } .etq.t { color: #fff; background: var(--agua); border-color: var(--agua); }

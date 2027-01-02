@@ -50,7 +50,7 @@
     pistacho: { sistema: "goteo", a: 7, b: 6, g: 8, q: 4 }, nogal: { sistema: "goteo", a: 7, b: 7, g: 12, q: 4 },
     algarrobo: { sistema: "goteo", a: 8, b: 8, g: 8, q: 4, secano: true }, alcachofa: { sistema: "goteo", a: 1.5, b: 0.8, g: 2, q: 2 },
     haba: { sistema: "goteo", a: 0.8, b: 0.3, g: 1, q: 2 }, berenjena: { sistema: "goteo", a: 1.2, b: 0.5, g: 1, q: 2 },
-    col: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, judia: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
+    col: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, repollo: { sistema: "goteo", a: 0.8, b: 0.4, g: 1, q: 2 }, judia: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
     calabaza: { sistema: "goteo", a: 2.5, b: 1, g: 2, q: 2 }, boniato: { sistema: "goteo", a: 1, b: 0.3, g: 1, q: 2 },
     zanahoria: { sistema: "goteo", a: 0.5, b: 0.1, g: 1, q: 2 },
     ajo: { sistema: "goteo", a: 0.5, b: 0.15, g: 1, q: 2 },

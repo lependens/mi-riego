@@ -76,8 +76,9 @@ Al hacer algo, se marca con [x], la fecha y el PR.
 - [x] Modo técnico, ver: datos técnicos de cada zona y ficha de los 57 cultivos, con la etiqueta de cada valor (1-1-2027).
 - [x] Modo técnico, cambiar: Kc de anuales, agua del suelo, raíces y p de una zona, con motivo, fecha y comparación con la app. Lo ya recomendado no cambia (2-1-2027).
 - [ ] Mi criterio técnico: el Kc mes a mes de los demás cultivos y la eficiencia siguen en sus pantallas, sin motivo ni fecha. En el aguacate, las horas seguidas salen de la guía del IFAPA y no miran estos valores. Probarlo con un técnico.
-- [ ] Separar el repollo del brócoli y la coliflor: en la FAO-56 tiene raíces más hondas y un ciclo más largo.
-- [ ] Césped de jardín: la app usa el Kc de la FAO-56 (0,85 y 0,95); el método de California da 0,60 y 0,80. Decidir cuál.
+- [x] Repollo aparte del brócoli y la coliflor: raíces desde 0,50 m y ciclo de 165 días (FAO-56). Quien ya lo tenía puesto como «col» tiene que elegirlo (2-1-2027).
+- [x] Césped: Kc de la norma ANSI/ASABE S623, 0,60 (grama) y 0,80 (festuca, raigrás), en vez del de la FAO-56 (2-1-2027).
+- [ ] Césped: ese Kc es una media anual para California. Buscar valores mes a mes y de España, y otro para campos de deporte.
 - [ ] Horas seguidas que caben en las raíces: revisarlas con un técnico, sobre todo en árboles (la FAO-56 da raíces de 1 m o más) y en suelo arcilloso (se usa el bulbo de textura media).
 - [x] Nota y foto en las tareas, al crearlas y al cerrarlas, incluidas en la copia (29-12).
 - [x] Guardar la copia en Drive, iCloud u otra nube desde el menú del móvil, y fecha de la última copia (30-12).
