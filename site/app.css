@@ -460,3 +460,24 @@ main > .dos-col { display: flex; flex-direction: column; gap: .9rem; }
 .suelo.largo-g circle { fill: #b4530a; }
 .leyenda .raya.l-falta { background: #b4530a; }
 .leyenda .raya.l-sed { background: repeating-linear-gradient(90deg, #8a3b00 0 4px, transparent 4px 7px); }
+/* modo tecnico: datos de la zona y fichas */
+.mt { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.mt th, .mt td { padding: .42rem .1rem; text-align: right; border-top: 1px solid var(--linea); white-space: nowrap; }
+.mt thead th { border: 0; font-weight: 600; color: var(--suave); font-size: .82rem; }
+.mt th:first-child { text-align: left; font-weight: 500; white-space: normal; }
+.mt .es-hoy th, .mt .es-hoy td { background: var(--agua-c); font-weight: 700; }
+.mt .prev { font-style: italic; color: var(--suave); }
+.mt + p, .cuentas + p { margin-top: .6rem; }
+.etq { display: inline-block; border: 1.5px solid; border-radius: 6px; padding: 0 .45rem; font-size: .82rem; font-weight: 650; white-space: nowrap; }
+.etq.r { color: var(--verde); } .etq.g { color: var(--suave); } .etq.e, .etq.s { color: #8a3b00; } .etq.s { border-style: dashed; } .etq.t { color: #fff; background: var(--agua); border-color: var(--agua); }
+.params, .cuentas { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+.params li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .7rem; padding: .55rem 0; border-top: 1px solid var(--linea); overflow-wrap: anywhere; }
+.params strong { text-align: right; }
+.params small { color: var(--suave); font-size: .88rem; }
+.params .etq { justify-self: end; align-self: start; }
+.cuentas li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-top: 1px solid var(--linea); }
+.cuentas li > span + * { white-space: nowrap; }
+.ojos { margin: 0; padding-left: 1.2rem; } .ojos li { margin-top: .35rem; } .etqs { margin: 0; } .etqs dt { margin-top: .6rem; } .etqs dd { margin: .15rem 0 0; }
+.enlaces a { overflow-wrap: anywhere; }
+@media (max-width: 22.5rem) { .mt { font-size: .82rem; } .mt thead th { font-size: .75rem; } }
+@media print { .params li, .cuentas li, .mt tr { break-inside: avoid; } }
